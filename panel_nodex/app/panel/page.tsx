@@ -307,7 +307,7 @@ function MiniRutas({ rutas }: { rutas: RutaBasura[] }) {
   const puntos = lineas.flatMap((l) => l.puntos);
   return (
     <div style={{ borderRadius: 18, overflow: "hidden" }}>
-      <Mapa alto={190} zoom={13.5} lineas={lineas}
+      <Mapa alto={190} zoom={14.6} lineas={lineas}
         ajustar={puntos.length ? { clave: `escritorio-${lineas.length}`, puntos } : undefined} />
     </div>
   );
