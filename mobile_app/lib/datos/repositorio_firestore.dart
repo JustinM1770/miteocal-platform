@@ -337,7 +337,61 @@ class RepositorioFirestore implements Repositorio {
   }
 
   @override
-  Future<List<CorteProgramado>> cortesProgramados() async => const [];
+  Future<List<CorteProgramado>> cortesProgramados() async {
+    final hoy = DateTime.now();
+    final cortes = <CorteProgramado>[];
+    for (final m in await _publicadas('corte')) {
+      final datos = (m['datos'] as Map?) ?? const {};
+      final fecha = DateTime.tryParse('${datos['fecha'] ?? ''}');
+      if (fecha == null ||
+          fecha.isBefore(DateTime(hoy.year, hoy.month, hoy.day))) {
+        continue;
+      }
+      cortes.add(
+        CorteProgramado(
+          fecha: fecha,
+          titulo: '${datos['titulo'] ?? m['titulo'] ?? 'Corte programado'}',
+          horario: '${datos['horario'] ?? ''}',
+        ),
+      );
+    }
+    return cortes..sort((a, b) => a.fecha.compareTo(b.fecha));
+  }
+
+  /// Publicaciones públicas ya visibles de un tipo (la regla exige pedir
+  /// canal = publico y publicarEn <= ahora).
+  Future<List<Map<String, dynamic>>> _publicadas(String tipo) async {
+    try {
+      final q = await _raiz
+          .collection('publicaciones')
+          .where('canal', isEqualTo: 'publico')
+          .where('publicarEn', isLessThanOrEqualTo: Timestamp.now())
+          .orderBy('publicarEn', descending: true)
+          .limit(100)
+          .get();
+      final ahora = DateTime.now();
+      return [
+        for (final d in q.docs)
+          if (d.data()['tipo'] == tipo &&
+              !((d.data()['caducaEn'] as Timestamp?)?.toDate().isBefore(
+                    ahora,
+                  ) ??
+                  false))
+            {...d.data(), 'id': d.id},
+      ];
+    } on FirebaseException {
+      return const [];
+    }
+  }
+
+  static String _slug(String s) => s
+      .toLowerCase()
+      .replaceAll(RegExp('[áà]'), 'a')
+      .replaceAll(RegExp('[éè]'), 'e')
+      .replaceAll(RegExp('[íì]'), 'i')
+      .replaceAll(RegExp('[óò]'), 'o')
+      .replaceAll(RegExp('[úù]'), 'u')
+      .replaceAll(RegExp('[^a-z0-9]+'), '-');
 
   @override
   Future<RutaBasura?> rutaBasura(String coloniaId) async {
@@ -404,7 +458,31 @@ class RepositorioFirestore implements Repositorio {
   }
 
   @override
-  Future<List<Escuela>> escuelas() async => const [];
+  Future<List<Escuela>> escuelas() async {
+    final s = await _raiz.collection('config').doc('catalogos').get();
+    final nombres = <String>{
+      ...((s.data()?['escuelas'] as List?) ?? const []).whereType<String>(),
+      for (final m in await _publicadas('escuela'))
+        if ((m['datos'] as Map?)?['escuela'] is String)
+          (m['datos'] as Map)['escuela'] as String,
+    };
+    return [
+      for (final n in nombres) Escuela(id: _slug(n), nombre: n, nivel: ''),
+    ];
+  }
+
   @override
-  Future<List<AvisoEscolar>> avisosEscolares() async => const [];
+  Future<List<AvisoEscolar>> avisosEscolares() async => [
+    for (final m in await _publicadas('escuela'))
+      AvisoEscolar(
+        escuelaId: _slug('${(m['datos'] as Map?)?['escuela'] ?? ''}'),
+        tipo: switch ('${(m['datos'] as Map?)?['categoria'] ?? ''}') {
+          final c when c.startsWith('Suspensi') => TipoAvisoEscolar.suspension,
+          final c when c.startsWith('Examen') => TipoAvisoEscolar.examen,
+          _ => TipoAvisoEscolar.aviso,
+        },
+        texto: '${m['mensaje'] ?? ''}',
+        fecha: (m['publicarEn'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      ),
+  ];
 }
