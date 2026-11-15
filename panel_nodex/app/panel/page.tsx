@@ -307,7 +307,7 @@ function MiniRutas({ rutas }: { rutas: RutaBasura[] }) {
   return (
     <div style={{ borderRadius: 18, overflow: "hidden" }}>
       {/* Sin «ajustar»: en un recuadro tan chico el encuadre automático se aleja de más */}
-      <Mapa alto={190} zoom={14.6} lineas={lineas} />
+      <Mapa alto={190} zoom={13.9} lineas={lineas} />
     </div>
   );
 }
