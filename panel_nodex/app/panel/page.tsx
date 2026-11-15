@@ -14,6 +14,7 @@ import { listarSolicitudes } from "@/lib/tramites";
 import Icono, { Burbuja, type NombreIcono } from "@/components/Icono";
 import { abierto, urgenciaDe } from "@/lib/centro";
 import { listarRutasDe, type RutaBasura } from "@/lib/basura";
+import Mapa, { type Linea } from "@/components/Mapa";
 
 /** A partir de aquí la app deja de mostrar el dato y dice «sin información» */
 const CADUCIDAD_HORAS = 24;
@@ -298,23 +299,16 @@ function iconoDe(a: Auditoria): NombreIcono {
   return "periodico";
 }
 
-/** Las rutas del camión dibujadas a escala en un recuadro */
+/** Las rutas de basura y transporte sobre el mapa real (Mapbox) */
 function MiniRutas({ rutas }: { rutas: RutaBasura[] }) {
-  const todas = rutas.flatMap((x) => (x.trazo.length ? x.trazo : x.puntos));
-  if (!todas.length) return <div className="mini-mapa"><span>Rutas · Mapbox</span></div>;
-  const lats = todas.map((p) => p.lat), lngs = todas.map((p) => p.lng);
-  const [a, b, c, d] = [Math.min(...lats), Math.max(...lats), Math.min(...lngs), Math.max(...lngs)];
-  const x = (lng: number) => 8 + ((lng - c) / (d - c || 1)) * 84;
-  const y = (lat: number) => 10 + (1 - (lat - a) / (b - a || 1)) * 68;
+  const lineas: Linea[] = rutas
+    .filter((r) => r.activa && (r.trazo.length || r.puntos.length) > 1)
+    .map((r, i) => ({ id: `${i}-${r.id ?? r.nombre}`, puntos: r.trazo.length ? r.trazo : r.puntos, color: r.color, ancho: 4 }));
+  const puntos = lineas.flatMap((l) => l.puntos);
   return (
-    <div className="mini-mapa" aria-hidden>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
-        {rutas.map((r, i) => {
-          const pts = r.trazo.length ? r.trazo : r.puntos;
-          return <polyline key={i} points={pts.map((p) => `${x(p.lng)},${y(p.lat)}`).join(" ")} fill="none" stroke={r.color} strokeWidth={2.4} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />;
-        })}
-      </svg>
-      <span>Rutas · Mapbox</span>
+    <div style={{ borderRadius: 18, overflow: "hidden" }}>
+      <Mapa alto={190} zoom={13.5} lineas={lineas}
+        ajustar={puntos.length ? { clave: `escritorio-${lineas.length}`, puntos } : undefined} />
     </div>
   );
 }
