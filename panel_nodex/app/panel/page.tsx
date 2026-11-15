@@ -304,11 +304,10 @@ function MiniRutas({ rutas }: { rutas: RutaBasura[] }) {
   const lineas: Linea[] = rutas
     .filter((r) => r.activa && (r.trazo.length || r.puntos.length) > 1)
     .map((r, i) => ({ id: `${i}-${r.id ?? r.nombre}`, puntos: r.trazo.length ? r.trazo : r.puntos, color: r.color, ancho: 4 }));
-  const puntos = lineas.flatMap((l) => l.puntos);
   return (
     <div style={{ borderRadius: 18, overflow: "hidden" }}>
-      <Mapa alto={190} zoom={14.6} lineas={lineas}
-        ajustar={puntos.length ? { clave: `escritorio-${lineas.length}`, puntos } : undefined} />
+      {/* Sin «ajustar»: en un recuadro tan chico el encuadre automático se aleja de más */}
+      <Mapa alto={190} zoom={14.6} lineas={lineas} />
     </div>
   );
 }
