@@ -147,11 +147,7 @@ class _ElegirColoniaPaginaState extends State<ElegirColoniaPagina> {
                                     Text(c.nombre, style: Tipografia.cuerpo),
                                     const SizedBox(height: 2),
                                     Text(
-                                      [
-                                        c.tipo,
-                                        if (c.horarioAgua.isNotEmpty)
-                                          'Agua ${c.horarioAgua}',
-                                      ].join(' · '),
+                                      c.tipo,
                                       style: Tipografia.leyenda.copyWith(
                                         fontSize: 12,
                                       ),

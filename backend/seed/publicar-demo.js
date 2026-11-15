@@ -13,6 +13,10 @@
  * un aviso nuevo en ese momento:
  *   ... node seed/publicar-demo.js --produccion --aviso
  *
+ * Notificación de AGUA ("El agua vuelve ~15:30") o de que ya regresó:
+ *   ... node seed/publicar-demo.js --produccion --agua
+ *   ... node seed/publicar-demo.js --produccion --agua-volvio
+ *
  * Es idempotente: ids fijos, correrlo dos veces no duplica.
  */
 const { initializeApp } = require('firebase-admin/app');
@@ -21,6 +25,8 @@ const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestor
 const MUNICIPIO = 'teocaltiche';
 const aProduccion = process.argv.includes('--produccion');
 const soloAviso = process.argv.includes('--aviso');
+const aguaNueva = process.argv.includes('--agua');
+const aguaVolvio = process.argv.includes('--agua-volvio');
 if (!aProduccion && !process.env.FIRESTORE_EMULATOR_HOST) {
   process.env.FIRESTORE_EMULATOR_HOST = 'localhost:8080';
 }
@@ -57,6 +63,31 @@ async function avisoNuevo() {
   }));
   await raiz.collection('auditoria').add({ accion: 'Publicó cierre', detalle: 'Cierre temporal en calle Hidalgo', canal: 'publico', ...AUTOR, creadoEn: FieldValue.serverTimestamp() });
   console.log(`Aviso nuevo publicado (${id}). Si la app está abierta, debe sonar la notificación.`);
+}
+
+/** Aviso de AGUA nuevo, para que suene la notificación. Va a todo el
+    municipio (colonia null) para que le llegue a cualquier vecino de la demo. */
+async function avisoDeAgua(volvio) {
+  const id = `demo-agua-${Date.now()}`;
+  const mensaje = volvio
+    ? 'Se restableció el servicio en el centro. La presión se normaliza en 30 minutos.'
+    : 'Ya llegó la refacción de la bomba del pozo El Salitre. El agua vuelve antes de lo previsto.';
+  await raiz.collection('publicaciones').doc(id).set(pub({
+    tipo: 'agua', colonia: null, estado: volvio ? 'activo' : 'sin_servicio',
+    titulo: volvio ? 'Ya hay agua' : 'El agua vuelve ~15:30',
+    mensaje, horaEstimada: volvio ? null : '15:30',
+    publicarEn: Timestamp.now(), caducaEn: en(0), notificar: true,
+  }));
+  await raiz.collection('agua').doc(hoy).set({
+    estado: volvio ? 'activo' : 'sin-servicio', mensaje, horaEstimada: volvio ? null : '15:30',
+    presion: volvio ? 2.6 : 1.4, actualizadoEn: Timestamp.now(),
+    incidencias: FieldValue.arrayUnion({
+      hora: `${ahora.getHours()}:${String(ahora.getMinutes()).padStart(2, '0')}`,
+      titulo: volvio ? 'Servicio restablecido' : 'Llegó la refacción', mensaje, colonia: null,
+    }),
+  }, { merge: true });
+  await raiz.collection('auditoria').add({ accion: 'Publicó estado de agua', detalle: volvio ? 'Ya hay agua' : 'El agua vuelve ~15:30', canal: 'publico', ...AUTOR, creadoEn: FieldValue.serverTimestamp() });
+  console.log(`Aviso de agua publicado (${id}). Con la app abierta debe sonar la notificación.`);
 }
 
 async function diaDeDemo() {
@@ -143,4 +174,4 @@ async function diaDeDemo() {
   console.log(`  corte ${dia(corteDia)} · 2 cierres · 2 avisos escolares · 1 aviso de basura`);
 }
 
-(soloAviso ? avisoNuevo() : diaDeDemo()).catch((e) => { console.error('Falló:', e.message); process.exit(1); });
+(aguaNueva ? avisoDeAgua(false) : aguaVolvio ? avisoDeAgua(true) : soloAviso ? avisoNuevo() : diaDeDemo()).catch((e) => { console.error('Falló:', e.message); process.exit(1); });
