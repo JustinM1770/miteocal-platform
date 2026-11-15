@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/painting.dart' show Color;
+import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'modelos/agua.dart';
@@ -15,6 +16,7 @@ import 'modelos/noticia.dart';
 import 'modelos/perfil.dart';
 import 'modelos/reporte.dart';
 import 'repositorio.dart';
+import 'simulador_camion.dart';
 
 /// Toda consulta parte de municipios/{municipioId}. Una consulta sin
 /// municipio es una fuga de datos entre clientes — checklist de PRs,
@@ -338,7 +340,68 @@ class RepositorioFirestore implements Repositorio {
   Future<List<CorteProgramado>> cortesProgramados() async => const [];
 
   @override
-  Future<RutaBasura?> rutaBasura(String coloniaId) async => null;
+  Future<RutaBasura?> rutaBasura(String coloniaId) async {
+    final colonia = (await colonias())
+        .where((c) => c.id == coloniaId)
+        .firstOrNull;
+    final casa = LatLng(colonia?.lat ?? 21.4271, colonia?.lng ?? -102.5764);
+    final estado = SimuladorCamion.en(DateTime.now());
+
+    // La ruta que trazó el municipio en el panel para esta colonia, si existe
+    try {
+      final q = await _raiz.collection('rutasBasura').get();
+      for (final d in q.docs) {
+        final m = d.data();
+        final cols = (m['colonias'] as List?)?.cast<String>() ?? const [];
+        if (m['activa'] == false ||
+            colonia == null ||
+            !cols.contains(colonia.nombre)) {
+          continue;
+        }
+        List<LatLng> puntos(dynamic v) => [
+          for (final p in (v as List?) ?? const [])
+            if (p is Map)
+              LatLng(
+                (p['lat'] as num).toDouble(),
+                (p['lng'] as num).toDouble(),
+              ),
+        ];
+        final trazo = puntos(m['trazo']).length >= 2
+            ? puntos(m['trazo'])
+            : puntos(m['puntos']);
+        const letras = {'L': 1, 'M': 2, 'X': 3, 'J': 4, 'V': 5, 'S': 6, 'D': 7};
+        final dias = [
+          for (final x in (m['dias'] as List?) ?? const []) ?letras[x],
+        ];
+        final hoyPasa = dias.contains(DateTime.now().weekday);
+        return RutaBasura(
+          nombre: (m['nombre'] as String?) ?? 'Ruta',
+          unidad: (m['unidad'] as String?) ?? SimuladorCamion.unidad,
+          minutos: hoyPasa ? estado.minutos : null,
+          cuadras: estado.cuadras,
+          avanzaPor: estado.calle,
+          dias: dias,
+          llegaA: colonia.nombre,
+          trazo: trazo.length >= 2 ? trazo : SimuladorCamion.rutaHacia(casa),
+        );
+      }
+    } on FirebaseException {
+      // Sin permiso o sin red: se usa la ruta de demostración
+    }
+
+    // Demo del hackathon: sin ruta capturada, el camión simulado pasa todos los días
+    return RutaBasura(
+      nombre:
+          'Ruta ${colonia?.zona.startsWith('Centro') == true ? 'Centro' : 'Colonias'}',
+      unidad: SimuladorCamion.unidad,
+      minutos: estado.minutos,
+      cuadras: estado.cuadras,
+      avanzaPor: estado.calle,
+      dias: const [1, 2, 3, 4, 5, 6, 7],
+      llegaA: colonia?.nombre ?? '',
+      trazo: SimuladorCamion.rutaHacia(casa),
+    );
+  }
 
   @override
   Future<List<Escuela>> escuelas() async => const [];

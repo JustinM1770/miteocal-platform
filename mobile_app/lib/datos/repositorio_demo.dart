@@ -14,6 +14,7 @@ import 'modelos/noticia.dart';
 import 'modelos/perfil.dart';
 import 'modelos/reporte.dart';
 import 'repositorio.dart';
+import 'simulador_camion.dart';
 
 /// Datos de ejemplo de Teocaltiche para correr la app sin Firebase.
 ///
@@ -813,30 +814,24 @@ class RepositorioDemo implements Repositorio {
   Future<RutaBasura?> rutaBasura(String coloniaId) {
     final c = _colonias.where((c) => c.id == coloniaId).firstOrNull;
     final dias = _diasDeBasura(c?.basura ?? '');
-    final hoyPasa = dias.contains(_ahora.weekday) && _ahora.hour < 14;
+    final hoyPasa = dias.contains(_ahora.weekday);
+    final e = SimuladorCamion.en(DateTime.now());
     return _tras(
       RutaBasura(
         nombre:
             'Ruta ${c?.zona.startsWith('Centro') == true ? 'Centro' : 'Colonias'}',
-        unidad: 'Unidad 04',
-        minutos: hoyPasa ? 18 : null,
-        cuadras: 6,
-        avanzaPor: 'Morelos',
+        unidad: SimuladorCamion.unidad,
+        minutos: hoyPasa ? e.minutos : null,
+        cuadras: e.cuadras,
+        avanzaPor: e.calle,
         dias: dias,
         llegaA: c?.nombre ?? '',
-        trazo: _rutaHacia(LatLng(c?.lat ?? 21.4271, c?.lng ?? -102.5764)),
+        trazo: SimuladorCamion.rutaHacia(
+          LatLng(c?.lat ?? 21.4271, c?.lng ?? -102.5764),
+        ),
       ),
     );
   }
-
-  /// Recorrido de demo en forma de L que termina en el domicilio. La app lo
-  /// ajusta a las calles con Mapbox Directions cuando hay token.
-  static List<LatLng> _rutaHacia(LatLng casa) => [
-    LatLng(casa.latitude - 0.0055, casa.longitude - 0.0032),
-    LatLng(casa.latitude - 0.0018, casa.longitude - 0.0032),
-    LatLng(casa.latitude - 0.0018, casa.longitude + 0.0006),
-    casa,
-  ];
 
   /// "Martes y viernes, 7:00 hrs" → [2, 5]
   static List<int> _diasDeBasura(String texto) {

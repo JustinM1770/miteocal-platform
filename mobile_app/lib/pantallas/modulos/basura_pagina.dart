@@ -1,20 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart' show Distance;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../datos/modelos/colonia.dart';
 import '../../datos/modelos/contenido.dart';
 import '../../datos/repositorio.dart';
+import '../../datos/simulador_camion.dart';
 import '../../nucleo/tema/tema.dart';
+import '../../nucleo/widgets/bento.dart';
 import '../../nucleo/widgets/comunes.dart';
 import '../../nucleo/widgets/mapa.dart';
 
-/// 14 · Basura en vivo
+/// 14 · Basura en vivo (estilo bento).
 ///
-/// TODO(Mapbox): hoy el mapa es la ilustracion del Figma con el camion
-/// avanzando simulado. Con la ubicacion real de la unidad se cambia por un
-/// mapa de Mapbox (mismo token que el panel).
+/// El camión es SIMULADO ([SimuladorCamion]) hasta que las unidades tengan
+/// GPS: recorre la ruta en un ciclo fijo según el reloj, así Inicio, esta
+/// pantalla y la notificación siempre dicen lo mismo.
 class BasuraPagina extends StatefulWidget {
   const BasuraPagina({
     super.key,
@@ -33,14 +36,13 @@ class BasuraPagina extends StatefulWidget {
   State<BasuraPagina> createState() => _BasuraPaginaState();
 }
 
-class _BasuraPaginaState extends State<BasuraPagina>
-    with SingleTickerProviderStateMixin {
+class _BasuraPaginaState extends State<BasuraPagina> {
   late final Repositorio _repo = context.read<Repositorio>();
+  late final Future<RutaBasura?> _ruta = _cargarRuta();
+  final Stream<EstadoCamion> _camion = SimuladorCamion.enVivo();
 
   /// Recorrido ajustado a las calles (Mapbox Directions).
   List<LatLng> _calles = const [];
-
-  late final Future<RutaBasura?> _ruta = _cargarRuta();
 
   Future<RutaBasura?> _cargarRuta() async {
     final r = await _repo.rutaBasura(widget.colonia?.id ?? '');
@@ -51,312 +53,651 @@ class _BasuraPaginaState extends State<BasuraPagina>
     return r;
   }
 
-  // Demo: el camion recorre la ruta en un ciclo para que se vea "en vivo".
-  late final AnimationController _avance = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 40),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _avance.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<RutaBasura?>(
       future: _ruta,
       builder: (context, s) {
         final r = s.data;
-        return PantallaModulo(
-          titulo: 'Camión de basura',
-          subtitulo: r == null
-              ? 'Recolección en tu colonia'
-              : '${r.nombre} · ${r.unidad}',
-          hijos: [
-            Lateral(
-              child: AnimatedBuilder(
-                animation: _avance,
-                builder: (context, _) => _mapa(r),
-              ),
-            ),
-            if (r != null)
-              Lateral(
-                child: _Llegada(ruta: r, direccion: widget.direccion),
-              ),
-            const InterruptorAviso(
-              titulo: 'Avísame 10 minutos antes',
-              detalle: 'Para que saques la basura a tiempo',
-            ),
-            if (r != null)
-              Lateral(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'DÍAS DE RECOLECCIÓN EN TU CALLE',
-                      style: Tipografia.etiqueta,
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        for (final (i, d) in const [
-                          'L',
-                          'M',
-                          'X',
-                          'J',
-                          'V',
-                          'S',
-                          'D',
-                        ].indexed) ...[
-                          if (i > 0) const SizedBox(width: 8),
-                          Expanded(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: r.dias.contains(i + 1)
-                                    ? Colores.exito
-                                    : Colores.fondoSutil,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                d,
-                                style: Tipografia.subtitulo.copyWith(
-                                  color: r.dias.contains(i + 1)
-                                      ? Colors.white
-                                      : Colores.textoSecundario,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    GestureDetector(
+        if (r == null) {
+          return PantallaBento(
+            titulo: 'Camión de basura',
+            subtitulo: 'Recolección en tu colonia',
+            hijos: [
+              if (s.connectionState == ConnectionState.done)
+                const Vacio(
+                  texto:
+                      'El municipio aún no registra la ruta de recolección de tu colonia.',
+                )
+              else
+                const Padding(
+                  padding: EdgeInsets.all(40),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+            ],
+          );
+        }
+        final hoyPasa = r.minutos != null;
+        return StreamBuilder<EstadoCamion>(
+          stream: _camion,
+          builder: (context, sc) {
+            final e = sc.data ?? SimuladorCamion.en(DateTime.now());
+            final trazo = _calles.length >= 2 ? _calles : r.trazo;
+            return PantallaBento(
+              titulo: 'Camión de basura',
+              subtitulo: '${r.nombre} · ${r.unidad}',
+              hijos: [
+                _Hero(estado: e, hoyPasa: hoyPasa, ruta: r),
+                if (hoyPasa) ...[
+                  const SizedBox(height: 10),
+                  _Mapa(trazo: trazo, estado: e),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _Dato(
+                          icono: LucideIcons.truck,
+                          etiqueta: 'Unidad',
+                          valor: r.unidad,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: _Dato(
+                          icono: LucideIcons.user,
+                          etiqueta: 'Chofer',
+                          valor: SimuladorCamion.chofer,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _Carga(estado: e),
+                  const TituloBento('Recorrido de hoy'),
+                  _Recorrido(estado: e),
+                ],
+                const SizedBox(height: 10),
+                const InterruptorAviso(
+                  titulo: 'Avísame 10 minutos antes',
+                  detalle: 'Para que saques la basura a tiempo',
+                  sinMargen: true,
+                ),
+                const TituloBento('Días de recolección'),
+                _Dias(dias: r.dias),
+                const SizedBox(height: 16),
+                if (widget.alReportar != null)
+                  Center(
+                    child: GestureDetector(
                       onTap: widget.alReportar,
                       child: Text.rich(
                         TextSpan(
-                          style: Tipografia.micro,
+                          style: Tipografia.leyenda,
                           children: [
                             const TextSpan(text: '¿No pasó el camión?  '),
                             TextSpan(
                               text: 'Reportar',
                               style: TextStyle(
                                 color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                  ],
-                ),
-              )
-            else if (s.connectionState == ConnectionState.done)
-              const Vacio(
-                texto:
-                    'El municipio aún no registra la ruta de recolección de tu colonia.',
-              ),
-          ],
+                  ),
+              ],
+            );
+          },
         );
       },
     );
   }
-
-  Widget _mapa(RutaBasura? r) {
-    final enRuta = r?.minutos != null;
-    final trazo = _calles.length >= 2
-        ? _calles
-        : (r?.trazo ?? const <LatLng>[]);
-    final casa = trazo.isNotEmpty ? trazo.last : centroMunicipio;
-    final camion = puntoEnRuta(trazo, 0.25 + 0.65 * _avance.value);
-    return MapaMunicipio(
-      centro: trazo.isEmpty
-          ? casa
-          : LatLng(
-              (trazo.first.latitude + casa.latitude) / 2,
-              (trazo.first.longitude + casa.longitude) / 2,
-            ),
-      zoom: 15,
-      alto: 296,
-      trazos: [
-        if (trazo.length >= 2)
-          Polyline(
-            points: trazo,
-            strokeWidth: 5,
-            color: Colores.exito.withValues(alpha: 0.85),
-          ),
-      ],
-      marcadores: [
-        Marker(
-          point: casa,
-          width: 90,
-          height: 56,
-          alignment: Alignment.topCenter,
-          child: const Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              EtiquetaMapa(texto: 'Tu casa'),
-              SizedBox(height: 4),
-              PuntoMapa(color: Colores.primary),
-            ],
-          ),
-        ),
-        if (enRuta && trazo.length >= 2)
-          Marker(
-            point: camion,
-            width: 110,
-            height: 64,
-            alignment: Alignment.topCenter,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                EtiquetaMapa(
-                  texto: 'Llega ~${_horaLlegada(r!.minutos!)}',
-                  fondo: Colores.exito,
-                  color: Colors.white,
-                ),
-                const SizedBox(height: 4),
-                const PuntoMapa(
-                  color: Colores.exito,
-                  tam: 28,
-                  icono: LucideIcons.truck,
-                ),
-              ],
-            ),
-          ),
-      ],
-      respaldo: _ilustracion(r),
-    );
-  }
-
-  Widget _ilustracion(RutaBasura? r) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(Medidas.radioModulo),
-      child: SizedBox(
-        height: 296,
-        child: AnimatedBuilder(
-          animation: _avance,
-          builder: (context, _) => CustomPaint(
-            painter: _MapaRuta(avance: r?.minutos == null ? 0 : _avance.value),
-            child: Stack(
-              children: [
-                const Positioned(
-                  left: 66,
-                  top: 95,
-                  child: _Marcador(texto: 'Tu casa'),
-                ),
-                if (r?.minutos != null)
-                  Positioned(
-                    left: 196,
-                    top: 26,
-                    child: _Marcador(
-                      texto: 'Llega ~${_horaLlegada(r!.minutos!)}',
-                      verde: true,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  static String _horaLlegada(int minutos) {
-    final t = DateTime.now().add(Duration(minutes: minutos));
-    return '${t.hour}:${t.minute.toString().padLeft(2, '0')}';
-  }
 }
 
-class _Llegada extends StatelessWidget {
-  const _Llegada({required this.ruta, required this.direccion});
-
+/// Tarjeta negra: cuánto falta, por dónde va y la barra de avance.
+class _Hero extends StatelessWidget {
+  const _Hero({
+    required this.estado,
+    required this.hoyPasa,
+    required this.ruta,
+  });
+  final EstadoCamion estado;
+  final bool hoyPasa;
   final RutaBasura ruta;
-  final String direccion;
+
+  static const _dias = [
+    'lunes',
+    'martes',
+    'miércoles',
+    'jueves',
+    'viernes',
+    'sábado',
+    'domingo',
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final m = ruta.minutos;
-    final dias = const [
-      'lunes',
-      'martes',
-      'miércoles',
-      'jueves',
-      'viernes',
-      'sábado',
-      'domingo',
-    ];
+    final primary = Theme.of(context).colorScheme.primary;
+    final e = estado;
+    final blanco = Colores.textoInverso;
     final proximo = ruta.dias.isEmpty
         ? null
         : ruta.dias.firstWhere(
             (d) => d > DateTime.now().weekday,
             orElse: () => ruta.dias.first,
           );
-
-    return TarjetaBorde(
-      relleno: const EdgeInsets.all(18),
-      radio: Medidas.radioModulo,
+    final llegando = e.minutos <= 2;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+      decoration: BoxDecoration(
+        color: Colores.fondoInverso,
+        borderRadius: BorderRadius.circular(28),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('LLEGA A TU CALLE', style: Tipografia.etiqueta),
-              if (m != null)
-                Container(
-                  padding: const EdgeInsets.fromLTRB(8, 4, 9, 4),
-                  decoration: BoxDecoration(
-                    color: Colores.peligroSuave,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 5,
-                        height: 5,
-                        decoration: const BoxDecoration(
-                          color: Colores.peligro,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        'EN VIVO',
-                        style: Tipografia.micro.copyWith(
-                          color: Colores.peligro,
-                        ),
-                      ),
-                    ],
+              Expanded(
+                child: Kicker(
+                  hoyPasa ? 'Basura · hoy' : 'Basura',
+                  color: blanco.withValues(alpha: 0.6),
+                ),
+              ),
+              if (hoyPasa) ...[
+                _PuntoVivo(color: primary),
+                const SizedBox(width: 6),
+                Text(
+                  'En vivo',
+                  style: Tipografia.subtitulo.copyWith(
+                    color: blanco,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
+              ],
             ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            !hoyPasa
+                ? 'Hoy no pasa'
+                : llegando
+                ? 'Está llegando\na tu calle'
+                : 'Llega en\n${e.minutos} min',
+            style: Tipografia.display.copyWith(
+              color: blanco,
+              fontSize: 40,
+              height: 1.0,
+              letterSpacing: -1.6,
+            ),
           ),
           const SizedBox(height: 12),
           Text(
-            m != null
-                ? 'En ~$m minutos'
-                : proximo != null
-                ? 'Pasa el ${dias[proximo - 1]}'
-                : 'Sin ruta hoy',
-            style: Tipografia.display,
+            !hoyPasa
+                ? (proximo == null
+                      ? 'Sin días de recolección'
+                      : 'Pasa el ${_dias[proximo - 1]}')
+                : e.cuadras == 0
+                ? 'Va por ${e.calle} · sal con tu basura'
+                : 'A ${e.cuadras} cuadras · va por ${e.calle}',
+            style: Tipografia.cuerpoNormal.copyWith(
+              color: blanco.withValues(alpha: 0.7),
+            ),
           ),
-          const SizedBox(height: 4),
+          if (hoyPasa) ...[
+            const SizedBox(height: 18),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: Stack(
+                children: [
+                  Container(height: 6, color: blanco.withValues(alpha: 0.14)),
+                  FractionallySizedBox(
+                    widthFactor: e.avance.clamp(0.02, 1),
+                    child: Container(height: 6, color: primary),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Text(
+                  'Salió ${e.paradas.first.horaTexto}',
+                  style: Tipografia.micro.copyWith(
+                    color: blanco.withValues(alpha: 0.5),
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  'Tu calle ~${e.horaLlegada}',
+                  style: Tipografia.micro.copyWith(
+                    color: blanco.withValues(alpha: 0.9),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Mapa con la ruta: lo recorrido en azul, lo que falta en gris.
+class _Mapa extends StatelessWidget {
+  const _Mapa({required this.trazo, required this.estado});
+  final List<LatLng> trazo;
+  final EstadoCamion estado;
+
+  /// Puntos de la ruta hasta la fracción [t] del recorrido
+  static List<LatLng> _hasta(List<LatLng> pts, double t) {
+    if (pts.length < 2) return pts;
+    const d = Distance();
+    final tramos = [
+      for (var i = 0; i < pts.length - 1; i++) d(pts[i], pts[i + 1]),
+    ];
+    final total = tramos.fold<double>(0, (a, b) => a + b);
+    var falta = total * t.clamp(0, 1);
+    final salida = <LatLng>[pts.first];
+    for (var i = 0; i < tramos.length; i++) {
+      if (falta <= tramos[i]) {
+        final f = tramos[i] == 0 ? 0 : falta / tramos[i];
+        salida.add(
+          LatLng(
+            pts[i].latitude + (pts[i + 1].latitude - pts[i].latitude) * f,
+            pts[i].longitude + (pts[i + 1].longitude - pts[i].longitude) * f,
+          ),
+        );
+        return salida;
+      }
+      falta -= tramos[i];
+      salida.add(pts[i + 1]);
+    }
+    return salida;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final casa = trazo.isNotEmpty ? trazo.last : centroMunicipio;
+    final camion = puntoEnRuta(trazo, estado.avance);
+    return Bento(
+      relleno: const EdgeInsets.all(6),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: MapaMunicipio(
+          centro: trazo.isEmpty
+              ? casa
+              : LatLng(
+                  (trazo.first.latitude + casa.latitude) / 2,
+                  (trazo.first.longitude + casa.longitude) / 2,
+                ),
+          zoom: 15,
+          alto: 280,
+          trazos: [
+            if (trazo.length >= 2) ...[
+              Polyline(
+                points: trazo,
+                strokeWidth: 6,
+                color: Colores.textoPrimario.withValues(alpha: 0.18),
+              ),
+              Polyline(
+                points: _hasta(trazo, estado.avance),
+                strokeWidth: 6,
+                color: primary,
+              ),
+            ],
+          ],
+          marcadores: [
+            Marker(
+              point: casa,
+              width: 96,
+              height: 58,
+              alignment: Alignment.topCenter,
+              child: const Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  EtiquetaMapa(texto: 'Tu casa'),
+                  SizedBox(height: 4),
+                  PuntoMapa(
+                    color: Colores.textoPrimario,
+                    icono: LucideIcons.house,
+                    tam: 26,
+                  ),
+                ],
+              ),
+            ),
+            if (trazo.length >= 2)
+              Marker(
+                point: camion,
+                width: 120,
+                height: 70,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    EtiquetaMapa(
+                      texto: 'Llega ~${estado.horaLlegada}',
+                      fondo: primary,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(height: 4),
+                    PuntoMapa(
+                      color: primary,
+                      tam: 32,
+                      icono: LucideIcons.truck,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          respaldo: SizedBox(
+            height: 280,
+            child: CustomPaint(
+              painter: _MapaRuta(avance: estado.avance),
+              child: Stack(
+                children: [
+                  const Positioned(
+                    left: 66,
+                    top: 95,
+                    child: _Marcador(texto: 'Tu casa'),
+                  ),
+                  Positioned(
+                    left: 196,
+                    top: 26,
+                    child: _Marcador(
+                      texto: 'Llega ~${estado.horaLlegada}',
+                      verde: true,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Dato extends StatelessWidget {
+  const _Dato({
+    required this.icono,
+    required this.etiqueta,
+    required this.valor,
+  });
+  final IconData icono;
+  final String etiqueta;
+  final String valor;
+
+  @override
+  Widget build(BuildContext context) => Bento(
+    child: Row(
+      children: [
+        Burbuja(icono),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Kicker(etiqueta),
+              const SizedBox(height: 3),
+              Text(
+                valor,
+                style: Tipografia.cuerpo.copyWith(fontWeight: FontWeight.w600),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Qué tan llena va la caja del camión.
+class _Carga extends StatelessWidget {
+  const _Carga({required this.estado});
+  final EstadoCamion estado;
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = (estado.carga * 100).round();
+    final color = pct >= 85 ? Colores.aviso : Colores.textoPrimario;
+    return Bento(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Kicker('Capacidad de la caja'),
+              const Spacer(),
+              Text(
+                '$pct%',
+                style: Tipografia.cuerpo.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: Stack(
+              children: [
+                Container(height: 8, color: Colores.fondoSutil),
+                FractionallySizedBox(
+                  widthFactor: estado.carga,
+                  child: Container(height: 8, color: color),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
           Text(
-            m != null
-                ? 'A ${ruta.cuadras} cuadras${direccion.isNotEmpty ? ' de $direccion' : ''} · avanza por ${ruta.avanzaPor}'
-                : 'Hoy no hay recolección en ${ruta.llegaA.isNotEmpty ? ruta.llegaA : 'tu colonia'}.',
-            style: Tipografia.leyenda,
+            pct >= 85
+                ? 'Casi llena: puede regresar a descargar antes de terminar.'
+                : 'Hay lugar para tu basura.',
+            style: Tipografia.leyenda.copyWith(fontSize: 12),
           ),
         ],
       ),
     );
   }
+}
+
+/// Paradas del recorrido: hechas, la siguiente y las que faltan.
+class _Recorrido extends StatelessWidget {
+  const _Recorrido({required this.estado});
+  final EstadoCamion estado;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final paradas = estado.paradas;
+    return Bento(
+      relleno: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      child: Column(
+        children: [
+          for (final (i, p) in paradas.indexed)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 26,
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: p.pasada
+                                ? Colores.textoPrimario
+                                : p.actual
+                                ? primary
+                                : Colores.fondoSutil,
+                          ),
+                          child: p.pasada
+                              ? const Icon(
+                                  LucideIcons.check,
+                                  size: 13,
+                                  color: Colores.textoInverso,
+                                )
+                              : p.actual
+                              ? const Icon(
+                                  LucideIcons.truck,
+                                  size: 12,
+                                  color: Colores.textoInverso,
+                                )
+                              : null,
+                        ),
+                        if (i < paradas.length - 1)
+                          Expanded(
+                            child: Container(
+                              width: 2,
+                              margin: const EdgeInsets.symmetric(vertical: 3),
+                              color: p.pasada
+                                  ? Colores.textoPrimario
+                                  : Colores.borde,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            p.nombre,
+                            style: Tipografia.cuerpo.copyWith(
+                              fontWeight: p.actual || i == paradas.length - 1
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color:
+                                  p.pasada ||
+                                      p.actual ||
+                                      i == paradas.length - 1
+                                  ? Colores.textoPrimario
+                                  : Colores.textoSecundario,
+                            ),
+                          ),
+                          if (p.actual)
+                            Text(
+                              'Va para allá',
+                              style: Tipografia.micro.copyWith(color: primary),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Text(
+                    p.pasada ? p.horaTexto : '~${p.horaTexto}',
+                    style: Tipografia.etiqueta.copyWith(
+                      fontSize: 12,
+                      color: p.pasada
+                          ? Colores.textoSecundario
+                          : Colores.textoPrimario,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Dias extends StatelessWidget {
+  const _Dias({required this.dias});
+  final List<int> dias;
+
+  @override
+  Widget build(BuildContext context) {
+    final hoy = DateTime.now().weekday;
+    return Bento(
+      child: Row(
+        children: [
+          for (final (i, d) in const [
+            'L',
+            'M',
+            'X',
+            'J',
+            'V',
+            'S',
+            'D',
+          ].indexed) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: Container(
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: dias.contains(i + 1)
+                      ? Colores.fondoInverso
+                      : Colores.fondoSutil,
+                  borderRadius: BorderRadius.circular(12),
+                  border: i + 1 == hoy
+                      ? Border.all(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 2,
+                        )
+                      : null,
+                ),
+                child: Text(
+                  d,
+                  style: Tipografia.subtitulo.copyWith(
+                    color: dias.contains(i + 1)
+                        ? Colores.textoInverso
+                        : Colores.textoSecundario,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Punto que late, para "En vivo".
+class _PuntoVivo extends StatefulWidget {
+  const _PuntoVivo({required this.color});
+  final Color color;
+
+  @override
+  State<_PuntoVivo> createState() => _PuntoVivoState();
+}
+
+class _PuntoVivoState extends State<_PuntoVivo>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: Tween(begin: 0.35, end: 1.0).animate(_c),
+    child: Punto(widget.color, tam: 8),
+  );
 }
 
 class _Marcador extends StatelessWidget {

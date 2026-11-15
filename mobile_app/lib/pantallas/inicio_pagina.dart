@@ -9,6 +9,7 @@ import '../datos/modelos/contenido.dart';
 import '../datos/modelos/municipio.dart';
 import '../datos/repositorio.dart';
 import '../datos/sesion.dart';
+import '../datos/simulador_camion.dart';
 import '../navegacion/modulos.dart';
 import '../navegacion/pestanas.dart';
 import '../nucleo/tema/tema.dart';
@@ -32,6 +33,7 @@ class _InicioPaginaState extends State<InicioPagina> {
   late final Stream<Municipio?> _municipio = _repo.municipio();
   late final Stream<EstadoAgua?> _agua = _repo.aguaDeHoy();
   late final Stream<List<Aviso>> _avisos = _repo.avisos();
+  final Stream<EstadoCamion> _camion = SimuladorCamion.enVivo();
   late final Future<List<CorteProgramado>> _cortes = _repo.cortesProgramados();
   late final Future<List<Cierre>> _cierres = _repo.cierres();
   late final Future<(List<Escuela>, List<AvisoEscolar>)> _escuelas =
@@ -197,27 +199,32 @@ class _InicioPaginaState extends State<InicioPagina> {
                           future: _ruta,
                           builder: (context, s) {
                             final r = s.data;
-                            final llega = r?.minutos == null
-                                ? null
-                                : DateTime.now().add(
-                                    Duration(minutes: r!.minutos!),
-                                  );
-                            return _Mitad(
-                              icono: LucideIcons.truck,
-                              enVivo: llega != null,
-                              kicker: 'Basura · hoy',
-                              titulo: llega == null
-                                  ? 'Hoy no pasa'
-                                  : r!.cuadras <= 0
-                                  ? 'En tu calle'
-                                  : 'A ${r.cuadras} cuadras',
-                              detalle: llega == null
-                                  ? (r == null
-                                        ? 'Sin ruta asignada'
-                                        : 'Revisa los días de tu ruta')
-                                  : 'Llega ~${llega.hour}:${llega.minute.toString().padLeft(2, '0')} hrs',
-                              alTocar: () =>
-                                  _abrir(Modulo.basura, municipio, colonia),
+                            // El camión avanza en vivo (simulado) mientras ves Inicio
+                            return StreamBuilder<EstadoCamion>(
+                              stream: _camion,
+                              builder: (context, sc) {
+                                final e =
+                                    sc.data ??
+                                    SimuladorCamion.en(DateTime.now());
+                                final pasa = r?.minutos != null;
+                                return _Mitad(
+                                  icono: LucideIcons.truck,
+                                  enVivo: pasa,
+                                  kicker: 'Basura · hoy',
+                                  titulo: !pasa
+                                      ? 'Hoy no pasa'
+                                      : e.cuadras <= 0
+                                      ? 'En tu calle'
+                                      : 'A ${e.cuadras} cuadras',
+                                  detalle: !pasa
+                                      ? (r == null
+                                            ? 'Sin ruta asignada'
+                                            : 'Revisa los días de tu ruta')
+                                      : 'Llega ~${e.horaLlegada} hrs',
+                                  alTocar: () =>
+                                      _abrir(Modulo.basura, municipio, colonia),
+                                );
+                              },
                             );
                           },
                         ),

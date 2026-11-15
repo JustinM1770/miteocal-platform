@@ -115,6 +115,30 @@ class Notificaciones {
     );
   }
 
+  /// "El camión llega en 5 minutos" (camión simulado de la entrega).
+  Future<void> camionCerca(String horaLlegada, String calle) async {
+    if (!_listo) return;
+    await _plugin.show(
+      id: 5005,
+      title: 'Basura · El camión llega en 5 minutos',
+      body: 'Va por $calle. Saca tu basura, pasa ~$horaLlegada.',
+      notificationDetails: const NotificationDetails(
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBanner: true,
+          presentSound: true,
+        ),
+        android: AndroidNotificationDetails(
+          'camion',
+          'Camión de basura',
+          channelDescription: 'Aviso antes de que pase el camión',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+      ),
+    );
+  }
+
   /// Para probar desde la app: muestra el aviso como si acabara de llegar.
   Future<void> probar(Aviso a) => mostrar(a);
 

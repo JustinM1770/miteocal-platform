@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../datos/modelos/colonia.dart';
 import '../datos/repositorio.dart';
 import '../datos/sesion.dart';
+import '../datos/simulador_camion.dart';
 import '../nucleo/servicios/notificaciones.dart';
 import '../pantallas/avisos/aviso_pagina.dart';
 
@@ -44,6 +45,8 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
   ];
 
   StreamSubscription<String>? _toques;
+  StreamSubscription<EstadoCamion>? _camion;
+  int? _ultimoMinuto;
 
   @override
   void initState() {
@@ -61,6 +64,13 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
     final colonias = await repo.colonias().catchError((_) => <Colonia>[]);
     final nombre = colonias.where((c) => c.id == coloniaId).firstOrNull?.nombre;
     await n.escuchar(repo.avisos(), nombre);
+    // Aviso 5 minutos antes de que pase el camión (una vez por vuelta)
+    _camion = SimuladorCamion.enVivo().listen((e) {
+      if (_ultimoMinuto != null && _ultimoMinuto! > 5 && e.minutos == 5) {
+        n.camionCerca(e.horaLlegada, e.calle);
+      }
+      _ultimoMinuto = e.minutos;
+    });
     _toques = n.toques.listen((id) {
       final aviso = n.aviso(id);
       if (aviso == null) return;
@@ -73,6 +83,7 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
   @override
   void dispose() {
     _toques?.cancel();
+    _camion?.cancel();
     super.dispose();
   }
 
