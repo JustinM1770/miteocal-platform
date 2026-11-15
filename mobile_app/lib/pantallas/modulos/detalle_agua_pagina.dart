@@ -24,9 +24,13 @@ class DetalleAguaPagina extends StatefulWidget {
 
 class _DetalleAguaPaginaState extends State<DetalleAguaPagina> {
   late final Repositorio _repo = context.read<Repositorio>();
-  late final Stream<EstadoAgua?> _agua = _repo.aguaDeHoy();
+  late final Stream<EstadoAgua?> _agua = _repo.aguaDeHoy(
+    colonia: widget.colonia,
+  );
   late final Stream<List<Aviso>> _avisos = _repo.avisos();
-  late final Future<List<PasoBitacora>> _bitacora = _repo.bitacoraAgua();
+  late final Future<List<PasoBitacora>> _bitacora = _repo.bitacoraAgua(
+    colonia: widget.colonia,
+  );
   late final Future<List<CorteProgramado>> _cortes = _repo.cortesProgramados();
 
   static const _dias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -97,7 +101,9 @@ class _DetalleAguaPaginaState extends State<DetalleAguaPagina> {
           builder: (context, s) {
             final deAgua = (s.data ?? const <Aviso>[])
                 .where(
-                  (a) => a.servicio == Servicio.agua && a.esPara(c?.nombre),
+                  (a) =>
+                      a.servicio == Servicio.agua &&
+                      a.esPara(c?.nombre, pozoVecino: c?.pozo),
                 )
                 .toList();
             if (deAgua.isEmpty) return const SizedBox.shrink();

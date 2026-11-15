@@ -27,9 +27,7 @@ class HeroAgua extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = estado;
     final c = colonia;
-    final zona = (c?.zona.isNotEmpty ?? false)
-        ? c!.zona.split(' ').first
-        : c?.nombre ?? 'Tu zona';
+    final zona = c?.nombre ?? 'Tu colonia';
 
     final (punto, estadoTxt) = e == null || e.sinDato
         ? (Colores.textoSecundario, 'Sin dato')
@@ -51,7 +49,7 @@ class HeroAgua extends StatelessWidget {
         : 'Sin servicio';
     final detalle = e == null
         ? 'El municipio todavía no publica el estado de hoy.'
-        : e.mensaje.isNotEmpty
+        : e.mensaje.isNotEmpty && !e.activo
         ? e.mensaje
         : c != null && c.pozo.isNotEmpty
         ? 'Pozo ${c.pozo} · abastece ${c.nombre}'
@@ -70,7 +68,7 @@ class HeroAgua extends StatelessWidget {
             children: [
               Expanded(
                 child: Kicker(
-                  'Agua · Zona $zona',
+                  'Agua · $zona',
                   color: Colores.textoInverso.withValues(alpha: 0.6),
                 ),
               ),

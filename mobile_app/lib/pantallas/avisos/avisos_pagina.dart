@@ -11,10 +11,13 @@ import 'aviso_pagina.dart';
 /// Avisos: lo vigente de los cuatro servicios en la colonia del vecino, cada
 /// uno con su vigencia. Lo vencido desaparece solo.
 class AvisosPagina extends StatefulWidget {
-  const AvisosPagina({super.key, this.colonia});
+  const AvisosPagina({super.key, this.colonia, this.pozo});
 
   /// Nombre de la colonia del vecino; null = todo el municipio.
   final String? colonia;
+
+  /// Pozo que abastece su colonia
+  final String? pozo;
 
   @override
   State<AvisosPagina> createState() => _AvisosPaginaState();
@@ -30,7 +33,7 @@ class _AvisosPaginaState extends State<AvisosPagina> {
       stream: _avisos,
       builder: (context, snap) {
         final todos = (snap.data ?? const <Aviso>[])
-            .where((a) => a.esPara(widget.colonia))
+            .where((a) => a.esPara(widget.colonia, pozoVecino: widget.pozo))
             .toList();
         final visibles = todos
             .where((a) => _filtro == null || a.servicio == _filtro)

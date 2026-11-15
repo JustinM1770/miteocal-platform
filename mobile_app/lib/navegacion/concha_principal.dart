@@ -62,8 +62,12 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
     await n.iniciar();
     await n.pedirPermiso();
     final colonias = await repo.colonias().catchError((_) => <Colonia>[]);
-    final nombre = colonias.where((c) => c.id == coloniaId).firstOrNull?.nombre;
-    await n.escuchar(repo.avisos(), nombre);
+    final suya = colonias.where((c) => c.id == coloniaId).firstOrNull;
+    await n.escuchar(
+      repo.avisos(),
+      suya?.nombre,
+      pozo: suya?.pozo.isEmpty ?? true ? null : suya!.pozo,
+    );
     // Aviso 5 minutos antes de que pase el camión (una vez por vuelta)
     _camion = SimuladorCamion.enVivo().listen((e) {
       if (_ultimoMinuto != null && _ultimoMinuto! > 5 && e.minutos == 5) {

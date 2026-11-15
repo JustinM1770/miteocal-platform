@@ -83,12 +83,23 @@ class RepositorioFirestore implements Repositorio {
   }
 
   @override
-  Stream<EstadoAgua?> aguaDeHoy() {
-    return _raiz
-        .collection('agua')
-        .doc(hoy())
-        .snapshots()
-        .map((s) => s.exists ? EstadoAgua.desdeMapa(s.data()!) : null);
+  Stream<EstadoAgua?> aguaDeHoy({Colonia? colonia}) {
+    return _raiz.collection('agua').doc(hoy()).snapshots().map((s) {
+      if (!s.exists) return null;
+      final d = s.data()!;
+      Map<String, dynamic>? de(String campo, String? clave) {
+        final m = d[campo];
+        if (clave == null || m is! Map || m[clave] is! Map) return null;
+        return Map<String, dynamic>.from(m[clave] as Map);
+      }
+
+      // Lo de su colonia gana a lo de su pozo, y eso a lo general
+      return EstadoAgua.desdeMapa({
+        ...d,
+        ...?de('pozos', colonia?.pozo.isEmpty ?? true ? null : colonia!.pozo),
+        ...?de('colonias', colonia?.nombre),
+      });
+    });
   }
 
   Future<List<Map<String, dynamic>>> _lista(String doc) async {
@@ -323,11 +334,18 @@ class RepositorioFirestore implements Repositorio {
   Future<ComunidadPaisana?> comunidadPaisana() async => null;
 
   @override
-  Future<List<PasoBitacora>> bitacoraAgua() async {
+  Future<List<PasoBitacora>> bitacoraAgua({Colonia? colonia}) async {
     final s = await _raiz.collection('agua').doc(hoy()).get();
     final incidencias = (s.data()?['incidencias'] as List?) ?? const [];
+    bool leToca(Map i) {
+      final pozo = i['pozo'] as String?, col = i['colonia'] as String?;
+      if (pozo == null && col == null) return true;
+      if (colonia == null) return true;
+      return pozo == colonia.pozo || col == colonia.nombre;
+    }
+
     return [
-      for (final i in incidencias.whereType<Map>())
+      for (final i in incidencias.whereType<Map>().where(leToca))
         PasoBitacora(
           hora: (i['hora'] as String?) ?? '',
           titulo: (i['titulo'] as String?) ?? '',

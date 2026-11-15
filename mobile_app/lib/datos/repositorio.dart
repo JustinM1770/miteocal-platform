@@ -42,7 +42,9 @@ abstract class Repositorio {
 
   /// Estado del agua de hoy. null si el municipio todavia no lo publico —
   /// la pantalla debe saber verse bien sin dato.
-  Stream<EstadoAgua?> aguaDeHoy();
+  /// Estado del agua de hoy para [colonia]: lo de su colonia, si no lo de
+  /// su pozo, si no lo general del municipio.
+  Stream<EstadoAgua?> aguaDeHoy({Colonia? colonia});
 
   Future<List<Colonia>> colonias();
 
@@ -87,7 +89,8 @@ abstract class Repositorio {
   Future<ComunidadPaisana?> comunidadPaisana();
 
   // ── 13 · Agua (detalle del dia y cortes)
-  Future<List<PasoBitacora>> bitacoraAgua();
+  /// Qué ha pasado hoy con el agua de esa colonia (su pozo o todo el municipio).
+  Future<List<PasoBitacora>> bitacoraAgua({Colonia? colonia});
   Future<List<CorteProgramado>> cortesProgramados();
 
   // ── 14 · Basura en vivo

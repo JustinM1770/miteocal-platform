@@ -66,7 +66,11 @@ class Notificaciones {
   /// Escucha los avisos y notifica los nuevos de la colonia del vecino. La
   /// primera vez solo los marca como vistos, para no llenar la pantalla con
   /// todo lo que ya estaba publicado.
-  Future<void> escuchar(Stream<List<Aviso>> avisos, String? colonia) async {
+  Future<void> escuchar(
+    Stream<List<Aviso>> avisos,
+    String? colonia, {
+    String? pozo,
+  }) async {
     await _sub?.cancel();
     final prefs = await SharedPreferences.getInstance();
     final yaHabia = prefs.containsKey(_claveVistos);
@@ -77,7 +81,10 @@ class Notificaciones {
         _porId[a.id] = a;
       }
       final nuevos = lista
-          .where((a) => a.esPara(colonia) && !vistos.contains(a.id))
+          .where(
+            (a) =>
+                a.esPara(colonia, pozoVecino: pozo) && !vistos.contains(a.id),
+          )
           .toList();
       vistos.addAll(lista.map((a) => a.id));
       await prefs.setStringList(_claveVistos, vistos.toList());

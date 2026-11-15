@@ -291,19 +291,28 @@ class RepositorioDemo implements Repositorio {
   });
 
   @override
-  Stream<EstadoAgua?> aguaDeHoy() => _flujo(
-    // El caso que muestra el Figma: corte por falla, con hora de regreso
-    () => EstadoAgua(
-      horario: '6:00 – 14:00 hrs',
-      presion: 0,
-      calidad: 'Óptima',
-      cobertura: '98%',
-      activo: false,
-      mensaje:
-          'Falla en la bomba del pozo El Salitre. Cuadrilla en sitio desde las 11:40.',
-      horaEstimada: '16:00',
-      actualizadoEn: DateTime.now().subtract(const Duration(minutes: 12)),
-    ),
+  Stream<EstadoAgua?> aguaDeHoy({Colonia? colonia}) => _flujo(
+    // Demo: falla en el pozo Los Órganos; el resto del municipio tiene agua
+    () => colonia?.pozo == 'Los Órganos'
+        ? EstadoAgua(
+            horario: colonia?.horarioAgua ?? '',
+            presion: 0.6,
+            calidad: 'Óptima',
+            cobertura: '64%',
+            activo: false,
+            mensaje:
+                'Falla en la bomba del pozo Los Órganos. Cuadrilla en sitio desde las 11:40.',
+            horaEstimada: '16:00',
+            actualizadoEn: DateTime.now().subtract(const Duration(minutes: 12)),
+          )
+        : EstadoAgua(
+            horario: colonia?.horarioAgua ?? '6:00 – 14:00 hrs',
+            presion: 2.4,
+            calidad: 'Óptima',
+            cobertura: '98%',
+            activo: true,
+            actualizadoEn: DateTime.now().subtract(const Duration(minutes: 35)),
+          ),
   );
 
   @override
@@ -777,7 +786,7 @@ class RepositorioDemo implements Repositorio {
   );
 
   @override
-  Future<List<PasoBitacora>> bitacoraAgua() => _tras(const [
+  Future<List<PasoBitacora>> bitacoraAgua({Colonia? colonia}) => _tras(const [
     PasoBitacora(
       hora: '06:00',
       titulo: 'Servicio iniciado',

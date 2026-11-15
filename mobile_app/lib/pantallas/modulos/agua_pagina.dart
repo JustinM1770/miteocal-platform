@@ -20,7 +20,9 @@ class AguaPagina extends StatefulWidget {
 
 class _AguaPaginaState extends State<AguaPagina> {
   late final Repositorio _repo = context.read<Repositorio>();
-  late final Stream<EstadoAgua?> _agua = _repo.aguaDeHoy();
+  late final Stream<EstadoAgua?> _agua = _repo.aguaDeHoy(
+    colonia: widget.colonia,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +43,7 @@ class _AguaPaginaState extends State<AguaPagina> {
           ),
         ),
         Cargar<List<PasoBitacora>>(
-          futuro: _repo.bitacoraAgua,
+          futuro: () => _repo.bitacoraAgua(colonia: widget.colonia),
           builder: (context, pasos) => (pasos ?? const []).isEmpty
               ? const SizedBox.shrink()
               : Column(

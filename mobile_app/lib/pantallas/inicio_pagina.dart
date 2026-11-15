@@ -31,7 +31,8 @@ class InicioPagina extends StatefulWidget {
 class _InicioPaginaState extends State<InicioPagina> {
   late final Repositorio _repo = context.read<Repositorio>();
   late final Stream<Municipio?> _municipio = _repo.municipio();
-  late final Stream<EstadoAgua?> _agua = _repo.aguaDeHoy();
+  Stream<EstadoAgua?>? _agua;
+  String? _aguaDe;
   late final Stream<List<Aviso>> _avisos = _repo.avisos();
   final Stream<EstadoCamion> _camion = SimuladorCamion.enVivo();
   late final Future<List<CorteProgramado>> _cortes = _repo.cortesProgramados();
@@ -75,6 +76,11 @@ class _InicioPaginaState extends State<InicioPagina> {
         .where((c) => c.id == perfil?.coloniaId)
         .firstOrNull;
     final coloniaId = colonia?.id ?? perfil?.coloniaId;
+    // El agua que ve el vecino es la de su colonia y su pozo
+    if (_agua == null || (colonia != null && colonia.id != _aguaDe)) {
+      _aguaDe = colonia?.id;
+      _agua = _repo.aguaDeHoy(colonia: colonia);
+    }
     if (coloniaId != null && coloniaId != _rutaDe) {
       _rutaDe = coloniaId;
       _ruta = _repo.rutaBasura(coloniaId);
@@ -155,12 +161,17 @@ class _InicioPaginaState extends State<InicioPagina> {
                       builder: (context, s) => BotonCirculo(
                         LucideIcons.bell,
                         punto: (s.data ?? const <Aviso>[]).any(
-                          (a) => a.esPara(colonia?.nombre),
+                          (a) => a.esPara(
+                            colonia?.nombre,
+                            pozoVecino: colonia?.pozo,
+                          ),
                         ),
                         alTocar: () => Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) =>
-                                AvisosPagina(colonia: colonia?.nombre),
+                            builder: (_) => AvisosPagina(
+                              colonia: colonia?.nombre,
+                              pozo: colonia?.pozo,
+                            ),
                           ),
                         ),
                       ),
@@ -424,8 +435,10 @@ class _InicioPaginaState extends State<InicioPagina> {
                       destacado: true,
                       alTocar: () => Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) =>
-                              AvisosPagina(colonia: colonia?.nombre),
+                          builder: (_) => AvisosPagina(
+                            colonia: colonia?.nombre,
+                            pozo: colonia?.pozo,
+                          ),
                         ),
                       ),
                     ),

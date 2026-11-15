@@ -38,6 +38,7 @@ class Aviso {
     this.caducaEn,
     this.estado,
     this.horaEstimada,
+    this.pozo,
   });
 
   final String id;
@@ -57,12 +58,18 @@ class Aviso {
   final String? estado;
   final String? horaEstimada;
 
+  /// Avisos de agua de un pozo: le llegan a todas las colonias que abastece.
+  final String? pozo;
+
   bool vigenteEn(DateTime ahora) =>
-      !publicadoEn.isAfter(ahora) && (caducaEn == null || caducaEn!.isAfter(ahora));
+      !publicadoEn.isAfter(ahora) &&
+      (caducaEn == null || caducaEn!.isAfter(ahora));
 
   /// ¿Le toca a quien vive en esta colonia?
-  bool esPara(String? coloniaVecino) =>
-      colonia == null || coloniaVecino == null || colonia == coloniaVecino;
+  bool esPara(String? coloniaVecino, {String? pozoVecino}) {
+    if (pozo != null && pozoVecino != null) return pozo == pozoVecino;
+    return colonia == null || coloniaVecino == null || colonia == coloniaVecino;
+  }
 
   /// "Vigente hasta 16:00", "Hasta mar 18" o "Vigente"
   String get vigencia {
@@ -101,6 +108,7 @@ class Aviso {
       caducaEn: _fecha(m['caducaEn']),
       estado: m['estado'] as String?,
       horaEstimada: m['horaEstimada'] as String?,
+      pozo: (m['datos'] as Map?)?['pozo'] as String?,
     );
   }
 }
