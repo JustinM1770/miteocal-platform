@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -122,21 +123,43 @@ class RepositorioFirestore implements Repositorio {
   /// Las reglas solo dejan leer publicaciones públicas ya publicadas, así
   /// que la consulta pide exactamente eso (índice canal + publicarEn).
   @override
-  Stream<List<Aviso>> avisos() => _raiz
-      .collection('publicaciones')
-      .where('canal', isEqualTo: 'publico')
-      .where('publicarEn', isLessThanOrEqualTo: Timestamp.now())
-      .orderBy('publicarEn', descending: true)
-      .limit(60)
-      .snapshots()
-      .map((q) {
+  ///
+  /// La regla exige `publicarEn <= ahora`, y un listener fija ese «ahora» al
+  /// abrirse: lo publicado después nunca entraría. Por eso se vuelve a
+  /// consultar cada pocos segundos con la hora actual.
+  Stream<List<Aviso>> avisos() {
+    late final StreamController<List<Aviso>> c;
+    Timer? reloj;
+    Future<void> consultar() async {
+      try {
+        final q = await _raiz
+            .collection('publicaciones')
+            .where('canal', isEqualTo: 'publico')
+            .where('publicarEn', isLessThanOrEqualTo: Timestamp.now())
+            .orderBy('publicarEn', descending: true)
+            .limit(60)
+            .get();
         final ahora = DateTime.now();
-        return [
+        if (c.isClosed) return;
+        c.add([
           for (final d in q.docs)
             if (Aviso.desdeMapa(d.id, d.data()) case final a?)
               if (a.vigenteEn(ahora)) a,
-        ];
-      });
+        ]);
+      } on FirebaseException catch (e) {
+        if (!c.isClosed) c.addError(e);
+      }
+    }
+
+    c = StreamController<List<Aviso>>(
+      onListen: () {
+        consultar();
+        reloj = Timer.periodic(const Duration(seconds: 5), (_) => consultar());
+      },
+      onCancel: () => reloj?.cancel(),
+    );
+    return c.stream;
+  }
 
   @override
   Stream<List<Noticia>> noticias({int max = 10}) {

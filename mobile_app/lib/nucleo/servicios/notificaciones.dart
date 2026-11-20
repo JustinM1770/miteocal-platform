@@ -149,7 +149,7 @@ class Notificaciones {
   /// Para probar desde la app: muestra el aviso como si acabara de llegar.
   Future<void> probar(Aviso a) => mostrar(a);
 
-  @visibleForTesting
+  /// Deja de escuchar avisos (al cerrar la sesión o la pantalla principal).
   Future<void> detener() async => _sub?.cancel();
 }
 

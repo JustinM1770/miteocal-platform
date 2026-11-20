@@ -39,6 +39,7 @@ class Aviso {
     this.estado,
     this.horaEstimada,
     this.pozo,
+    this.paraTodos = false,
   });
 
   final String id;
@@ -61,12 +62,17 @@ class Aviso {
   /// Avisos de agua de un pozo: le llegan a todas las colonias que abastece.
   final String? pozo;
 
+  /// Aviso de la demostración en vivo (cuenta de prueba del panel): le llega
+  /// a todos, sin importar colonia ni pozo, para que nunca falle en escena.
+  final bool paraTodos;
+
   bool vigenteEn(DateTime ahora) =>
       !publicadoEn.isAfter(ahora) &&
       (caducaEn == null || caducaEn!.isAfter(ahora));
 
   /// ¿Le toca a quien vive en esta colonia?
   bool esPara(String? coloniaVecino, {String? pozoVecino}) {
+    if (paraTodos) return true;
     if (pozo != null && pozoVecino != null) return pozo == pozoVecino;
     return colonia == null || coloniaVecino == null || colonia == coloniaVecino;
   }
@@ -109,6 +115,7 @@ class Aviso {
       estado: m['estado'] as String?,
       horaEstimada: m['horaEstimada'] as String?,
       pozo: (m['datos'] as Map?)?['pozo'] as String?,
+      paraTodos: (m['datos'] as Map?)?['demo'] == true,
     );
   }
 }

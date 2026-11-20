@@ -88,6 +88,7 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
   void dispose() {
     _toques?.cancel();
     _camion?.cancel();
+    Notificaciones.instancia.detener();
     super.dispose();
   }
 
