@@ -186,34 +186,37 @@ class PantallaBento extends StatelessWidget {
     body: VeloSuperior(
       child: SafeArea(
         bottom: false,
-        child: ListView(
+        child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
             14,
             8,
             14,
             32 + MediaQuery.paddingOf(context).bottom + (pie == null ? 0 : 76),
           ),
-          children: [
-            Row(
-              children: [
-                BotonCirculo(
-                  LucideIcons.chevronLeft,
-                  tam: 42,
-                  alTocar: () => Navigator.of(context).maybePop(),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(6, 18, 6, 6),
-              child: Text(titulo, style: Tipografia.display),
-            ),
-            if (subtitulo != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(6, 0, 6, 14),
-                child: Text(subtitulo!, style: Tipografia.leyenda),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  BotonCirculo(
+                    LucideIcons.chevronLeft,
+                    tam: 42,
+                    alTocar: () => Navigator.of(context).maybePop(),
+                  ),
+                ],
               ),
-            ...hijos,
-          ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 18, 6, 6),
+                child: Text(titulo, style: Tipografia.display),
+              ),
+              if (subtitulo != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 0, 6, 14),
+                  child: Text(subtitulo!, style: Tipografia.leyenda),
+                ),
+              ...hijos,
+            ],
+          ),
         ),
       ),
     ),
