@@ -37,7 +37,7 @@ class BienvenidaPagina extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 28),
-        Text('MiTeocal', style: Tipografia.display),
+        Text('Nodex', style: Tipografia.display),
         const SizedBox(height: 10),
         SizedBox(
           width: 300,

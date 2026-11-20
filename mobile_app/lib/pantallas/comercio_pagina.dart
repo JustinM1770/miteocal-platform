@@ -296,7 +296,7 @@ class TarjetaComercio extends StatelessWidget {
                 const SizedBox(height: 10),
                 BotonWhatsApp(
                   numero: c.whatsapp,
-                  mensaje: 'Hola, te encontré en MiTeocal.',
+                  mensaje: 'Hola, te encontré en Nodex.',
                 ),
               ],
             ),

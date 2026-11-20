@@ -174,7 +174,7 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
             ]
           : [
               BotonPrimario(
-                texto: 'Entrar a MiTeocal',
+                texto: 'Entrar a Nodex',
                 cargando: _guardando,
                 alPresionar: _entrar,
               ),

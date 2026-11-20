@@ -142,7 +142,7 @@ class _EventoPaginaState extends State<EventoPagina> {
         text:
             '${e.titulo}${e.artista.isNotEmpty ? ' con ${e.artista}' : ''}\n'
             '${_fechaLarga[0].toUpperCase()}${_fechaLarga.substring(1)} · ${e.lugarYHora}\n'
-            'Feria$m 2026 · Míralo en la app MiTeocal',
+            'Feria$m 2026 · Míralo en la app Nodex',
       ),
     );
   }

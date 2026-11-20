@@ -82,7 +82,7 @@ class AppMiTeocal extends StatelessWidget {
               : TemaMiTeocal.claro();
 
           return MaterialApp(
-            title: m?.nombre ?? 'MiTeocal',
+            title: m?.nombre ?? 'Nodex',
             debugShowCheckedModeBanner: false,
             navigatorKey: llaveNavegador,
             theme: tema,
