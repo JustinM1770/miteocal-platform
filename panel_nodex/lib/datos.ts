@@ -2,7 +2,8 @@ import {
   getDocs, query, where, orderBy, limit, serverTimestamp, Timestamp, doc, writeBatch,
   arrayUnion, GeoPoint, getCountFromServer, collection, addDoc, getDoc,
 } from "firebase/firestore";
-import { coleccion, db, documento, firebaseListo, municipioId } from "./firebase";
+import { coleccion, cuentaDePrueba, db, documento, firebaseListo, municipioId } from "./firebase";
+import { conectarEspejo, espejoDisponible, MUNICIPIO_ESPEJO } from "./espejo-demo";
 import { alcanceDe } from "./config";
 import { diaLocal, f } from "./almacen";
 import { deJSON } from "./mapas";
@@ -232,6 +233,43 @@ export interface OpcionesPublicar {
   colonias?: string[];
 }
 
+/** Lo que la cuenta de prueba manda al teléfono: los cuatro servicios */
+const TIPOS_ESPEJO = new Set<Tipo>(["agua", "corte", "incidente", "basura", "cierre", "escuela"]);
+
+/** Copia una publicación de la cuenta de prueba al Firebase real (lib/espejo-demo.ts) */
+async function espejar(p: Omit<Publicacion, "municipioId" | "creadoEn">, opciones: OpcionesPublicar) {
+  if (!espejoDisponible) { console.warn("Cuenta de prueba sin espejo: falta NEXT_PUBLIC_DEMO_CLAVE"); return; }
+  try {
+    const { db: bd, uid } = await conectarEspejo();
+    const raiz = doc(bd, "municipios", MUNICIPIO_ESPEJO);
+    const lote = writeBatch(bd);
+    const ref = doc(collection(raiz, "publicaciones"));
+    const ahora = serverTimestamp();
+    // `demo: true`: la app se lo muestra a todos, sin importar su colonia
+    lote.set(ref, {
+      ...p, autorUid: uid, municipioId: MUNICIPIO_ESPEJO, creadoEn: ahora,
+      publicarEn: Timestamp.fromDate(f(p.publicarEn)), caducaEn: p.caducaEn ? Timestamp.fromDate(f(p.caducaEn)) : null,
+      datos: { ...(p.datos ?? {}), demo: true },
+    });
+    const fechaAgua = diaLocal(f(p.publicarEn));
+    if (p.tipo === "agua" && p.estado) {
+      const estado = { estado: ESTADO_APP[p.estado], mensaje: p.mensaje, horaEstimada: p.horaEstimada, actualizadoEn: ahora, publicacionId: ref.id };
+      lote.set(doc(raiz, "agua", fechaAgua), p.colonia ? { colonias: { [p.colonia]: estado } } : { ...estado, ...(opciones.agua ?? {}) }, { merge: true });
+    }
+    if (p.tipo === "cierre") {
+      lote.set(doc(raiz, "obras", ref.id), {
+        titulo: p.titulo, calle: p.datos?.lugar ?? "", tipo: p.datos?.categoria ?? "", descripcion: p.mensaje,
+        inicio: p.datos?.fecha ?? "", fin: p.datos?.hasta ?? "", rutaAlterna: p.datos?.ruta ?? "", geo: [],
+        colonia: p.colonia, publicadaEn: Timestamp.fromDate(f(p.publicarEn)), publicacionId: ref.id,
+      });
+    }
+    await lote.commit();
+  } catch (e) {
+    console.error("No se pudo mandar el aviso de la cuenta de prueba al Firebase real", e);
+    throw new Error("El aviso se guardó en la cuenta de prueba, pero no llegó a la app. Revisa la conexión.");
+  }
+}
+
 /**
  * Publica en una sola escritura atómica: historial + espejo para la app +
  * bitácora + notificación en cola. Si algo falla, no se guarda nada.
@@ -249,6 +287,8 @@ export async function publicar(p: Omit<Publicacion, "municipioId" | "creadoEn">,
     demo.pubs.unshift({ ...p, id, creadoEn: new Date() } as Publicacion);
     demo.audit.unshift({ accion, detalle, canal: p.canal, autorNombre: p.autorNombre, creadoEn: new Date() });
     if (p.notificar) demo.audit.unshift({ accion: "Encoló notificación", detalle: aQuien, canal: p.canal, autorNombre: p.autorNombre, creadoEn: new Date() });
+    // Cuenta de prueba: lo público también va al Firebase real para que llegue a la app
+    if (cuentaDePrueba && p.canal === "publico" && TIPOS_ESPEJO.has(p.tipo)) await espejar(p, opciones);
     return id;
   }
 
