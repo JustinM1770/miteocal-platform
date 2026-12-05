@@ -44,4 +44,13 @@ class Colores {
 
   // Acento
   static const whatsapp = Color(0xFF25D366);
+
+  // Paleta del logo de la administración 2024–2027
+  static const marcaAzul = Color(0xFF1C99D7);
+  static const marcaVerde = Color(0xFF49AB35);
+  static const marcaRojo = Color(0xFFE30913);
+  static const marcaNaranja = Color(0xFFF59C13);
+  static const marcaAmarillo = Color(0xFFFED117);
+  static const marcaCarmin = Color(0xFFD51031);
+  static const marcaLima = Color(0xFF96C021);
 }

@@ -2,16 +2,21 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../nucleo/tema/colores.dart';
+
 /// Los cuatro servicios que cubre Nodex en la entrega del hackathon.
 enum Servicio {
-  agua('Agua', LucideIcons.droplet),
-  basura('Basura', LucideIcons.truck),
-  cierres('Cierres viales', LucideIcons.trafficCone),
-  escuelas('Escuelas', LucideIcons.graduationCap);
+  agua('Agua', LucideIcons.droplet, Colores.marcaAzul),
+  basura('Basura', LucideIcons.truck, Colores.marcaVerde),
+  cierres('Cierres viales', LucideIcons.trafficCone, Colores.marcaNaranja),
+  escuelas('Escuelas', LucideIcons.graduationCap, Colores.marcaCarmin);
 
-  const Servicio(this.nombre, this.icono);
+  const Servicio(this.nombre, this.icono, this.color);
   final String nombre;
   final IconData icono;
+
+  /// Color de la paleta de la administración para este servicio
+  final Color color;
 
   /// Tipo de publicación del panel → servicio. null = no es de los cuatro.
   static Servicio? deTipo(String tipo) => switch (tipo) {

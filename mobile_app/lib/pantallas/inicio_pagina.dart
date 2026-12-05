@@ -236,6 +236,7 @@ class _InicioPaginaState extends State<InicioPagina> {
                                   final pasa = r?.minutos != null;
                                   return _Mitad(
                                     icono: LucideIcons.truck,
+                                    tinte: Colores.marcaVerde,
                                     enVivo: pasa,
                                     kicker: 'Basura · hoy',
                                     titulo: !pasa
@@ -282,6 +283,7 @@ class _InicioPaginaState extends State<InicioPagina> {
                               ];
                               return _Mitad(
                                 icono: LucideIcons.calendar,
+                                tinte: Colores.marcaAzul,
                                 kicker: 'Corte programado',
                                 titulo: corte == null
                                     ? 'Sin cortes'
@@ -298,6 +300,20 @@ class _InicioPaginaState extends State<InicioPagina> {
                     ],
                   ),
                 ),
+
+                // ── Tu municipio: feria, paisanos y los demás módulos
+                if (municipio != null) ...[
+                  const TituloBento('Tu municipio'),
+                  _Modulos(
+                    coloniaId: colonia?.id ?? perfil?.coloniaId,
+                    modulos: [
+                      for (final m in Modulo.values)
+                        if (m != Modulo.agua && municipio.tieneModulo(m.clave))
+                          m,
+                    ],
+                    alAbrir: (m) => _abrir(m, municipio, colonia),
+                  ),
+                ],
 
                 // ── Cierres cerca
                 if (activo(Modulo.cierres))
@@ -345,7 +361,10 @@ class _InicioPaginaState extends State<InicioPagina> {
                                     ),
                                     child: Row(
                                       children: [
-                                        const Burbuja(LucideIcons.trafficCone),
+                                        Burbuja.tinte(
+                                          LucideIcons.trafficCone,
+                                          Colores.marcaNaranja,
+                                        ),
                                         const SizedBox(width: 12),
                                         Expanded(
                                           child: Column(
@@ -445,20 +464,6 @@ class _InicioPaginaState extends State<InicioPagina> {
                     },
                   ),
 
-                // ── Tu municipio: feria, paisanos y los demás módulos
-                if (municipio != null) ...[
-                  const TituloBento('Tu municipio'),
-                  _Modulos(
-                    coloniaId: colonia?.id ?? perfil?.coloniaId,
-                    modulos: [
-                      for (final m in Modulo.values)
-                        if (m != Modulo.agua && municipio.tieneModulo(m.clave))
-                          m,
-                    ],
-                    alAbrir: (m) => _abrir(m, municipio, colonia),
-                  ),
-                ],
-
                 // ── Accesos directos
                 const TituloBento('Accesos directos'),
                 Row(
@@ -502,6 +507,7 @@ class _InicioPaginaState extends State<InicioPagina> {
 class _Mitad extends StatelessWidget {
   const _Mitad({
     required this.icono,
+    required this.tinte,
     required this.kicker,
     required this.titulo,
     required this.detalle,
@@ -510,6 +516,7 @@ class _Mitad extends StatelessWidget {
   });
 
   final IconData icono;
+  final Color tinte;
   final String kicker;
   final String titulo;
   final String detalle;
@@ -526,7 +533,7 @@ class _Mitad extends StatelessWidget {
         children: [
           Row(
             children: [
-              Burbuja(icono),
+              Burbuja.tinte(icono, tinte),
               const Spacer(),
               if (enVivo) ...[
                 Punto(primary, tam: 6),
@@ -585,7 +592,7 @@ class _AvisoEscuela extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Burbuja(LucideIcons.graduationCap),
+              Burbuja.tinte(LucideIcons.graduationCap, Colores.marcaCarmin),
               const Spacer(),
               Text(
                 haceTiempo(aviso.fecha).replaceFirst('hace ', 'Hace '),
@@ -648,11 +655,9 @@ class _Acceso extends StatelessWidget {
         children: [
           Row(
             children: [
-              Burbuja(
-                icono,
-                fondo: destacado ? Colores.fondoTarjeta : Colores.fondoSutil,
-                color: destacado ? primary : Colores.textoPrimario,
-              ),
+              destacado
+                  ? Burbuja(icono, fondo: Colores.fondoTarjeta, color: primary)
+                  : Burbuja.tinte(icono, Colores.marcaRojo),
               const Spacer(),
               Icon(
                 LucideIcons.arrowUpRight,
@@ -838,19 +843,7 @@ class _TarjetaModulo extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: const BoxDecoration(
-                      color: Colores.fondoSutil,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      modulo.icono,
-                      size: 17,
-                      color: Colores.textoPrimario,
-                    ),
-                  ),
+                  Burbuja.tinte(modulo.icono, _colorDe(modulo), tam: 34),
                   const Spacer(),
                   const Icon(
                     LucideIcons.arrowUpRight,
@@ -912,3 +905,13 @@ class _TarjetaModulo extends StatelessWidget {
     );
   }
 }
+
+/// Color de la paleta de la administración para cada módulo
+Color _colorDe(Modulo m) => switch (m) {
+  Modulo.agua => Colores.marcaAzul,
+  Modulo.basura => Colores.marcaVerde,
+  Modulo.cierres => Colores.marcaNaranja,
+  Modulo.escuelas => Colores.marcaCarmin,
+  Modulo.feria => Colores.marcaRojo,
+  Modulo.paisanos => Colores.marcaLima,
+};

@@ -44,7 +44,7 @@ class AvisoPagina extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: Colores.fondoInverso,
+            color: a.servicio.color,
             borderRadius: BorderRadius.circular(28),
           ),
           child: Column(
@@ -58,11 +58,7 @@ class AvisoPagina extends StatelessWidget {
                     color: Colores.textoInverso,
                   ),
                   const Spacer(),
-                  Punto(
-                    a.estado == 'sin_servicio' || a.tipo == 'cierre'
-                        ? const Color(0xFFFF5A5A)
-                        : const Color(0xFF4ADE80),
-                  ),
+                  const Punto(Colores.textoInverso),
                   const SizedBox(width: 6),
                   Text(
                     a.vigencia,
@@ -96,7 +92,7 @@ class AvisoPagina extends StatelessWidget {
                 Text(
                   a.mensaje,
                   style: Tipografia.cuerpoNormal.copyWith(
-                    color: Colores.textoInverso.withValues(alpha: 0.7),
+                    color: Colores.textoInverso.withValues(alpha: 0.88),
                   ),
                 ),
               ],

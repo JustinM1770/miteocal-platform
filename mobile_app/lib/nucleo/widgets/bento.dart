@@ -47,6 +47,11 @@ class Burbuja extends StatelessWidget {
     this.color = Colores.textoPrimario,
   });
 
+  /// Ícono del color dado sobre un fondo suave del mismo color.
+  Burbuja.tinte(this.icono, Color tinte, {super.key, this.tam = 36})
+    : fondo = tinte.withValues(alpha: 0.14),
+      color = tinte;
+
   final IconData icono;
   final double tam;
   final Color fondo;
@@ -196,24 +201,38 @@ class PantallaBento extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  BotonCirculo(
-                    LucideIcons.chevronLeft,
-                    tam: 42,
-                    alTocar: () => Navigator.of(context).maybePop(),
-                  ),
-                ],
-              ),
+              // Regresar a la par del título (igual que las pantallas de módulo)
               Padding(
-                padding: const EdgeInsets.fromLTRB(6, 18, 6, 6),
-                child: Text(titulo, style: Tipografia.display),
-              ),
-              if (subtitulo != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 0, 6, 14),
-                  child: Text(subtitulo!, style: Tipografia.leyenda),
+                padding: const EdgeInsets.fromLTRB(0, 4, 6, 18),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    BotonCirculo(
+                      LucideIcons.chevronLeft,
+                      tam: 42,
+                      alTocar: () => Navigator.of(context).maybePop(),
+                    ),
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(titulo, style: Tipografia.titulo),
+                          if (subtitulo != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitulo!,
+                              style: Tipografia.micro,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
+              ),
               ...hijos,
             ],
           ),

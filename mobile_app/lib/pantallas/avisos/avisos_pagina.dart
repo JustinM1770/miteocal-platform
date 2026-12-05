@@ -144,7 +144,7 @@ class TarjetaAviso extends StatelessWidget {
         children: [
           Row(
             children: [
-              Burbuja(a.servicio.icono),
+              Burbuja.tinte(a.servicio.icono, a.servicio.color),
               const SizedBox(width: 10),
               Expanded(
                 child: Kicker(

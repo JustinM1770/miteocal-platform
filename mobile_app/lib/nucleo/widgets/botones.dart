@@ -106,14 +106,14 @@ class BotonVolver extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colores.fondoSutil,
+      color: Colores.fondoTarjeta,
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: alPresionar ?? () => Navigator.of(context).maybePop(),
         child: const SizedBox(
-          width: 38,
-          height: 38,
+          width: 42,
+          height: 42,
           child: Icon(
             LucideIcons.chevronLeft,
             size: 19,

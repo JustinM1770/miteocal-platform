@@ -178,7 +178,6 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
     final e = estado;
     final blanco = Colores.textoInverso;
     final proximo = ruta.dias.isEmpty
@@ -191,7 +190,7 @@ class _Hero extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
       decoration: BoxDecoration(
-        color: Colores.fondoInverso,
+        color: Colores.marcaVerde,
         borderRadius: BorderRadius.circular(28),
       ),
       child: Column(
@@ -202,11 +201,11 @@ class _Hero extends StatelessWidget {
               Expanded(
                 child: Kicker(
                   hoyPasa ? 'Basura · hoy' : 'Basura',
-                  color: blanco.withValues(alpha: 0.6),
+                  color: blanco.withValues(alpha: 0.8),
                 ),
               ),
               if (hoyPasa) ...[
-                _PuntoVivo(color: primary),
+                _PuntoVivo(color: blanco),
                 const SizedBox(width: 6),
                 Text(
                   'En vivo',
@@ -242,7 +241,7 @@ class _Hero extends StatelessWidget {
                 ? 'Va por ${e.calle} · sal con tu basura'
                 : 'A ${e.cuadras} cuadras · va por ${e.calle}',
             style: Tipografia.cuerpoNormal.copyWith(
-              color: blanco.withValues(alpha: 0.7),
+              color: blanco.withValues(alpha: 0.88),
             ),
           ),
           if (hoyPasa) ...[
@@ -251,10 +250,10 @@ class _Hero extends StatelessWidget {
               borderRadius: BorderRadius.circular(99),
               child: Stack(
                 children: [
-                  Container(height: 6, color: blanco.withValues(alpha: 0.14)),
+                  Container(height: 6, color: blanco.withValues(alpha: 0.28)),
                   FractionallySizedBox(
                     widthFactor: e.avance.clamp(0.02, 1),
-                    child: Container(height: 6, color: primary),
+                    child: Container(height: 6, color: blanco),
                   ),
                 ],
               ),
@@ -265,7 +264,7 @@ class _Hero extends StatelessWidget {
                 Text(
                   'Salió ${e.paradas.first.horaTexto}',
                   style: Tipografia.micro.copyWith(
-                    color: blanco.withValues(alpha: 0.5),
+                    color: blanco.withValues(alpha: 0.75),
                   ),
                 ),
                 const Spacer(),

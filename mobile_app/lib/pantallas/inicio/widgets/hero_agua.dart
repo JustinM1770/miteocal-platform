@@ -29,11 +29,13 @@ class HeroAgua extends StatelessWidget {
     final c = colonia;
     final zona = c?.nombre ?? 'Tu colonia';
 
-    final (punto, estadoTxt) = e == null || e.sinDato
-        ? (Colores.textoSecundario, 'Sin dato')
+    // Fondo con la paleta de la administración: rojo sin servicio, azul con
+    // servicio, gris si no hay dato del pozo
+    final (fondo, estadoTxt) = e == null || e.sinDato
+        ? (const Color(0xFF585856), 'Sin dato')
         : e.activo
-        ? (const Color(0xFF4ADE80), 'Servicio activo')
-        : (const Color(0xFFFF5A5A), 'Sin servicio');
+        ? (Colores.marcaAzul, 'Servicio activo')
+        : (Colores.marcaRojo, 'Sin servicio');
 
     final horario = c != null && c.horarioAgua.isNotEmpty
         ? c.horarioAgua
@@ -58,7 +60,7 @@ class HeroAgua extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
       decoration: BoxDecoration(
-        color: Colores.fondoInverso,
+        color: fondo,
         borderRadius: BorderRadius.circular(28),
       ),
       child: Column(
@@ -69,10 +71,10 @@ class HeroAgua extends StatelessWidget {
               Expanded(
                 child: Kicker(
                   'Agua · $zona',
-                  color: Colores.textoInverso.withValues(alpha: 0.6),
+                  color: Colores.textoInverso.withValues(alpha: 0.8),
                 ),
               ),
-              Punto(punto),
+              const Punto(Colores.textoInverso),
               const SizedBox(width: 6),
               Text(
                 estadoTxt,
@@ -98,7 +100,7 @@ class HeroAgua extends StatelessWidget {
             Text(
               detalle,
               style: Tipografia.cuerpoNormal.copyWith(
-                color: Colores.textoInverso.withValues(alpha: 0.65),
+                color: Colores.textoInverso.withValues(alpha: 0.85),
                 fontSize: 14,
               ),
             ),
@@ -114,14 +116,14 @@ class HeroAgua extends StatelessWidget {
                       ? 'Horario $horario'
                       : '',
                   style: Tipografia.leyenda.copyWith(
-                    color: Colores.textoInverso.withValues(alpha: 0.45),
+                    color: Colores.textoInverso.withValues(alpha: 0.7),
                     fontSize: 12,
                   ),
                 ),
               ),
               if (alDetalle != null)
                 Material(
-                  color: color,
+                  color: Colores.textoInverso,
                   borderRadius: BorderRadius.circular(99),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(99),
@@ -136,15 +138,15 @@ class HeroAgua extends StatelessWidget {
                           Text(
                             'Ver detalle',
                             style: Tipografia.subtitulo.copyWith(
-                              color: Colores.textoInverso,
+                              color: fondo,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
                           const SizedBox(width: 6),
-                          const Icon(
+                          Icon(
                             LucideIcons.arrowUpRight,
                             size: 14,
-                            color: Colores.textoInverso,
+                            color: fondo,
                           ),
                         ],
                       ),
