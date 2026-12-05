@@ -105,18 +105,6 @@ class _InicioPaginaState extends State<InicioPagina> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // ── Logo de la administración
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 10),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Image.asset(
-                      'assets/imagenes/teocaltiche-admin.png',
-                      height: 30,
-                      semanticLabel: 'Teocaltiche, H. Ayuntamiento 2024–2027',
-                    ),
-                  ),
-                ),
                 // ── Encabezado
                 Padding(
                   padding: const EdgeInsets.fromLTRB(6, 6, 0, 16),
