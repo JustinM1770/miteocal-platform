@@ -24,16 +24,13 @@ class BienvenidaPagina extends StatelessWidget {
     return PantallaRegistro(
       contenido: [
         const SizedBox(height: 56),
+        // Logo de la administración (Teocaltiche · H. Ayuntamiento 2024–2027)
         Align(
           alignment: Alignment.centerLeft,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: Image.asset(
-              'assets/imagenes/escudo.jpg',
-              width: 78,
-              height: 85,
-              fit: BoxFit.cover,
-            ),
+          child: Image.asset(
+            'assets/imagenes/teocaltiche-admin.png',
+            height: 64,
+            semanticLabel: 'Teocaltiche, H. Ayuntamiento 2024–2027',
           ),
         ),
         const SizedBox(height: 28),

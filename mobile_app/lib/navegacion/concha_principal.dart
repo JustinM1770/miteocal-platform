@@ -20,9 +20,8 @@ import '../pantallas/noticias_pagina.dart';
 import '../pantallas/servicios_pagina.dart';
 import 'pestanas.dart';
 
-/// Pestañas de la entrega del hackathon: Inicio y Servicios, en una píldora
-/// flotante (Figma «01 · Inicio — Bento»). Noticias y Comercio siguen en el
-/// código; se vuelven a mostrar agregándolos a [_destinos].
+/// Pestañas: Inicio, Noticias, Comercio y Servicios, en una píldora
+/// flotante (Figma «01 · Inicio — Bento»). La activa muestra su nombre.
 class ConchaPrincipal extends StatefulWidget {
   const ConchaPrincipal({super.key});
 
@@ -41,6 +40,8 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
   /// (etiqueta, ícono, índice de la página)
   static const _destinos = <(String, IconData, int)>[
     ('Inicio', LucideIcons.house, Pestanas.inicio),
+    ('Noticias', LucideIcons.newspaper, Pestanas.noticias),
+    ('Comercio', LucideIcons.shoppingBag, Pestanas.comercio),
     ('Servicios', LucideIcons.layoutGrid, Pestanas.servicios),
   ];
 

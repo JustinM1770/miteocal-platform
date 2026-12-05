@@ -76,7 +76,16 @@ void main() {
     tester,
   ) async {
     await montar(tester, const ConchaPrincipal());
-    await tester.scrollUntilVisible(find.text('Tus escuelas'), 200);
+    // Hay un carrusel horizontal; se desliza la página (el primer scroll vertical)
+    await tester.scrollUntilVisible(
+      find.text('Tus escuelas'),
+      200,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
     await tester.tap(find.text('Gestionar'));
     await tester.pumpAndSettle();
     expect(find.text('TUS ESCUELAS'), findsOneWidget);

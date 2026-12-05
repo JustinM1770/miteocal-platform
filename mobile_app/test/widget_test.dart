@@ -24,15 +24,15 @@ Widget concha() => MultiProvider(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('la píldora muestra Inicio activo y Servicios como ícono', (tester) async {
+  testWidgets('la píldora muestra Inicio activo y las otras tres pestañas como ícono', (tester) async {
     await tester.pumpWidget(concha());
     await tester.pumpAndSettle();
 
     expect(find.text('Inicio'), findsOneWidget);
     expect(find.byIcon(LucideIcons.layoutGrid), findsOneWidget);
-    // Entrega del hackathon: sin Noticias ni Comercio en la barra
-    expect(find.byIcon(LucideIcons.newspaper), findsNothing);
-    expect(find.byIcon(LucideIcons.shoppingBag), findsNothing);
+    // Tras el hackathon regresan Noticias y Comercio a la barra
+    expect(find.byIcon(LucideIcons.newspaper), findsOneWidget);
+    expect(find.byIcon(LucideIcons.shoppingBag), findsOneWidget);
   });
 
   testWidgets('tocar Servicios cambia de pantalla', (tester) async {

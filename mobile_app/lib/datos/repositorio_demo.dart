@@ -49,11 +49,12 @@ class RepositorioDemo implements Repositorio {
       'paisanos': true,
       'comercio': true,
     },
+    // Paleta del logo de la administración 2024–2027
     tema: TemaMunicipio(
-      primary: Color(0xFF1552E0),
-      primarySoft: Color(0xFFEDF2FE),
-      success: Color(0xFF12A150),
-      danger: Color(0xFFD93A3A),
+      primary: Color(0xFF1C99D7),
+      primarySoft: Color(0xFFE8F5FC),
+      success: Color(0xFF49AB35),
+      danger: Color(0xFFE30913),
     ),
     prefijoFolio: 'TEC',
   );

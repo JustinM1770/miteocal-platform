@@ -13,10 +13,10 @@
     "paisanos": true
   },
   "tema": {
-    "primary": "#1552E0",
-    "primarySoft": "#EDF2FE",
-    "success": "#12A150",
-    "danger": "#D93A3A"
+    "primary": "#1C99D7",
+    "primarySoft": "#E8F5FC",
+    "success": "#49AB35",
+    "danger": "#E30913"
   },
   "escudo": "gs://miteocal/municipios/teocaltiche/escudo.png",
   "contacto": {

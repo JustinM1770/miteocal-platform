@@ -8,12 +8,14 @@ import 'package:flutter/material.dart';
 /// docs/arquitectura-multimunicipio.md: "los colores son dato, no codigo".
 /// Usalos como respaldo mientras carga la configuracion, nunca como la
 /// unica fuente.
+/// Colores de respaldo: la paleta de la administración de Teocaltiche
+/// 2024–2027 (azul río, verde y rojo de su logo).
 class Colores {
   const Colores._();
 
   // Marca
-  static const primary = Color(0xFF1552E0);
-  static const primaryOscuro = Color(0xFF0B32A5);
+  static const primary = Color(0xFF1C99D7);
+  static const primaryOscuro = Color(0xFF0F6FA3);
   static const soft = Color(0xFFF2F2EF);
 
   // Texto
@@ -33,9 +35,9 @@ class Colores {
   static const manija = Color(0xFFD1D6DE);
 
   // Estado
-  static const exito = Color(0xFF12A150);
+  static const exito = Color(0xFF49AB35);
   static const exitoSuave = Color(0xFFE6F6EE);
-  static const peligro = Color(0xFFD93A3A);
+  static const peligro = Color(0xFFE30913);
   static const peligroSuave = Color(0xFFFDECEC);
   static const aviso = Color(0xFFD98A1A);
   static const avisoSuave = Color(0xFFFCF3E4);
