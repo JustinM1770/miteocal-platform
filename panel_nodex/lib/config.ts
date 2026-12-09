@@ -68,9 +68,9 @@ export const coloniasDeZona = (z: string) => actual.colonias.filter((c) => (c.zo
    encender quitándolos de aquí. */
 // Comunidad (noticias, parroquia, esquelas, paisanos) también se apaga: el canal
 // de avisos de la app ya cubre los cuatro servicios con colonia y vigencia.
-const ENTREGA: Partial<Record<Modulo, boolean>> = {
-  feria: false, comercio: false, tramites: false, noticias: false, paisanos: false, escuelas: true,
-};
+// Después del hackathon se reactivaron Feria, Comercio, Trámites y Comunidad;
+// solo Escuelas va forzado encendido.
+const ENTREGA: Partial<Record<Modulo, boolean>> = { escuelas: true };
 
 export const moduloActivo = (m: Modulo) => ENTREGA[m] ?? actual.modulos[m] !== false;
 

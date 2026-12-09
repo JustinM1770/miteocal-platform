@@ -109,12 +109,12 @@ export default function Escritorio() {
 
       <div className="bento-fila">
         {moduloActivo("agua") && (
-          <div className="hero-agua">
+          <div className={`hero-agua ${agua?.estado ?? "sin_dato"}`}>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
               <span className="k">Lo que ven los vecinos · Agua</span>
               {agua && (
                 <span className="row" style={{ gap: 7, alignItems: "center", fontSize: 13, fontWeight: 500 }}>
-                  <span className="punto" style={{ background: agua.estado === "activo" ? "#30a46c" : agua.estado === "sin_servicio" ? "#ff5a5a" : "#8a8f98" }} />
+                  <span className="punto" style={{ background: "#fff" }} />
                   {ETIQUETA_ESTADO[agua.estado ?? "sin_dato"]} · {agua.colonia ?? "Todo el municipio"}
                 </span>
               )}

@@ -6,20 +6,21 @@
 :root {
   --ink: #0e1116;
   --white: #ffffff;
+  /* Colores de la administración de Teocaltiche 2024–2027 (logo del ayuntamiento) */
   --bg: #f2f2ef;
   --subtle: #f2f2ef;
   --border: #ecece8;
   --sec: #5f646d;
   --mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --brand: #1552e0;
-  --brand-deep: #0b32a5;
-  --brand-soft: #edf2fe;
+  --brand: #1c99d7;
+  --brand-deep: #0f6fa3;
+  --brand-soft: #e8f5fc;
 
-  --ok: #12a150;
-  --ok-soft: #e6f6ec;
-  --danger: #d93a3a;
-  --danger-soft: #fdecec;
+  --ok: #49ab35;
+  --ok-soft: #ecf6e9;
+  --danger: #e30913;
+  --danger-soft: #fde7e8;
   --warn: #c77700;
   --warn-soft: #fcf3e4;
 
@@ -494,7 +495,15 @@ tr.click:focus-visible td { background: var(--brand-soft); }
 .hero-agua .k { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; }
 .hero-agua .v { font-size: 52px; font-weight: 600; letter-spacing: -0.045em; line-height: 1; margin: 6px 0 0; }
 .hero-agua .m { font-size: 15px; opacity: 0.7; margin: 0; }
-.hero-agua .btn.oscuro { background: rgba(255,255,255,0.1); color: #fff; }
+.hero-agua .btn.oscuro { background: rgba(255,255,255,0.16); color: #fff; }
+/* Colores de la administración según el estado del agua */
+.hero-agua.sin_servicio { background: var(--danger); }
+.hero-agua.activo { background: var(--brand); }
+.hero-agua.sin_dato { background: #585856; }
+.hero-agua .btn.primary { background: #fff; color: var(--ink); }
+.hero-agua.sin_servicio .btn.primary { color: var(--danger); }
+.hero-agua.activo .btn.primary { color: var(--brand-deep); }
+.hero-agua .k, .hero-agua .m { opacity: 0.85; }
 .hero-agua .btn.oscuro:hover { background: rgba(255,255,255,0.18); }
 .punto { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
 .kpi-bento { flex: 1; min-width: 0; background: var(--white); border-radius: var(--r-lg); padding: 22px; display: flex; flex-direction: column; gap: 4px; text-align: left; border: none; color: inherit; font: inherit; }
