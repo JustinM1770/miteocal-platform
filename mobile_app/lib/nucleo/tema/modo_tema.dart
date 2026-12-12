@@ -102,14 +102,14 @@ class _HojaApariencia extends StatelessWidget {
   Widget build(BuildContext context) {
     final modo = context.watch<ModoTema>();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      padding: const EdgeInsets.fromLTRB(12, 26, 12, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // A la derecha queda la X (el botón que se transformó)
           Padding(
-            padding: const EdgeInsets.fromLTRB(6, 0, 48, 12),
+            padding: const EdgeInsets.fromLTRB(8, 0, 48, 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
