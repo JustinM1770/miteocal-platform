@@ -88,7 +88,7 @@ export default function Escritorio() {
 
       {cfg().leySeca.activa && (
         <div className="banner" style={{ background: "var(--danger-soft)" }}>
-          <span><strong style={{ color: "var(--danger)" }}>Ley seca activa</strong> <span className="muted">· {cfg().leySeca.motivo}. La app oculta la venta de alcohol.</span></span>
+          <span><strong style={{ color: "var(--danger-t)" }}>Ley seca activa</strong> <span className="muted">· {cfg().leySeca.motivo}. La app oculta la venta de alcohol.</span></span>
           <button className="btn ghost" type="button" onClick={() => router.push("/panel/comercios")}>Ver</button>
         </div>
       )}
@@ -223,7 +223,7 @@ export default function Escritorio() {
                 ))}
                 {r.rutas.length === 0 && <span className="muted" style={{ fontSize: 13 }}>Todavía no hay rutas trazadas.</span>}
               </div>
-              <button className="btn" style={{ background: "var(--ink)", color: "#fff", alignSelf: "flex-start" }} type="button" onClick={() => router.push(moduloActivo("basura") ? "/panel/basura" : "/panel/transporte")}>
+              <button className="btn" style={{ background: "var(--solid)", color: "#fff", alignSelf: "flex-start" }} type="button" onClick={() => router.push(moduloActivo("basura") ? "/panel/basura" : "/panel/transporte")}>
                 {r.rutas.length ? "Ver rutas" : "Trazar una ruta"} <Icono n="flecha" tam={14} grosor={2} />
               </button>
             </div>

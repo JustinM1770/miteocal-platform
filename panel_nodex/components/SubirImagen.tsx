@@ -33,7 +33,7 @@ export default function SubirImagen({ carpeta, id, valor, onCambio, etiqueta = "
           <input id={idInput} type="file" accept="image/*" disabled={avance !== null} onChange={(e) => elegir(e.target.files?.[0])} />
           {avance !== null && <span className="muted" style={{ fontSize: 12 }}>Subiendo… {Math.round(avance * 100)}%</span>}
           {valor && avance === null && <button type="button" className="btn ghost" style={{ padding: "4px 8px", alignSelf: "flex-start" }} onClick={() => onCambio("")}>Quitar imagen</button>}
-          {error && <span style={{ color: "var(--danger)", fontSize: 12 }}>{error}</span>}
+          {error && <span style={{ color: "var(--danger-t)", fontSize: 12 }}>{error}</span>}
         </div>
       </div>
     </div>

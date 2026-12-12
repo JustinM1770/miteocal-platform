@@ -7,6 +7,7 @@ import { cuentaDePrueba } from "@/lib/firebase";
 import { cfg, moduloActivo } from "@/lib/config";
 import { paginaDe, seccionesVisibles } from "@/lib/navegacion";
 import Accesibilidad from "@/components/Accesibilidad";
+import SelectorTema from "@/components/SelectorTema";
 import Icono, { type NombreIcono } from "@/components/Icono";
 
 const ICONO_SECCION: Record<string, NombreIcono> = {
@@ -135,6 +136,7 @@ export default function Shell({ children }: { children: ReactNode }) {
               <span>Buscar reportes, colonias…</span>
               <kbd>⌘K</kbd>
             </button>
+            <SelectorTema />
             <button type="button" className="icono-btn grande" aria-label="Avisos" onClick={() => router.push("/panel/auditoria")}>
               <Icono n="campana" tam={18} />
             </button>
@@ -154,7 +156,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         <main className="content">
           {falla && (
             <div className="banner" role="alert" style={{ background: "var(--danger-soft)" }}>
-              <span style={{ color: "var(--danger)", fontWeight: 600 }}>{falla}</span>
+              <span style={{ color: "var(--danger-t)", fontWeight: 600 }}>{falla}</span>
               <div className="row" style={{ gap: 8 }}>
                 <button className="btn ghost" style={{ padding: "6px 10px" }} type="button" onClick={() => window.location.reload()}>Recargar</button>
                 <button className="btn ghost" style={{ padding: "6px 10px" }} type="button" onClick={() => setFalla(null)}>Cerrar</button>

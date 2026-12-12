@@ -40,7 +40,7 @@ function Guardar({ cambios, onGuardar }: { cambios: boolean; onGuardar: () => Pr
   return (
     <div className="row" style={{ justifyContent: "flex-end", alignItems: "center", gap: 10 }}>
       {estado === "listo" && <span className="muted" style={{ fontSize: 13 }}>Guardado. La app ya lo ve.</span>}
-      {estado === "error" && <span style={{ color: "var(--danger)", fontSize: 13 }}>No se pudo guardar. Revisa tu conexión o tus permisos.</span>}
+      {estado === "error" && <span style={{ color: "var(--danger-t)", fontSize: 13 }}>No se pudo guardar. Revisa tu conexión o tus permisos.</span>}
       <button className="btn primary" type="button" disabled={!cambios || estado === "guardando"}
         onClick={async () => {
           setEstado("guardando");
@@ -66,7 +66,7 @@ function EditorFeria() {
         <div className="field grow"><label className="section-label">EMPIEZA</label><input className="input" type="date" value={f.inicio} onChange={(e) => poner({ inicio: e.target.value })} /></div>
         <div className="field grow"><label className="section-label">TERMINA</label><input className="input" type="date" value={f.fin} min={f.inicio || undefined} onChange={(e) => poner({ fin: e.target.value })} /></div>
       </div>
-      {f.inicio && f.fin && f.inicio > f.fin && <span style={{ color: "var(--danger)", fontSize: 12 }}>La fecha de fin es antes del inicio.</span>}
+      {f.inicio && f.fin && f.inicio > f.fin && <span style={{ color: "var(--danger-t)", fontSize: 12 }}>La fecha de fin es antes del inicio.</span>}
       <span className="muted" style={{ fontSize: 12 }}>El programa solo deja agregar eventos dentro de estas fechas.</span>
       <Guardar cambios={cambios && Boolean(valida)} onGuardar={async () => {
         await guardarConfig("feria", { ...f, nombre: f.nombre.trim() });
@@ -139,7 +139,7 @@ function VerModulos() {
         Un módulo apagado desaparece de la app de todos los vecinos y de este panel. Úsalo para lo que el municipio no tiene
         (por ejemplo, feria fuera de temporada) o todavía no está listo.
       </span>
-      {error && <span style={{ color: "var(--danger)", fontSize: 13 }}>{error}</span>}
+      {error && <span style={{ color: "var(--danger-t)", fontSize: 13 }}>{error}</span>}
       {(Object.keys(NOMBRE_MODULO) as Modulo[]).map((k) => {
         const activo = m[k] !== false;
         return (

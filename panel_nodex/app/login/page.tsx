@@ -63,7 +63,7 @@ export default function Login() {
 
         {error && (
           <div style={{ background: "var(--danger-soft)", borderRadius: 10, padding: "11px 14px" }}>
-            <div style={{ color: "var(--danger)", fontWeight: 600, fontSize: 13 }}>{error}</div>
+            <div style={{ color: "var(--danger-t)", fontWeight: 600, fontSize: 13 }}>{error}</div>
             <div className="muted" style={{ fontSize: 12 }}>
               Revisa el correo o pide al administrador que restablezca tu acceso.
             </div>

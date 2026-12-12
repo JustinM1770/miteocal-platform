@@ -83,8 +83,8 @@ export default function Colonias() {
                 </div>
                 <div className="row" style={{ gap: 10, fontSize: 11 }}>
                   <span className="muted">{alcanceDe(c.nombre) ?? "—"} vecinos</span>
-                  {(reportes[c.nombre] ?? 0) > 0 && <span style={{ color: "var(--danger)" }}>{reportes[c.nombre]} reportes</span>}
-                  {sinAgua.has(c.nombre) && <span style={{ color: "var(--danger)" }}>sin agua</span>}
+                  {(reportes[c.nombre] ?? 0) > 0 && <span style={{ color: "var(--danger-t)" }}>{reportes[c.nombre]} reportes</span>}
+                  {sinAgua.has(c.nombre) && <span style={{ color: "var(--danger-t)" }}>sin agua</span>}
                   {typeof c.lat !== "number" && <span style={{ color: "var(--warn)" }}>sin centro</span>}
                 </div>
               </button>
@@ -105,7 +105,7 @@ export default function Colonias() {
             <div className="row" style={{ gap: 10 }}>
               <div className="field grow"><label className="section-label">NOMBRE</label>
                 <input className={`input${repetida(actual.nombre) ? " error" : ""}`} value={actual.nombre} onChange={(e) => poner(sel, { nombre: e.target.value, id: actual.id || aSlug(e.target.value) })} />
-                {repetida(actual.nombre) && <span style={{ color: "var(--danger)", fontSize: 11 }}>Ya existe una con ese nombre.</span>}</div>
+                {repetida(actual.nombre) && <span style={{ color: "var(--danger-t)", fontSize: 11 }}>Ya existe una con ese nombre.</span>}</div>
               <div className="field grow"><label className="section-label">ZONA</label>
                 <input className="input" list="zonas-colonias" value={actual.zona ?? ""} onChange={(e) => poner(sel, { zona: e.target.value })} placeholder="Centro y zonas tradicionales" /></div>
             </div>
@@ -122,7 +122,7 @@ export default function Colonias() {
               </button>
               {typeof actual.lat === "number" && <span className="muted" style={{ fontSize: 12 }}>{actual.lat}, {actual.lng}</span>}
               <span className="grow" />
-              <button className="btn ghost" style={{ color: "var(--danger)" }} type="button" onClick={() => { setLista((l) => l.filter((_, k) => k !== sel)); setSel(null); setCambios(true); }}>Quitar</button>
+              <button className="btn ghost" style={{ color: "var(--danger-t)" }} type="button" onClick={() => { setLista((l) => l.filter((_, k) => k !== sel)); setSel(null); setCambios(true); }}>Quitar</button>
             </div>
             <span className="muted" style={{ fontSize: 12 }}>Cambiar el nombre no mueve a los vecinos que ya la eligieron en la app.</span>
           </div>
@@ -130,8 +130,8 @@ export default function Colonias() {
 
         <div className="row" style={{ justifyContent: "flex-end", alignItems: "center", gap: 10 }}>
           {estado === "listo" && <span className="muted" style={{ fontSize: 13 }}>Guardado. La app ya lo ve.</span>}
-          {estado === "error" && <span style={{ color: "var(--danger)", fontSize: 13 }}>No se pudo guardar.</span>}
-          {!valida && <span style={{ color: "var(--danger)", fontSize: 13 }}>Hay colonias sin nombre o repetidas.</span>}
+          {estado === "error" && <span style={{ color: "var(--danger-t)", fontSize: 13 }}>No se pudo guardar.</span>}
+          {!valida && <span style={{ color: "var(--danger-t)", fontSize: 13 }}>Hay colonias sin nombre o repetidas.</span>}
           <button className="btn primary" type="button" disabled={!cambios || !valida || estado === "guardando"} onClick={guardar}>
             {estado === "guardando" ? "Guardando…" : "Guardar cambios"}
           </button>

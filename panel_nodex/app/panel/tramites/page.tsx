@@ -140,11 +140,11 @@ function Detalle({ sol, onCerrar, onCambio }: { sol: Solicitud; onCerrar: () => 
               <span className={`tag ${d.estado === "aceptado" ? "verde" : d.estado === "rechazado" ? "rojo" : "gris"}`}>{d.estado === "aceptado" ? "Aceptado" : d.estado === "rechazado" ? "Rechazado" : "Por revisar"}</span>
             </div>
             {d.url ? <a href={d.url} target="_blank" rel="noreferrer" style={{ fontSize: 12, fontWeight: 600 }}>Ver archivo</a> : <span className="s">{sol.canal === "ventanilla" ? "Se revisa en físico" : "Archivo de la app (se verá cuando Storage esté activo)"}</span>}
-            {d.motivo && <span className="s" style={{ color: "var(--danger)" }}>{d.motivo}</span>}
+            {d.motivo && <span className="s" style={{ color: "var(--danger-t)" }}>{d.motivo}</span>}
             {sol.estado !== "entregada" && sol.estado !== "rechazada" && (
               <div className="row" style={{ gap: 6 }}>
                 <button className="btn ghost" style={{ padding: "5px 10px" }} type="button" disabled={guardando || d.estado === "aceptado"} onClick={() => documento(i, "aceptado")}>Aceptar</button>
-                <button className="btn ghost" style={{ padding: "5px 10px", color: "var(--danger)" }} type="button" disabled={guardando || d.estado === "rechazado"} onClick={() => documento(i, "rechazado")}>Rechazar</button>
+                <button className="btn ghost" style={{ padding: "5px 10px", color: "var(--danger-t)" }} type="button" disabled={guardando || d.estado === "rechazado"} onClick={() => documento(i, "rechazado")}>Rechazar</button>
               </div>
             )}
           </div>
@@ -163,7 +163,7 @@ function Detalle({ sol, onCerrar, onCambio }: { sol: Solicitud; onCerrar: () => 
               title={rechazados + pendientes > 0 ? "Acepta todos los documentos primero" : sol.pago?.estado === "pendiente" ? "Falta el pago" : undefined}
               onClick={() => aplicar({ estado: "lista" }, "Marcó trámite listo para recoger", mensaje || ESTADOS.lista.aviso)}>Lista para recoger</button>}
             {sol.estado === "lista" && <button className="btn primary" type="button" disabled={guardando} onClick={() => aplicar({ estado: "entregada" }, "Entregó trámite")}>Marcar entregada</button>}
-            <button className="btn ghost" style={{ color: "var(--danger)" }} type="button" disabled={guardando || !mensaje.trim()}
+            <button className="btn ghost" style={{ color: "var(--danger-t)" }} type="button" disabled={guardando || !mensaje.trim()}
               title={!mensaje.trim() ? "Escribe el motivo en el mensaje" : undefined}
               onClick={() => aplicar({ estado: "rechazada" }, "Rechazó solicitud", mensaje)}>No procede</button>
           </div>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Map as MapboxMap, Marker, Popup, GeoJSONSource } from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { centro, MAPBOX_TOKEN, type Punto } from "@/lib/mapas";
+import { estiloMapa, useTemaOscuro } from "@/lib/tema";
 
 export interface Linea { id: string; puntos: Punto[]; color: string; ancho?: number; punteada?: boolean }
 export interface Marcador { id: string; punto: Punto; color: string; texto?: string; onClick?: () => void }
@@ -27,6 +28,7 @@ export default function Mapa({
   editando?: boolean;
 }) {
   const caja = useRef<HTMLDivElement>(null);
+  const oscuro = useTemaOscuro();
   const mapa = useRef<MapboxMap | null>(null);
   const lib = useRef<typeof import("mapbox-gl") | null>(null);
   const pines = useRef<Marker[]>([]);
@@ -43,7 +45,7 @@ export default function Mapa({
       const mb = m.default;
       lib.current = m;
       mb.accessToken = MAPBOX_TOKEN;
-      const map = new mb.Map({ container: caja.current, style: "mapbox://styles/mapbox/streets-v12", center: [centro().lng, centro().lat], zoom, attributionControl: false });
+      const map = new mb.Map({ container: caja.current, style: estiloMapa(oscuro), center: [centro().lng, centro().lat], zoom, attributionControl: false });
       map.addControl(new mb.NavigationControl({ showCompass: false }), "top-right");
       map.addControl(new mb.AttributionControl({ compact: true }));
       map.on("click", (e) => clic.current?.({ lng: e.lngLat.lng, lat: e.lngLat.lat }));
@@ -70,9 +72,10 @@ export default function Mapa({
       });
       mapa.current = map;
     });
-    return () => { vivo = false; mapa.current?.remove(); mapa.current = null; };
+    return () => { vivo = false; setListo(false); mapa.current?.remove(); mapa.current = null; };
+    // Al cambiar de apariencia se recrea el mapa; las capas vuelven solas con `listo`
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [oscuro]);
 
   // Líneas
   useEffect(() => {

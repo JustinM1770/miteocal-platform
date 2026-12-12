@@ -8,6 +8,7 @@ import Modal from "@/components/Modal";
 import { auth, firebaseListo } from "@/lib/firebase";
 import { cfg } from "@/lib/config";
 import { centro, MAPBOX_TOKEN, type Punto } from "@/lib/mapas";
+import { estiloMapa, useTemaOscuro } from "@/lib/tema";
 import { ETIQUETA_REPORTE, ETIQUETA_ESTADO_REPORTE, haceTexto, listarReportes, type Reporte, type TipoReporte } from "@/lib/datos";
 import { listarRutas, type RutaBasura } from "@/lib/basura";
 import {
@@ -50,6 +51,7 @@ export default function CentroDeMando() {
   const caja = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapboxMap | null>(null);
   const [listo, setListo] = useState(false);
+  const oscuro = useTemaOscuro();
   const [reportes, setReportes] = useState<ConMarca[]>([]);
   const [rutas, setRutas] = useState<RutaBasura[]>([]);
   const [filtro, setFiltro] = useState<Partial<Orden>>({});
@@ -118,7 +120,7 @@ export default function CentroDeMando() {
       mb.accessToken = MAPBOX_TOKEN;
       const c = centro();
       const map = new mb.Map({
-        container: caja.current, style: "mapbox://styles/mapbox/light-v11",
+        container: caja.current, style: estiloMapa(oscuro, "light-v11"),
         center: [c.lng, c.lat], zoom: 15.6, pitch: 60, bearing: -20, antialias: true, attributionControl: false,
       });
       map.addControl(new mb.NavigationControl({ visualizePitch: true }), "bottom-right");
@@ -192,8 +194,9 @@ export default function CentroDeMando() {
         anim = requestAnimationFrame(animar);
       });
     });
-    return () => { vivo = false; cancelAnimationFrame(anim); mapa.current?.remove(); mapa.current = null; };
-  }, []);
+    return () => { vivo = false; setListo(false); cancelAnimationFrame(anim); mapa.current?.remove(); mapa.current = null; };
+    // Al cambiar de apariencia se recrea el mapa; las capas vuelven solas con `listo`
+  }, [oscuro]);
 
   // Reportes en el mapa
   useEffect(() => {

@@ -101,7 +101,7 @@ function Editor({ comercio, onCerrar, onGuardar }: { comercio: Comercio; onCerra
           <div className="row" style={{ gap: 12 }}>
             <div className="field grow"><label className="section-label">WHATSAPP</label>
               <input className={`input${!whatsappValido(c.whatsapp) ? " error" : ""}`} type="tel" value={c.whatsapp} onChange={(e) => poner({ whatsapp: e.target.value })} placeholder="+52 346 000 0000" />
-              {!whatsappValido(c.whatsapp) && <span style={{ color: "var(--danger)", fontSize: 11 }}>Con lada: 10 a 15 dígitos.</span>}</div>
+              {!whatsappValido(c.whatsapp) && <span style={{ color: "var(--danger-t)", fontSize: 11 }}>Con lada: 10 a 15 dígitos.</span>}</div>
             <div className="field grow"><label className="section-label">DIRECCIÓN</label>
               <input className="input" value={c.direccion} onChange={(e) => poner({ direccion: e.target.value })} placeholder="Zaragoza 45, Centro" /></div>
           </div>
@@ -221,7 +221,7 @@ function ControlLeySeca() {
         <span className="muted" style={{ fontSize: 12 }}>
           {ley.activa ? `La app oculta la venta de alcohol${ley.desde ? ` del ${ley.desde} al ${ley.hasta}` : ""}.` : "Activa la ley seca en elecciones o eventos: la app oculta la venta de alcohol en todo el municipio."}
         </span>
-        {error && <span style={{ color: "var(--danger)", fontSize: 12 }}>{error}</span>}
+        {error && <span style={{ color: "var(--danger-t)", fontSize: 12 }}>{error}</span>}
       </div>
       {ley.activa
         ? <button className="btn ghost" type="button" onClick={() => guardar({ ...ley, activa: false })}>Terminar ley seca</button>

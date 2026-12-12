@@ -131,7 +131,7 @@ function Ventas({ boletos, eventos, onCambio }: {
             {sel.usadoEn && <span className="muted">Entró el {f(sel.usadoEn).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}</span>}
           </div>
           {sel.estado === "pagado" && !sel.usado && (
-            <button className="btn ghost" type="button" style={{ color: "var(--danger)" }} onClick={async () => {
+            <button className="btn ghost" type="button" style={{ color: "var(--danger-t)" }} onClick={async () => {
               await reembolsar(sel, sesion!.nombre); setSel({ ...sel, estado: "reembolsado" }); await onCambio();
             }}>Reembolsar (simulado)</button>
           )}
@@ -170,7 +170,7 @@ function PaseDigital({ p, evento }: { p: Pago; evento?: Evento }) {
           </div>
         ) : <span className="tag gris">Reembolsado</span>}
         <span className="muted" style={{ textAlign: "center", fontSize: 11 }}>Folio {p.folio} · {p.cantidad} acceso(s){evento ? ` · ${evento.escenario}` : ""}</span>
-        <div className="btn" style={{ background: "var(--ink)", color: "#fff", padding: 10 }}>Guardar en Wallet</div>
+        <div className="btn" style={{ background: "var(--solid)", color: "#fff", padding: 10 }}>Guardar en Wallet</div>
       </div>
     </div>
   );

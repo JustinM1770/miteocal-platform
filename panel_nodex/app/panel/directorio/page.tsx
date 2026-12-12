@@ -48,14 +48,14 @@ export default function Directorio() {
           </tbody>
         </table>
         <button className="btn ghost" style={{ alignSelf: "flex-start" }} type="button" onClick={() => { setLista((l) => [...l, { id: "", nombre: "", telefono: "", categoria: "Emergencias" }]); setCambios(true); setVerificados(false); }}>+ Agregar teléfono</button>
-        {!validos && <span style={{ color: "var(--danger)", fontSize: 12 }}>Cada contacto necesita nombre y un teléfono válido.</span>}
+        {!validos && <span style={{ color: "var(--danger-t)", fontSize: 12 }}>Cada contacto necesita nombre y un teléfono válido.</span>}
         <label className="row" style={{ gap: 8, alignItems: "center", fontSize: 13 }}>
           <input type="checkbox" checked={verificados} onChange={(e) => setVerificados(e.target.checked)} disabled={!cambios} />
           Confirmé cada número con su dependencia.
         </label>
         <div className="row" style={{ justifyContent: "flex-end", gap: 10, alignItems: "center" }}>
           {estado === "listo" && <span className="muted" style={{ fontSize: 13 }}>Guardado. Ya aparece en la app.</span>}
-          {estado === "error" && <span style={{ color: "var(--danger)", fontSize: 13 }}>No se pudo guardar.</span>}
+          {estado === "error" && <span style={{ color: "var(--danger-t)", fontSize: 13 }}>No se pudo guardar.</span>}
           <button className="btn primary" type="button" disabled={!cambios || !validos || !verificados || estado === "guardando"}
             onClick={async () => {
               setEstado("guardando");
