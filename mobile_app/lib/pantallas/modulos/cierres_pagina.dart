@@ -127,7 +127,7 @@ class _CierresPaginaState extends State<CierresPagina> {
                           child: Container(
                             padding: const EdgeInsets.fromLTRB(10, 6, 11, 6),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: Colores.fondoTarjeta,
                               borderRadius: BorderRadius.circular(999),
                               boxShadow: const [
                                 BoxShadow(
@@ -237,7 +237,7 @@ class _TarjetaCierre extends StatelessWidget {
             const SizedBox(height: 10),
             Row(
               children: [
-                const Icon(
+                Icon(
                   LucideIcons.calendar,
                   size: 15,
                   color: Colores.textoSecundario,
@@ -289,6 +289,9 @@ class _TarjetaCierre extends StatelessWidget {
 
 /// Ilustracion de calles con los tramos cerrados (rojo) y obras (ambar).
 class _MapaCierres extends CustomPainter {
+  /// Para repintar al cambiar de apariencia
+  final bool _oscuro = Colores.oscuro;
+
   _MapaCierres({required this.cierres});
 
   final List<Cierre> cierres;
@@ -297,10 +300,17 @@ class _MapaCierres extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(
       Offset.zero & size,
-      Paint()..color = const Color(0xFFEDEFF3),
+      Paint()
+        ..color = Colores.oscuro
+            ? const Color(0xFF1B1E23)
+            : const Color(0xFFEDEFF3),
     );
-    final calle = Paint()..color = Colors.white;
-    final manzana = Paint()..color = const Color(0xFFDFE3EA);
+    final calle = Paint()
+      ..color = Colores.oscuro ? const Color(0xFF2E3238) : Colors.white;
+    final manzana = Paint()
+      ..color = Colores.oscuro
+          ? const Color(0xFF24282E)
+          : const Color(0xFFDFE3EA);
     final xs = [size.width * 0.27, size.width * 0.74];
     final ys = [size.height * 0.30, size.height * 0.68];
     for (final x in xs) {
@@ -366,5 +376,6 @@ class _MapaCierres extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MapaCierres old) => old.cierres != cierres;
+  bool shouldRepaint(_MapaCierres old) =>
+      old.cierres != cierres || old._oscuro != _oscuro;
 }

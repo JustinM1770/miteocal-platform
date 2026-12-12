@@ -13,34 +13,45 @@ import 'package:flutter/material.dart';
 class Colores {
   const Colores._();
 
+  /// Modo oscuro activo. Lo fija la raiz de la app (ver `ModoTema`) antes de
+  /// construir las pantallas; al cambiar, la app se reconstruye completa.
+  static bool oscuro = false;
+
+  static Color _m(int claro, int noche) => Color(oscuro ? noche : claro);
+
   // Marca
   static const primary = Color(0xFF1C99D7);
   static const primaryOscuro = Color(0xFF0F6FA3);
-  static const soft = Color(0xFFF2F2EF);
+  static Color get soft => _m(0xFFF2F2EF, 0xFF23262B);
 
   // Texto
-  static const textoPrimario = Color(0xFF0E1116);
-  static const textoSecundario = Color(0xFF7D828B);
+  static Color get textoPrimario => _m(0xFF0E1116, 0xFFF2F3F5);
+  static Color get textoSecundario => _m(0xFF7D828B, 0xFF9AA0A8);
+
+  /// Texto sobre fondos de color o sobre [fondoInverso]: siempre claro.
   static const textoInverso = Color(0xFFFFFFFF);
 
   // Fondos
-  static const fondoTarjeta = Color(0xFFFFFFFF);
-  static const fondoPantalla = Color(0xFFF2F2EF);
-  static const fondoSutil = Color(0xFFF2F2EF);
-  static const fondoInverso = Color(0xFF0E1116);
+  static Color get fondoTarjeta => _m(0xFFFFFFFF, 0xFF1A1C20);
+  static Color get fondoPantalla => _m(0xFFF2F2EF, 0xFF0B0C0E);
+  static Color get fondoSutil => _m(0xFFF2F2EF, 0xFF23262B);
+
+  /// Botones y pestaña activa: negro en claro; gris grafito en oscuro para
+  /// que no se pierda contra el fondo. El texto encima sigue siendo blanco.
+  static Color get fondoInverso => _m(0xFF0E1116, 0xFF353A42);
 
   // Bordes
-  static const borde = Color(0xFFECECE8);
-  static const bordePunteado = Color(0xFFC7CFD9);
-  static const manija = Color(0xFFD1D6DE);
+  static Color get borde => _m(0xFFECECE8, 0xFF2A2D33);
+  static Color get bordePunteado => _m(0xFFC7CFD9, 0xFF3D424A);
+  static Color get manija => _m(0xFFD1D6DE, 0xFF3D424A);
 
   // Estado
   static const exito = Color(0xFF49AB35);
-  static const exitoSuave = Color(0xFFE6F6EE);
+  static Color get exitoSuave => _m(0xFFE6F6EE, 0xFF15301C);
   static const peligro = Color(0xFFE30913);
-  static const peligroSuave = Color(0xFFFDECEC);
+  static Color get peligroSuave => _m(0xFFFDECEC, 0xFF3A1416);
   static const aviso = Color(0xFFD98A1A);
-  static const avisoSuave = Color(0xFFFCF3E4);
+  static Color get avisoSuave => _m(0xFFFCF3E4, 0xFF3A2A12);
 
   // Acento
   static const whatsapp = Color(0xFF25D366);

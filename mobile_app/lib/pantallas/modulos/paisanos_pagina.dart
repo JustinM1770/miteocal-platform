@@ -123,7 +123,7 @@ class _PaisanosPaginaState extends State<PaisanosPagina> {
                           ],
                         ),
                       ),
-                      const Icon(
+                      Icon(
                         LucideIcons.chevronRight,
                         size: 16,
                         color: Colores.textoSecundario,
@@ -266,7 +266,7 @@ class _EnVivo extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.95),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       LucideIcons.play,
                       size: 22,
                       color: Colores.textoPrimario,
@@ -313,7 +313,7 @@ class _NegocioEnvio extends StatelessWidget {
             children: [
               Expanded(child: Text(c.nombre, style: Tipografia.cuerpo)),
               if (c.aceptaUsd)
-                const Pastilla(
+                Pastilla(
                   texto: 'Acepta USD',
                   fondo: Colores.exitoSuave,
                   color: Colores.exito,

@@ -23,8 +23,12 @@ class PlaceholderShimmer extends StatelessWidget {
       return Opacity(opacity: 0.6, child: child);
     }
     return Shimmer.fromColors(
-      baseColor: const Color(0xFFE8EAEE),
-      highlightColor: const Color(0xFFF5F6F8),
+      baseColor: Colores.oscuro
+          ? const Color(0xFF22252A)
+          : const Color(0xFFE8EAEE),
+      highlightColor: Colores.oscuro
+          ? const Color(0xFF2E3238)
+          : const Color(0xFFF5F6F8),
       child: child,
     );
   }
@@ -36,11 +40,7 @@ class PlaceholderShimmer extends StatelessWidget {
 
 /// Rectángulo redondeado gris (línea de texto, imagen, etc.).
 class _Bloque extends StatelessWidget {
-  const _Bloque({
-    this.ancho = double.infinity,
-    this.alto = 14,
-    this.radio = 7,
-  });
+  const _Bloque({this.ancho = double.infinity, this.alto = 14, this.radio = 7});
 
   final double ancho;
   final double alto;
@@ -174,9 +174,7 @@ class ShimmerModulos extends StatelessWidget {
                     height: 90,
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(
-                        Medidas.radioTarjeta,
-                      ),
+                      borderRadius: BorderRadius.circular(Medidas.radioTarjeta),
                     ),
                   ),
                 ),

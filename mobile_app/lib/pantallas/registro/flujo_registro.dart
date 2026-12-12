@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../nucleo/tema/tema.dart';
 import '../../nucleo/servicios/ubicacion.dart';
 import 'bienvenida_pagina.dart';
 
@@ -39,7 +40,7 @@ class PantallaRegistro extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Colores.fondoTarjeta,
       body: SafeArea(
         child: CustomScrollView(
           slivers: [

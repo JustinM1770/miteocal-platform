@@ -251,7 +251,10 @@ class _MiniMapa extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    const manzana = Color(0xFFDFE3EA);
+    final manzana = Colores.oscuro
+        ? const Color(0xFF24282E)
+        : const Color(0xFFDFE3EA);
+    final calle = Colores.oscuro ? const Color(0xFF2E3238) : Colors.white;
     Widget bloque(double h) => Container(
       height: h,
       decoration: BoxDecoration(
@@ -264,26 +267,22 @@ class _MiniMapa extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       child: Container(
         height: 178,
-        color: const Color(0xFFEDEFF3),
+        color: Colores.oscuro
+            ? const Color(0xFF1B1E23)
+            : const Color(0xFFEDEFF3),
         child: Stack(
           children: [
-            const Positioned(
+            Positioned(
               left: 0,
               right: 0,
               top: 72,
-              child: SizedBox(
-                height: 12,
-                child: ColoredBox(color: Colors.white),
-              ),
+              child: SizedBox(height: 12, child: ColoredBox(color: calle)),
             ),
-            const Positioned(
+            Positioned(
               left: 0,
               right: 0,
               top: 132,
-              child: SizedBox(
-                height: 10,
-                child: ColoredBox(color: Colors.white),
-              ),
+              child: SizedBox(height: 10, child: ColoredBox(color: calle)),
             ),
             Positioned.fill(
               child: Padding(
@@ -317,12 +316,12 @@ class _MiniMapa extends StatelessWidget {
                 ),
               ),
             ),
-            const Align(
+            Align(
               alignment: Alignment.center,
               child: SizedBox(
                 width: 12,
                 height: 178,
-                child: ColoredBox(color: Colors.white),
+                child: ColoredBox(color: calle),
               ),
             ),
             Align(

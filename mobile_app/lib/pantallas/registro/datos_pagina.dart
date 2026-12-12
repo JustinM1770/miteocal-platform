@@ -206,7 +206,7 @@ class _DatosPaginaState extends State<DatosPagina> {
                 width: 19,
                 height: 19,
                 decoration: BoxDecoration(
-                  color: _acepta ? primary : Colors.white,
+                  color: _acepta ? primary : Colores.fondoTarjeta,
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
                     color: _acepta ? primary : Colores.bordePunteado,

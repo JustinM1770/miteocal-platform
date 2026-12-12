@@ -12,6 +12,7 @@ import '../datos/sesion.dart';
 import '../datos/simulador_camion.dart';
 import '../navegacion/modulos.dart';
 import '../navegacion/pestanas.dart';
+import '../nucleo/tema/modo_tema.dart';
 import '../nucleo/tema/tema.dart';
 import '../nucleo/widgets/bento.dart';
 import '../nucleo/widgets/shimmer_placeholders.dart';
@@ -130,7 +131,7 @@ class _InicioPaginaState extends State<InicioPagina> {
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     LucideIcons.mapPin,
                                     size: 14,
                                     color: Colores.textoSecundario,
@@ -159,6 +160,11 @@ class _InicioPaginaState extends State<InicioPagina> {
                           ],
                         ),
                       ),
+                      BotonCirculo(
+                        Colores.oscuro ? LucideIcons.moon : LucideIcons.sun,
+                        alTocar: () => elegirApariencia(context),
+                      ),
+                      const SizedBox(width: 8),
                       StreamBuilder<List<Aviso>>(
                         stream: _avisos,
                         builder: (context, s) => BotonCirculo(
@@ -341,7 +347,7 @@ class _InicioPaginaState extends State<InicioPagina> {
                                     decoration: BoxDecoration(
                                       border: i == 0
                                           ? null
-                                          : const Border(
+                                          : Border(
                                               top: BorderSide(
                                                 color: Colores.borde,
                                               ),
@@ -833,7 +839,7 @@ class _TarjetaModulo extends StatelessWidget {
                 children: [
                   Burbuja.tinte(modulo.icono, _colorDe(modulo), tam: 34),
                   const Spacer(),
-                  const Icon(
+                  Icon(
                     LucideIcons.arrowUpRight,
                     size: 15,
                     color: Colores.textoSecundario,

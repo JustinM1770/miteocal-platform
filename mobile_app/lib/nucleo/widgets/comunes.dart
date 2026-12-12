@@ -336,15 +336,10 @@ class _InterruptorAvisoState extends State<InterruptorAviso> {
 
 /// Cuadro de fecha ("01 / NOV").
 class CajaFecha extends StatelessWidget {
-  const CajaFecha({
-    super.key,
-    required this.fecha,
-    this.fondo = Colores.soft,
-    this.color,
-  });
+  const CajaFecha({super.key, required this.fecha, this.fondo, this.color});
 
   final DateTime fecha;
-  final Color fondo;
+  final Color? fondo;
   final Color? color;
 
   static const meses = [
@@ -369,7 +364,7 @@ class CajaFecha extends StatelessWidget {
       width: 50,
       height: 52,
       decoration: BoxDecoration(
-        color: fondo,
+        color: (fondo ?? Colores.soft),
         borderRadius: BorderRadius.circular(13),
       ),
       child: Column(

@@ -17,13 +17,13 @@ class Tipografia {
     double alto,
     FontWeight peso,
     double tracking, [
-    Color color = Colores.textoPrimario,
+    Color? color,
   ]) => GoogleFonts.geist(
     fontSize: tam,
     height: alto / tam,
     fontWeight: peso,
     letterSpacing: tracking,
-    color: color,
+    color: color ?? Colores.textoPrimario,
   );
 
   /// Display — 34/36, 600, -1.2

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../tema/tema.dart';
+import 'vidrio.dart';
 
 /// Boton azul de ancho completo ("Crear mi cuenta", "Enviar reporte").
 class BotonPrimario extends StatelessWidget {
@@ -105,13 +107,26 @@ class BotonVolver extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (usaVidrio(context)) {
+      return GlassIconButton(
+        icon: Icon(
+          LucideIcons.chevronLeft,
+          size: 19,
+          color: Colores.textoPrimario,
+        ),
+        onPressed: alPresionar ?? () => Navigator.of(context).maybePop(),
+        size: 42,
+        useOwnLayer: true,
+        semanticLabel: 'Regresar',
+      );
+    }
     return Material(
       color: Colores.fondoTarjeta,
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: alPresionar ?? () => Navigator.of(context).maybePop(),
-        child: const SizedBox(
+        child: SizedBox(
           width: 42,
           height: 42,
           child: Icon(

@@ -137,7 +137,7 @@ class _DetalleAguaPaginaState extends State<DetalleAguaPagina> {
                           decoration: BoxDecoration(
                             border: i == 0
                                 ? null
-                                : const Border(
+                                : Border(
                                     top: BorderSide(color: Colores.borde),
                                   ),
                           ),

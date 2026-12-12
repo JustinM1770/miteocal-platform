@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:provider/provider.dart';
 
@@ -12,6 +13,7 @@ import 'navegacion/pestanas.dart';
 import 'nucleo/firebase/arranque.dart';
 import 'nucleo/firebase/opciones_reales.dart';
 import 'nucleo/servicios/notificaciones.dart';
+import 'nucleo/tema/modo_tema.dart';
 import 'nucleo/tema/tema.dart';
 import 'pantallas/registro/flujo_registro.dart';
 
@@ -40,12 +42,20 @@ Future<void> main() async {
 
   final sesion = Sesion();
   await sesion.cargar();
+  final modoTema = ModoTema();
+  await modoTema.cargar();
 
   repositorio.cambiarMunicipio(municipioId);
 
   runApp(
     LiquidGlassWidgets.wrap(
-      child: AppMiTeocal(repositorio: repositorio, sesion: sesion),
+      // Sin esto el vidrio sigue el brillo del sistema y no el modo elegido
+      brightnessResolver: Theme.maybeBrightnessOf,
+      child: AppMiTeocal(
+        repositorio: repositorio,
+        sesion: sesion,
+        modoTema: modoTema,
+      ),
     ),
   );
 }
@@ -55,10 +65,14 @@ class AppMiTeocal extends StatelessWidget {
     super.key,
     required this.repositorio,
     required this.sesion,
+    this.modoTema,
   });
 
   final Repositorio repositorio;
   final Sesion sesion;
+
+  /// Apariencia ya cargada; en pruebas se crea una nueva (modo claro).
+  final ModoTema? modoTema;
 
   @override
   Widget build(BuildContext context) {
@@ -67,10 +81,16 @@ class AppMiTeocal extends StatelessWidget {
         Provider<Repositorio>.value(value: repositorio),
         ChangeNotifierProvider<Sesion>.value(value: sesion),
         ChangeNotifierProvider<Pestanas>(create: (_) => Pestanas()),
+        if (modoTema != null)
+          ChangeNotifierProvider<ModoTema>.value(value: modoTema!)
+        else
+          ChangeNotifierProvider<ModoTema>(create: (_) => ModoTema()),
       ],
       child: StreamBuilder<Municipio?>(
         stream: repositorio.municipio(),
         builder: (context, snap) {
+          // Reconstruye el tema al cambiar de apariencia
+          context.watch<ModoTema>();
           final m = snap.data;
           final tema = m != null
               ? TemaMiTeocal.claro(
@@ -86,6 +106,12 @@ class AppMiTeocal extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             navigatorKey: llaveNavegador,
             theme: tema,
+            builder: (context, hijo) => AnnotatedRegion<SystemUiOverlayStyle>(
+              value: Colores.oscuro
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark,
+              child: hijo!,
+            ),
             home: Consumer<Sesion>(
               builder: (context, s, _) {
                 return s.registrado

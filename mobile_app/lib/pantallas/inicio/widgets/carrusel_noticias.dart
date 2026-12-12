@@ -11,7 +11,7 @@ import '../../../nucleo/tema/tema.dart';
     case 'emergencia':
       return (Colores.peligroSuave, Colores.peligro);
     default:
-      return (const Color(0xFFE6E6E2), Colores.textoSecundario);
+      return (Colores.fondoSutil, Colores.textoSecundario);
   }
 }
 
@@ -107,7 +107,7 @@ class _CarruselNoticiasState extends State<CarruselNoticias> {
                   width: i == _pagina ? 18 : 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: i == _pagina ? primary : const Color(0xFFD8DCE3),
+                    color: i == _pagina ? primary : Colores.manija,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),

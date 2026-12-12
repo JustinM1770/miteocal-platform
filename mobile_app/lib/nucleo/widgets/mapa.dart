@@ -57,7 +57,9 @@ class MapaMunicipio extends StatelessWidget {
                 options: MapOptions(
                   initialCenter: centro,
                   initialZoom: zoom,
-                  backgroundColor: const Color(0xFFEDEFF3),
+                  backgroundColor: Colores.oscuro
+                      ? const Color(0xFF1B1E23)
+                      : const Color(0xFFEDEFF3),
                   interactionOptions: InteractionOptions(
                     flags: interactivo
                         ? InteractiveFlag.all & ~InteractiveFlag.rotate
@@ -68,7 +70,7 @@ class MapaMunicipio extends StatelessWidget {
                   if (hayMapbox)
                     TileLayer(
                       urlTemplate:
-                          'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token={token}',
+                          'https://api.mapbox.com/styles/v1/mapbox/${Colores.oscuro ? 'dark-v11' : 'streets-v12'}/tiles/512/{z}/{x}/{y}@2x?access_token={token}',
                       additionalOptions: const {'token': mapboxToken},
                       tileDimension: 512,
                       zoomOffset: -1,
@@ -127,23 +129,18 @@ class PuntoMapa extends StatelessWidget {
 
 /// Etiqueta blanca o de color sobre el mapa ("Tu casa", "Llega ~7:25").
 class EtiquetaMapa extends StatelessWidget {
-  const EtiquetaMapa({
-    super.key,
-    required this.texto,
-    this.fondo = Colors.white,
-    this.color = Colores.textoPrimario,
-  });
+  const EtiquetaMapa({super.key, required this.texto, this.fondo, this.color});
 
   final String texto;
-  final Color fondo;
-  final Color color;
+  final Color? fondo;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: fondo,
+        color: fondo ?? Colores.fondoTarjeta,
         borderRadius: BorderRadius.circular(8),
         boxShadow: const [
           BoxShadow(
@@ -153,7 +150,12 @@ class EtiquetaMapa extends StatelessWidget {
           ),
         ],
       ),
-      child: Text(texto, style: Tipografia.micro.copyWith(color: color)),
+      child: Text(
+        texto,
+        style: Tipografia.micro.copyWith(
+          color: (color ?? Colores.textoPrimario),
+        ),
+      ),
     );
   }
 }

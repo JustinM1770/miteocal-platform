@@ -176,7 +176,7 @@ class _EscuelasPaginaState extends State<EscuelasPagina> {
                   hintText:
                       'Buscar plantel${widget.municipio.isNotEmpty ? ' en ${widget.municipio}' : ''}',
                   hintStyle: Tipografia.leyenda,
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     LucideIcons.search,
                     size: 18,
                     color: Colores.textoSecundario,
@@ -277,7 +277,7 @@ class _Escudo extends StatelessWidget {
       color: Colores.fondoSutil,
       borderRadius: BorderRadius.circular(12),
     ),
-    child: const Icon(
+    child: Icon(
       LucideIcons.graduationCap,
       size: 20,
       color: Colores.textoSecundario,
@@ -313,7 +313,7 @@ class _TarjetaAviso extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 LucideIcons.graduationCap,
                 size: 16,
                 color: Colores.textoSecundario,

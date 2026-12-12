@@ -402,7 +402,9 @@ class _Segmentos extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: o == elegida ? Colors.white : Colors.transparent,
+                    color: o == elegida
+                        ? Colores.fondoTarjeta
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(10),
                     boxShadow: o == elegida
                         ? const [
@@ -526,7 +528,8 @@ class _PlanoRecinto extends StatelessWidget {
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
-          color: fondo,
+          // En modo oscuro el pastel deslumbra: tinte del mismo color
+          color: Colores.oscuro ? color.withValues(alpha: 0.2) : fondo,
           borderRadius: BorderRadius.circular(11),
         ),
         child: Text(
@@ -536,8 +539,12 @@ class _PlanoRecinto extends StatelessWidget {
         ),
       ),
     );
-    const gris = Color(0xFFE4E7EC);
-    const grisTexto = Color(0xFF5B6472);
+    final gris = Colores.oscuro
+        ? const Color(0xFF2A2E35)
+        : const Color(0xFFE4E7EC);
+    final grisTexto = Colores.oscuro
+        ? const Color(0xFFA7AEB8)
+        : const Color(0xFF5B6472);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

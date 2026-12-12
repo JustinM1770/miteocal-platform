@@ -104,7 +104,7 @@ class _VerificacionPaginaState extends State<VerificacionPagina> {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: i == codigo.length
-                              ? Colors.white
+                              ? Colores.fondoTarjeta
                               : Colores.fondoSutil,
                           borderRadius: BorderRadius.circular(
                             Medidas.radioBoton,

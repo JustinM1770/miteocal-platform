@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../tema/tema.dart';
+import 'vidrio.dart';
 import 'comunes.dart';
 
 /// Piezas del estilo bento (Figma «01 · Inicio — Bento»): tarjetas blancas sin
@@ -15,19 +17,19 @@ class Bento extends StatelessWidget {
     required this.child,
     this.alTocar,
     this.relleno = const EdgeInsets.all(16),
-    this.color = Colores.fondoTarjeta,
+    this.color,
     this.radio = 24,
   });
 
   final Widget child;
   final VoidCallback? alTocar;
   final EdgeInsets relleno;
-  final Color color;
+  final Color? color;
   final double radio;
 
   @override
   Widget build(BuildContext context) => Material(
-    color: color,
+    color: (color ?? Colores.fondoTarjeta),
     borderRadius: BorderRadius.circular(radio),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -39,13 +41,7 @@ class Bento extends StatelessWidget {
 
 /// Ícono dentro de un círculo.
 class Burbuja extends StatelessWidget {
-  const Burbuja(
-    this.icono, {
-    super.key,
-    this.tam = 36,
-    this.fondo = Colores.fondoSutil,
-    this.color = Colores.textoPrimario,
-  });
+  const Burbuja(this.icono, {super.key, this.tam = 36, this.fondo, this.color});
 
   /// Ícono del color dado sobre un fondo suave del mismo color.
   Burbuja.tinte(this.icono, Color tinte, {super.key, this.tam = 36})
@@ -54,28 +50,38 @@ class Burbuja extends StatelessWidget {
 
   final IconData icono;
   final double tam;
-  final Color fondo;
-  final Color color;
+  final Color? fondo;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Container(
     width: tam,
     height: tam,
-    decoration: BoxDecoration(color: fondo, shape: BoxShape.circle),
-    child: Icon(icono, size: tam * 0.48, color: color),
+    decoration: BoxDecoration(
+      color: (fondo ?? Colores.fondoSutil),
+      shape: BoxShape.circle,
+    ),
+    child: Icon(
+      icono,
+      size: tam * 0.48,
+      color: (color ?? Colores.textoPrimario),
+    ),
   );
 }
 
 /// Etiqueta en mayúsculas y Geist Mono ("BASURA · HOY").
 class Kicker extends StatelessWidget {
-  const Kicker(this.texto, {super.key, this.color = Colores.textoSecundario});
+  const Kicker(this.texto, {super.key, this.color});
   final String texto;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Text(
     texto.toUpperCase(),
-    style: Tipografia.etiqueta.copyWith(color: color, fontSize: 10.5),
+    style: Tipografia.etiqueta.copyWith(
+      color: (color ?? Colores.textoSecundario),
+      fontSize: 10.5,
+    ),
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
   );
@@ -144,19 +150,27 @@ class BotonCirculo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-    onTap: alTocar,
+    onTap: usaVidrio(context) ? null : alTocar,
     child: Stack(
       clipBehavior: Clip.none,
       children: [
-        Container(
-          width: tam,
-          height: tam,
-          decoration: const BoxDecoration(
-            color: Colores.fondoTarjeta,
-            shape: BoxShape.circle,
+        if (usaVidrio(context))
+          GlassIconButton(
+            icon: Icon(icono, size: tam * 0.45, color: Colores.textoPrimario),
+            onPressed: alTocar,
+            size: tam,
+            useOwnLayer: true,
+          )
+        else
+          Container(
+            width: tam,
+            height: tam,
+            decoration: BoxDecoration(
+              color: Colores.fondoTarjeta,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icono, size: tam * 0.45, color: Colores.textoPrimario),
           ),
-          child: Icon(icono, size: tam * 0.45, color: Colores.textoPrimario),
-        ),
         if (punto)
           const Positioned(
             right: 10,
@@ -254,18 +268,20 @@ class BotonPildora extends StatelessWidget {
     this.texto, {
     super.key,
     required this.alTocar,
-    this.fondo = Colores.fondoInverso,
+    this.fondo,
     this.icono,
   });
 
   final String texto;
   final VoidCallback? alTocar;
-  final Color fondo;
+  final Color? fondo;
   final IconData? icono;
 
   @override
   Widget build(BuildContext context) => Material(
-    color: alTocar == null ? Colores.textoSecundario : fondo,
+    color: alTocar == null
+        ? Colores.textoSecundario
+        : (fondo ?? Colores.fondoInverso),
     borderRadius: BorderRadius.circular(99),
     child: InkWell(
       borderRadius: BorderRadius.circular(99),

@@ -88,7 +88,7 @@ class _HojaColoniasState extends State<_HojaColonias> {
                   hintStyle: Tipografia.cuerpoNormal.copyWith(
                     color: Colores.textoSecundario,
                   ),
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     LucideIcons.search,
                     size: 18,
                     color: Colores.textoSecundario,

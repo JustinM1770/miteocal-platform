@@ -416,7 +416,7 @@ class _Contacto extends StatelessWidget {
   final int estilo;
   final VoidCallback alTocar;
 
-  static const _estilos = [
+  static List<(Color, Color)> get _estilos => [
     (Colores.fondoSutil, Colores.textoPrimario),
   ];
 

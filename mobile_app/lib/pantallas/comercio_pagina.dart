@@ -92,7 +92,7 @@ class _ComercioPaginaState extends State<ComercioPagina> {
                   isDense: true,
                   hintText: 'Buscar negocio o servicio',
                   hintStyle: Tipografia.leyenda,
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     LucideIcons.search,
                     size: 18,
                     color: Colores.textoSecundario,
@@ -218,7 +218,7 @@ class TarjetaComercio extends StatelessWidget {
     'Salud' => Colores.exitoSuave,
     'Restaurantes' => Colores.avisoSuave,
     'Servicios' => Colores.soft,
-    _ => const Color(0xFFF3EEFC),
+    _ => Colores.oscuro ? const Color(0xFF2A2236) : const Color(0xFFF3EEFC),
   };
 
   @override
@@ -249,12 +249,12 @@ class TarjetaComercio extends StatelessWidget {
                   children: [
                     Expanded(child: Text(c.nombre, style: Tipografia.titulo)),
                     c.abierto
-                        ? const Pastilla(
+                        ? Pastilla(
                             texto: 'Abierto',
                             fondo: Colores.exitoSuave,
                             color: Colores.exito,
                           )
-                        : const Pastilla(
+                        : Pastilla(
                             texto: 'Cerrado',
                             fondo: Colores.fondoSutil,
                             color: Colores.textoSecundario,

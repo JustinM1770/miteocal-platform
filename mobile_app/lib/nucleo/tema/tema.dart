@@ -15,18 +15,23 @@ export 'tipografia.dart';
 class TemaMiTeocal {
   const TemaMiTeocal._();
 
+  /// Usa el modo vigente en [Colores.oscuro]: la raiz lo fija antes de
+  /// llamar aqui.
   static ThemeData claro({
     Color primary = Colores.primary,
-    Color primarySoft = Colores.soft,
+    Color? primarySoft,
     Color success = Colores.exito,
     Color danger = Colores.peligro,
   }) {
+    final brillo = Colores.oscuro ? Brightness.dark : Brightness.light;
     return ThemeData(
       useMaterial3: true,
+      brightness: brillo,
       fontFamily: GoogleFonts.geist().fontFamily,
       scaffoldBackgroundColor: Colores.fondoPantalla,
       colorScheme: ColorScheme.fromSeed(
         seedColor: primary,
+        brightness: brillo,
         primary: primary,
         surface: Colores.fondoTarjeta,
         error: danger,
@@ -38,7 +43,7 @@ class TemaMiTeocal {
         headlineSmall: Tipografia.tituloPantalla,
         labelSmall: Tipografia.micro,
       ),
-      dividerTheme: const DividerThemeData(
+      dividerTheme: DividerThemeData(
         color: Colores.borde,
         thickness: 1,
         space: 1,

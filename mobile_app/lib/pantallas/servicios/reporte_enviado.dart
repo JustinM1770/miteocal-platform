@@ -22,7 +22,7 @@ Future<void> mostrarReporteEnviado(BuildContext context, Reporte reporte) {
             Container(
               width: 62,
               height: 62,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: Colores.exitoSuave,
                 shape: BoxShape.circle,
               ),

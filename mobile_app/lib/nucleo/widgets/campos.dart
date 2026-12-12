@@ -153,15 +153,15 @@ class CuadroIcono extends StatelessWidget {
   const CuadroIcono({
     super.key,
     required this.icono,
-    this.fondo = Colores.fondoSutil,
-    this.color = Colores.textoPrimario,
+    this.fondo,
+    this.color,
     this.tam = 40,
     this.tamIcono = 20,
     this.radio = 999,
   });
 
   final IconData icono;
-  final Color fondo;
+  final Color? fondo;
   final Color? color;
   final double tam;
   final double tamIcono;
@@ -173,14 +173,10 @@ class CuadroIcono extends StatelessWidget {
       width: tam,
       height: tam,
       decoration: BoxDecoration(
-        color: fondo,
+        color: (fondo ?? Colores.fondoSutil),
         borderRadius: BorderRadius.circular(radio),
       ),
-      child: Icon(
-        icono,
-        size: tamIcono,
-        color: color ?? Theme.of(context).colorScheme.primary,
-      ),
+      child: Icon(icono, size: tamIcono, color: color ?? Colores.textoPrimario),
     );
   }
 }

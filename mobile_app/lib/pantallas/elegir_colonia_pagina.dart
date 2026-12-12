@@ -82,7 +82,7 @@ class _ElegirColoniaPaginaState extends State<ElegirColoniaPagina> {
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     LucideIcons.search,
                     size: 18,
                     color: Colores.textoSecundario,
@@ -134,7 +134,7 @@ class _ElegirColoniaPaginaState extends State<ElegirColoniaPagina> {
                           decoration: BoxDecoration(
                             border: i == 0
                                 ? null
-                                : const Border(
+                                : Border(
                                     top: BorderSide(color: Colores.borde),
                                   ),
                           ),

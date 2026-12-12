@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +14,7 @@ import '../nucleo/servicios/notificaciones.dart';
 import '../pantallas/avisos/aviso_pagina.dart';
 
 import '../nucleo/tema/tema.dart';
+import '../nucleo/widgets/vidrio.dart';
 import '../nucleo/widgets/comunes.dart';
 import '../pantallas/comercio_pagina.dart';
 import '../pantallas/inicio_pagina.dart';
@@ -111,8 +113,9 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
   }
 }
 
-/// Píldora flotante: la pestaña activa en negro con su nombre; las demás,
-/// solo el ícono. Fondo translúcido con desenfoque.
+/// Píldora flotante: la pestaña activa en sólido con su nombre; las demás,
+/// solo el ícono. En iPhone el fondo es liquid glass; en Android, translúcido
+/// con desenfoque.
 class _PildoraPestanas extends StatelessWidget {
   const _PildoraPestanas({
     required this.actual,
@@ -126,80 +129,91 @@ class _PildoraPestanas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fila = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (etiqueta, icono, indice) in destinos)
+          Semantics(
+            button: true,
+            selected: indice == actual,
+            label: etiqueta,
+            child: GestureDetector(
+              onTap: () => alElegir(indice),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: EdgeInsets.symmetric(
+                  horizontal: indice == actual ? 18 : 16,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: indice == actual
+                      ? Colores.fondoInverso
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      icono,
+                      size: 20,
+                      color: indice == actual
+                          ? Colores.textoInverso
+                          : Colores.textoPrimario,
+                    ),
+                    if (indice == actual) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        etiqueta,
+                        style: Tipografia.cuerpo.copyWith(
+                          color: Colores.textoInverso,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 12),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: Colores.fondoTarjeta.withValues(alpha: 0.78),
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(color: Colores.fondoTarjeta),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x1A0E1116),
-                      blurRadius: 24,
-                      offset: Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final (etiqueta, icono, indice) in destinos)
-                      Semantics(
-                        button: true,
-                        selected: indice == actual,
-                        label: etiqueta,
-                        child: GestureDetector(
-                          onTap: () => alElegir(indice),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: indice == actual ? 18 : 16,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: indice == actual
-                                  ? Colores.fondoInverso
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  icono,
-                                  size: 20,
-                                  color: indice == actual
-                                      ? Colores.textoInverso
-                                      : Colores.textoPrimario,
-                                ),
-                                if (indice == actual) ...[
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    etiqueta,
-                                    style: Tipografia.cuerpo.copyWith(
-                                      color: Colores.textoInverso,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
+          if (usaVidrio(context))
+            GlassContainer(
+              useOwnLayer: true,
+              quality: GlassQuality.premium,
+              shape: const LiquidRoundedSuperellipse(borderRadius: 99),
+              padding: const EdgeInsets.all(6),
+              child: fila,
+            )
+          else
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colores.fondoTarjeta.withValues(alpha: 0.78),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: Colores.fondoTarjeta),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x1A0E1116),
+                        blurRadius: 24,
+                        offset: Offset(0, 8),
                       ),
-                  ],
+                    ],
+                  ),
+                  child: fila,
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

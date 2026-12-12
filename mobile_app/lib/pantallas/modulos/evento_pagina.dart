@@ -303,7 +303,7 @@ class _EventoPaginaState extends State<EventoPagina> {
                           style: Tipografia.subtitulo,
                         ),
                       ),
-                      const Icon(
+                      Icon(
                         LucideIcons.chevronRight,
                         size: 16,
                         color: Colores.textoSecundario,
@@ -548,7 +548,7 @@ class _BarraAccion extends StatelessWidget {
         : ('\$${e.precio} MXN', 'Pago simulado · no se cobra');
 
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: Colores.fondoTarjeta,
         border: Border(top: BorderSide(color: Colores.borde)),
       ),

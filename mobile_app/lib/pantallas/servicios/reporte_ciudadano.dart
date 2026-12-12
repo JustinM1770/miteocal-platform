@@ -338,7 +338,7 @@ class _CajaFoto extends StatelessWidget {
                 ? Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
+                      Icon(
                         LucideIcons.camera,
                         size: 26,
                         color: Colores.textoSecundario,

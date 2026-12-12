@@ -355,7 +355,7 @@ class _Mapa extends StatelessWidget {
               width: 96,
               height: 58,
               alignment: Alignment.topCenter,
-              child: const Column(
+              child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   EtiquetaMapa(texto: 'Tu casa'),
@@ -710,7 +710,7 @@ class _Marcador extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: verde ? Colores.exito : Colors.white,
+        color: verde ? Colores.exito : Colores.fondoTarjeta,
         borderRadius: BorderRadius.circular(8),
         boxShadow: const [
           BoxShadow(
@@ -732,6 +732,9 @@ class _Marcador extends StatelessWidget {
 
 /// Ilustracion de calles del Figma con la ruta del camion.
 class _MapaRuta extends CustomPainter {
+  /// Para repintar al cambiar de apariencia
+  final bool _oscuro = Colores.oscuro;
+
   _MapaRuta({required this.avance});
 
   /// 0..1 a lo largo de la ruta.
@@ -741,10 +744,17 @@ class _MapaRuta extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(
       Offset.zero & size,
-      Paint()..color = const Color(0xFFEDEFF3),
+      Paint()
+        ..color = Colores.oscuro
+            ? const Color(0xFF1B1E23)
+            : const Color(0xFFEDEFF3),
     );
-    final calle = Paint()..color = Colors.white;
-    final manzana = Paint()..color = const Color(0xFFDFE3EA);
+    final calle = Paint()
+      ..color = Colores.oscuro ? const Color(0xFF2E3238) : Colors.white;
+    final manzana = Paint()
+      ..color = Colores.oscuro
+          ? const Color(0xFF24282E)
+          : const Color(0xFFDFE3EA);
 
     // Calles: 2 verticales y 3 horizontales, como en el Figma.
     final xs = [size.width * 0.27, size.width * 0.66];
@@ -826,5 +836,6 @@ class _MapaRuta extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MapaRuta old) => old.avance != avance;
+  bool shouldRepaint(_MapaRuta old) =>
+      old.avance != avance || old._oscuro != _oscuro;
 }

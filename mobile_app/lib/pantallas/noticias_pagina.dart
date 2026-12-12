@@ -277,7 +277,7 @@ class _AvisoParroquial extends StatelessWidget {
               color: Colores.fondoTarjeta,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
+            child: Icon(
               LucideIcons.church,
               size: 20,
               color: Colores.textoPrimario,
