@@ -42,7 +42,10 @@ void main() {
           ],
         });
 
-    final reporte = await RepositorioFirestore(bd: bd).enviarReporte(
+    final reporte = await RepositorioFirestore(
+      bd: bd,
+      uidDeSesion: () async => 'u1',
+    ).enviarReporte(
       const NuevoReporte(
         tipo: TipoReporte.fuga,
         coloniaId: 'teocaltiche-centro',

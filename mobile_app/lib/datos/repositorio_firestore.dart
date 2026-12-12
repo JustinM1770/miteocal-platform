@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/painting.dart' show Color;
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,9 +24,35 @@ import 'simulador_camion.dart';
 /// municipio es una fuga de datos entre clientes — checklist de PRs,
 /// seccion 8 del documento de arquitectura.
 class RepositorioFirestore implements Repositorio {
-  RepositorioFirestore({FirebaseFirestore? bd, String id = municipioId})
-    : _bd = bd ?? FirebaseFirestore.instance,
-      _id = id;
+  RepositorioFirestore({
+    FirebaseFirestore? bd,
+    String id = municipioId,
+    Future<String> Function()? uidDeSesion,
+  }) : _bd = bd ?? FirebaseFirestore.instance,
+       _id = id,
+       _uidDeSesion = uidDeSesion ?? _sesionAnonima;
+
+  /// uid con el que se firman las escrituras del vecino (reportes). Las
+  /// reglas exigen que el campo `uid` sea el del usuario con sesion; el vecino
+  /// entra con sesion anonima de Firebase, que se conserva en el telefono.
+  final Future<String> Function() _uidDeSesion;
+
+  static Future<String> _sesionAnonima() async {
+    final auth = FirebaseAuth.instance;
+    final actual = auth.currentUser;
+    if (actual != null) return actual.uid;
+    try {
+      final cred = await auth.signInAnonymously();
+      return cred.user!.uid;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'operation-not-allowed') {
+        throw StateError(
+          'Falta habilitar el acceso anonimo en Firebase Authentication.',
+        );
+      }
+      rethrow;
+    }
+  }
 
   final FirebaseFirestore _bd;
   String _id;
@@ -177,9 +204,8 @@ class RepositorioFirestore implements Repositorio {
   /// panel_nodex/lib/datos.ts). Las reglas exigen `uid` == usuario con sesion
   /// y `estado` == 'recibido'.
   ///
-  /// TODO: requiere Firebase Auth y el claim `municipioId` del vecino. Sin
-  /// Cloud Functions (plan gratis), ese claim lo asigna una ruta del panel en
-  /// Vercel con el Admin SDK.
+  /// El vecino no necesita el claim `municipioId`: las reglas aceptan una
+  /// sesion anonima siempre que el municipio exista.
   @override
   Future<Reporte> enviarReporte(NuevoReporte nuevo, Perfil autor) async {
     final mun = await _raiz.get();
@@ -189,10 +215,11 @@ class RepositorioFirestore implements Repositorio {
     final folio = '$prefijo-${1000 + Random().nextInt(9000)}';
     final colonias = await this.colonias();
     final colonia = colonias.where((c) => c.id == nuevo.coloniaId).firstOrNull;
+    final uid = await _uidDeSesion();
 
     await _raiz.collection('reportes').add({
       'folio': folio,
-      'uid': autor.uid,
+      'uid': uid,
       'nombre': autor.nombre,
       'telefono': autor.telefono,
       'tipo': nuevo.tipo.name,

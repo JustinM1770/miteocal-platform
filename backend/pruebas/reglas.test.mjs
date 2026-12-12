@@ -108,6 +108,45 @@ probar('un vecino NO crea un reporte a nombre de otro', () =>
     uid: 'vecino2', tipo: 'fuga', estado: 'recibido',
   })));
 
+const vecinoAnonimo = entorno.authenticatedContext('anon1', {});
+const vecinoAjeno = entorno.authenticatedContext('vecino9', { municipioId: OTRO, rol: 'vecino' });
+
+probar('un vecino con sesion anonima (sin claim) crea su reporte', () =>
+  assertSucceeds(setDoc(doc(vecinoAnonimo.firestore(), `municipios/${MID}/reportes/R-4`), {
+    uid: 'anon1', tipo: 'bache', estado: 'recibido', descripcion: 'Hoyo grande', historial: [],
+  })));
+
+probar('el vecino anonimo lee su propio reporte', () =>
+  assertSucceeds(getDoc(doc(vecinoAnonimo.firestore(), `municipios/${MID}/reportes/R-4`))));
+
+probar('el vecino anonimo NO lee el reporte de otro', () =>
+  assertFails(getDoc(doc(vecinoAnonimo.firestore(), `municipios/${MID}/reportes/R-1`))));
+
+probar('un vecino de OTRO municipio NO reporta aqui', () =>
+  assertFails(setDoc(doc(vecinoAjeno.firestore(), `municipios/${MID}/reportes/R-5`), {
+    uid: 'vecino9', tipo: 'bache', estado: 'recibido',
+  })));
+
+probar('NO se reporta en un municipio que no existe', () =>
+  assertFails(setDoc(doc(vecinoAnonimo.firestore(), 'municipios/no-existe/reportes/R-6'), {
+    uid: 'anon1', tipo: 'bache', estado: 'recibido',
+  })));
+
+probar('un reporte NO nace ya resuelto', () =>
+  assertFails(setDoc(doc(vecinoAnonimo.firestore(), `municipios/${MID}/reportes/R-7`), {
+    uid: 'anon1', tipo: 'bache', estado: 'resuelto',
+  })));
+
+probar('un reporte NO trae campos extra (p. ej. respuesta del municipio)', () =>
+  assertFails(setDoc(doc(vecinoAnonimo.firestore(), `municipios/${MID}/reportes/R-8`), {
+    uid: 'anon1', tipo: 'bache', estado: 'recibido', respuesta: 'ya quedo',
+  })));
+
+probar('un reporte NO usa un tipo inventado', () =>
+  assertFails(setDoc(doc(vecinoAnonimo.firestore(), `municipios/${MID}/reportes/R-9`), {
+    uid: 'anon1', tipo: 'ovni', estado: 'recibido',
+  })));
+
 probar('nadie borra un reporte, ni el funcionario', () =>
   assertFails(deleteDoc(doc(funcionario.firestore(), `municipios/${MID}/reportes/R-1`))));
 

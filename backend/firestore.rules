@@ -116,13 +116,34 @@ service cloud.firestore {
       // ── Reportes ciudadanos ──
       // Un vecino ve los suyos; el funcionario ve los de su municipio.
 
+      // El vecino entra a la app con sesión anónima de Firebase. Sin Cloud
+      // Functions (plan gratis) nadie le asigna el claim municipioId, así que
+      // también se acepta a quien no trae municipio, siempre que el municipio
+      // exista. Quien sí trae claim de OTRO municipio no puede reportar aquí.
+      function puedeReportarEn(mid) {
+        return autenticado()
+            && (delMunicipio(mid) || claim('municipioId') == '')
+            && exists(/databases/$(database)/documents/municipios/$(mid));
+      }
+
+      function reporteValido(d) {
+        return d.keys().hasOnly(['folio', 'uid', 'nombre', 'telefono', 'tipo',
+                                 'descripcion', 'colonia', 'direccion', 'geo',
+                                 'foto', 'estado', 'historial', 'creadoEn'])
+            && d.tipo in ['bache', 'fuga', 'drenaje', 'basura', 'luminaria', 'otro']
+            && d.estado == 'recibido'
+            && (!('descripcion' in d) || (d.descripcion is string && d.descripcion.size() <= 2000))
+            && (!('foto' in d) || (d.foto is string && d.foto.size() <= 900000))
+            && (!('historial' in d) || d.historial.size() == 0);
+      }
+
       match /reportes/{folio} {
-        allow create: if delMunicipio(mid)
+        allow create: if puedeReportarEn(mid)
                       && esDuenoDe(request.resource.data)
-                      && request.resource.data.estado == 'recibido';
+                      && reporteValido(request.resource.data);
 
         allow read:   if esFuncionario(mid)
-                      || (delMunicipio(mid) && esDuenoDe(resource.data));
+                      || (puedeReportarEn(mid) && esDuenoDe(resource.data));
 
         // El vecino no edita su reporte una vez enviado; lo atiende el municipio.
         allow update: if esFuncionario(mid);
