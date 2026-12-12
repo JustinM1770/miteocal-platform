@@ -411,6 +411,8 @@ export interface Reporte {
   clasificacionFinal?: ClasificacionFinalReporte;
   historial: EventoReporte[];
   creadoEn: Timestamp | Date;
+  /** Cuenta de prueba: reporte real que llegó de la app (vive en Firebase) */
+  real?: boolean;
 }
 
 function esTipoReporte(valor: unknown): valor is TipoReporte {
@@ -527,8 +529,26 @@ function historialDemo(): Reporte[] {
 }
 const demoReportes: Reporte[] = firebaseListo ? [] : semillaReportes();
 
+/* Cuenta de prueba: los reportes que mandan los vecinos desde la app sí son
+   reales. Se leen con la cuenta espejo y se muestran junto a los de ejemplo,
+   así en la presentación se ve llegar el reporte que alguien acaba de hacer. */
+async function reportesReales(max: number): Promise<Reporte[]> {
+  if (!cuentaDePrueba || !espejoDisponible) return [];
+  try {
+    const { db: espejo } = await conectarEspejo();
+    const snap = await getDocs(query(
+      collection(espejo, "municipios", MUNICIPIO_ESPEJO, "reportes"),
+      orderBy("creadoEn", "desc"), limit(max),
+    ));
+    return snap.docs.map((d) => ({ ...normalizarReporte(d.id, d.data()), real: true }));
+  } catch (e) {
+    console.warn("No se pudieron leer los reportes reales de la app", e);
+    return [];
+  }
+}
+
 export async function listarReportes(max = 300): Promise<Reporte[]> {
-  if (!firebaseListo || !db) return [...demoReportes].sort(porFecha);
+  if (!firebaseListo || !db) return [...(await reportesReales(max)), ...demoReportes].sort(porFecha);
   const snap = await getDocs(query(coleccion("reportes"), orderBy("creadoEn", "desc"), limit(max)));
   return snap.docs.map((d) => normalizarReporte(d.id, d.data()));
 }
@@ -548,7 +568,10 @@ export async function reportesDe(uid: string, colonia: string): Promise<Reporte[
 
 /** Cuenta en el servidor los reportes sin resolver */
 export async function reportesPorAtender(): Promise<number> {
-  if (!firebaseListo || !db) return demoReportes.filter((r) => r.estado !== "resuelto").length;
+  if (!firebaseListo || !db) {
+    const todos = [...(await reportesReales(300)), ...demoReportes];
+    return todos.filter((r) => r.estado !== "resuelto").length;
+  }
   const snap = await getCountFromServer(query(coleccion("reportes"), where("estado", "in", ["recibido", "en_proceso"])));
   return snap.data().count;
 }
@@ -557,6 +580,16 @@ export async function cambiarEstadoReporte(r: Reporte, estado: EstadoReporte, re
   const detalle = `${r.folio} · ${ETIQUETA_REPORTE[r.tipo]} · ${ETIQUETA_ESTADO_REPORTE[estado]}`;
   const evento: EventoReporte = { estado, mensaje: respuesta, autor: autorNombre, fecha: firebaseListo ? Timestamp.now() : new Date() };
   if (!firebaseListo || !db) {
+    if (r.real && r.id) {
+      // Reporte real de la app: el vecino tiene que ver la respuesta
+      const { db: espejo } = await conectarEspejo();
+      const lote = writeBatch(espejo);
+      lote.update(doc(espejo, "municipios", MUNICIPIO_ESPEJO, "reportes", r.id), {
+        estado, respuesta: respuesta || null,
+        historial: arrayUnion({ ...evento, fecha: Timestamp.now() }), actualizadoEn: serverTimestamp(),
+      });
+      await lote.commit();
+    }
     const d = demoReportes.find((x) => x.id === r.id);
     if (d) { d.estado = estado; d.respuesta = respuesta || null; d.historial = [...d.historial, evento]; }
     demo.audit.unshift({ accion: "Atendió reporte", detalle, canal: "publico", autorNombre, creadoEn: new Date() });
