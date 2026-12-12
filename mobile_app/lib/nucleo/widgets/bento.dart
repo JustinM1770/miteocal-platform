@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../tema/tema.dart';
 import 'vidrio.dart';
+import '../animacion/movimiento.dart';
 import 'comunes.dart';
 
 /// Piezas del estilo bento (Figma «01 · Inicio — Bento»): tarjetas blancas sin
@@ -28,15 +29,18 @@ class Bento extends StatelessWidget {
   final double radio;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: (color ?? Colores.fondoTarjeta),
-    borderRadius: BorderRadius.circular(radio),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: alTocar,
+  Widget build(BuildContext context) {
+    final tarjeta = Material(
+      color: (color ?? Colores.fondoTarjeta),
+      borderRadius: BorderRadius.circular(radio),
+      clipBehavior: Clip.antiAlias,
       child: Padding(padding: relleno, child: child),
-    ),
-  );
+    );
+    if (alTocar == null) return tarjeta;
+    // Sin onda de Material: se hunde con resorte y la pantalla que abre
+    // crece desde aquí
+    return Presionable(alTocar: alTocar, radio: radio, child: tarjeta);
+  }
 }
 
 /// Ícono dentro de un círculo.
@@ -162,14 +166,22 @@ class BotonCirculo extends StatelessWidget {
             useOwnLayer: true,
           )
         else
-          Container(
-            width: tam,
-            height: tam,
-            decoration: BoxDecoration(
-              color: Colores.fondoTarjeta,
-              shape: BoxShape.circle,
+          Presionable(
+            escala: 0.9,
+            radio: tam / 2,
+            child: Container(
+              width: tam,
+              height: tam,
+              decoration: BoxDecoration(
+                color: Colores.fondoTarjeta,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                icono,
+                size: tam * 0.45,
+                color: Colores.textoPrimario,
+              ),
             ),
-            child: Icon(icono, size: tam * 0.45, color: Colores.textoPrimario),
           ),
         if (punto)
           const Positioned(

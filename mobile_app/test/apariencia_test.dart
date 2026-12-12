@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:miteocal/nucleo/tema/modo_tema.dart';
 import 'package:miteocal/nucleo/tema/tema.dart';
+import 'package:miteocal/nucleo/widgets/bento.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,9 +35,11 @@ class _ContadorState extends State<_Contador> {
     children: [
       Text('n=$n'),
       TextButton(onPressed: () => setState(() => n++), child: const Text('+')),
-      TextButton(
-        onPressed: () => elegirApariencia(context),
-        child: const Text('apariencia'),
+      Builder(
+        builder: (boton) => TextButton(
+          onPressed: () => elegirApariencia(boton),
+          child: const Text('apariencia'),
+        ),
       ),
       const _Muestra(),
     ],
@@ -52,6 +55,8 @@ void main() {
     Colores.oscuro = false;
   });
   tearDown(() => Colores.oscuro = false);
+
+  pruebasTransicion();
 
   testWidgets('cambia a oscuro en su lugar, sin perder el estado', (
     tester,
@@ -92,5 +97,58 @@ void main() {
     await modo.cargar();
     expect(Colores.oscuro, isTrue);
     expect(Colores.textoPrimario, const Color(0xFFF2F3F5));
+  });
+}
+
+/// La pantalla nueva crece desde la tarjeta tocada y al regresar se encoge.
+void pruebasTransicion() {
+  testWidgets('una tarjeta abre su pantalla creciendo desde ella', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: TemaMiTeocal.claro(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Padding(
+              padding: const EdgeInsets.all(40),
+              child: SizedBox(
+                width: 200,
+                height: 120,
+                child: Bento(
+                  alTocar: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const Scaffold(body: Text('detalle')),
+                    ),
+                  ),
+                  child: const Text('tarjeta'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('tarjeta'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+
+    // A medio camino la pantalla nueva está recortada al tamaño de la
+    // tarjeta que va creciendo, no a pantalla completa
+    final recorte = tester.getRect(
+      find
+          .ancestor(of: find.text('detalle'), matching: find.byType(ClipRRect))
+          .first,
+    );
+    expect(recorte.width, lessThan(800));
+    expect(recorte.left, greaterThan(0));
+
+    await tester.pumpAndSettle();
+    expect(find.text('detalle'), findsOneWidget);
+
+    Navigator.of(tester.element(find.text('detalle'))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('tarjeta'), findsOneWidget);
   });
 }

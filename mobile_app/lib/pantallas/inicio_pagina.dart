@@ -12,6 +12,7 @@ import '../datos/sesion.dart';
 import '../datos/simulador_camion.dart';
 import '../navegacion/modulos.dart';
 import '../navegacion/pestanas.dart';
+import '../nucleo/animacion/movimiento.dart';
 import '../nucleo/tema/modo_tema.dart';
 import '../nucleo/tema/tema.dart';
 import '../nucleo/widgets/bento.dart';
@@ -105,7 +106,7 @@ class _InicioPaginaState extends State<InicioPagina> {
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+              children: escalonar([
                 // ── Encabezado
                 Padding(
                   padding: const EdgeInsets.fromLTRB(6, 6, 0, 16),
@@ -160,9 +161,12 @@ class _InicioPaginaState extends State<InicioPagina> {
                           ],
                         ),
                       ),
-                      BotonCirculo(
-                        Colores.oscuro ? LucideIcons.moon : LucideIcons.sun,
-                        alTocar: () => elegirApariencia(context),
+                      // Builder: la tarjeta nace de ESTE botón
+                      Builder(
+                        builder: (boton) => BotonCirculo(
+                          Colores.oscuro ? LucideIcons.moon : LucideIcons.sun,
+                          alTocar: () => elegirApariencia(boton),
+                        ),
                       ),
                       const SizedBox(width: 8),
                       StreamBuilder<List<Aviso>>(
@@ -488,7 +492,7 @@ class _InicioPaginaState extends State<InicioPagina> {
                     ),
                   ],
                 ),
-              ],
+              ]),
             ),
           ),
         );

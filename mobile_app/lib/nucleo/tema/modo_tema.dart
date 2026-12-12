@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../animacion/movimiento.dart';
 import 'colores.dart';
 import 'tipografia.dart';
 
@@ -86,18 +87,13 @@ class ModoTema extends ChangeNotifier with WidgetsBindingObserver {
   }
 }
 
-/// Hoja para elegir la apariencia (Automático, Claro, Oscuro).
-Future<void> elegirApariencia(BuildContext context) {
-  return showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Colores.fondoTarjeta,
-    barrierColor: const Color(0x730A0D12),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-    ),
-    builder: (_) => const _HojaApariencia(),
-  );
-}
+/// Tarjeta para elegir la apariencia (Automático, Claro, Oscuro). Nace del
+/// botón que la abre ([desde] es su contexto) y el ícono se vuelve la X.
+Future<void> elegirApariencia(BuildContext desde) => mostrarDesde(
+  desde,
+  icono: Colores.oscuro ? LucideIcons.moon : LucideIcons.sun,
+  contenido: (_) => const _HojaApariencia(),
+);
 
 class _HojaApariencia extends StatelessWidget {
   const _HojaApariencia();
@@ -105,93 +101,88 @@ class _HojaApariencia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final modo = context.watch<ModoTema>();
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colores.manija,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // A la derecha queda la X (el botón que se transformó)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 48, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Apariencia', style: Tipografia.titulo),
+                const SizedBox(height: 2),
+                Text('Cómo se ve la app', style: Tipografia.micro),
+              ],
             ),
-            const SizedBox(height: 16),
-            Text('Apariencia', style: Tipografia.titulo),
-            const SizedBox(height: 3),
-            Text('Cómo se ve la app', style: Tipografia.micro),
-            const SizedBox(height: 14),
-            for (final a in Apariencia.values)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Material(
-                  color: a == modo.apariencia
-                      ? Colores.fondoInverso
-                      : Colores.fondoSutil,
+          ),
+          for (final a in Apariencia.values)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: a == modo.apariencia
+                    ? Colores.fondoInverso
+                    : Colores.fondoSutil,
+                borderRadius: BorderRadius.circular(18),
+                child: InkWell(
                   borderRadius: BorderRadius.circular(18),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: () => modo.elegir(a),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            a.icono,
-                            size: 20,
-                            color: a == modo.apariencia
-                                ? Colores.textoInverso
-                                : Colores.textoPrimario,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  a.etiqueta,
-                                  style: Tipografia.cuerpo.copyWith(
-                                    color: a == modo.apariencia
-                                        ? Colores.textoInverso
-                                        : Colores.textoPrimario,
-                                  ),
+                  onTap: () => modo.elegir(a),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          a.icono,
+                          size: 20,
+                          color: a == modo.apariencia
+                              ? Colores.textoInverso
+                              : Colores.textoPrimario,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                a.etiqueta,
+                                style: Tipografia.cuerpo.copyWith(
+                                  color: a == modo.apariencia
+                                      ? Colores.textoInverso
+                                      : Colores.textoPrimario,
                                 ),
-                                Text(
-                                  a.detalle,
-                                  style: Tipografia.micro.copyWith(
-                                    color: a == modo.apariencia
-                                        ? Colores.textoInverso.withValues(
-                                            alpha: 0.7,
-                                          )
-                                        : Colores.textoSecundario,
-                                  ),
+                              ),
+                              Text(
+                                a.detalle,
+                                style: Tipografia.micro.copyWith(
+                                  color: a == modo.apariencia
+                                      ? Colores.textoInverso.withValues(
+                                          alpha: 0.7,
+                                        )
+                                      : Colores.textoSecundario,
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                          if (a == modo.apariencia)
-                            const Icon(
-                              LucideIcons.check,
-                              size: 18,
-                              color: Colores.textoInverso,
-                            ),
-                        ],
-                      ),
+                        ),
+                        if (a == modo.apariencia)
+                          const Icon(
+                            LucideIcons.check,
+                            size: 18,
+                            color: Colores.textoInverso,
+                          ),
+                      ],
                     ),
                   ),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
