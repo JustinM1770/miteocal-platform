@@ -3,12 +3,12 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../datos/modelos/contenido.dart';
 import '../../datos/repositorio.dart';
 import '../../datos/sesion.dart';
+import '../../nucleo/servicios/favoritos.dart';
 import '../../nucleo/servicios/hapticos.dart';
 import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/botones.dart';
@@ -60,25 +60,15 @@ const _meses = [
   'dic',
 ];
 
-/// Eventos marcados con corazon. Se guardan en el telefono.
+/// Eventos marcados con corazón: son favoritos (ver [Favoritos]).
 class AgendaFeria {
-  static const _clave = 'agendaFeria';
-
   static Future<Set<String>> leer() async {
-    try {
-      final p = await SharedPreferences.getInstance();
-      return (p.getStringList(_clave) ?? const []).toSet();
-    } catch (_) {
-      return {};
-    }
+    await Favoritos.instancia.cargar();
+    return {...Favoritos.instancia.de(TipoFavorito.evento)};
   }
 
-  static Future<void> guardar(Set<String> ids) async {
-    try {
-      final p = await SharedPreferences.getInstance();
-      await p.setStringList(_clave, ids.toList());
-    } catch (_) {}
-  }
+  static Future<void> poner(String id, bool enAgenda) =>
+      Favoritos.instancia.poner(TipoFavorito.evento, id, enAgenda);
 }
 
 /// Detalle de un evento de la feria a pantalla completa. Devuelve el [Pase]
@@ -118,8 +108,7 @@ class _EventoPaginaState extends State<EventoPagina> {
   Future<void> _alternarAgenda() async {
     final ids = await AgendaFeria.leer();
     final nuevo = !ids.contains(e.id);
-    nuevo ? ids.add(e.id) : ids.remove(e.id);
-    await AgendaFeria.guardar(ids);
+    await AgendaFeria.poner(e.id, nuevo);
     if (!mounted) return;
     setState(() => _enAgenda = nuevo);
     ScaffoldMessenger.of(context).showSnackBar(

@@ -13,7 +13,6 @@ import '../datos/simulador_camion.dart';
 import '../navegacion/modulos.dart';
 import '../navegacion/pestanas.dart';
 import '../nucleo/animacion/movimiento.dart';
-import '../nucleo/tema/modo_tema.dart';
 import '../nucleo/tema/tema.dart';
 import '../nucleo/widgets/bento.dart';
 import '../nucleo/widgets/shimmer_placeholders.dart';
@@ -279,14 +278,6 @@ class _InicioPaginaState extends State<InicioPagina> {
                           ],
                         ),
                       ),
-                      // Builder: la tarjeta nace de ESTE botón
-                      Builder(
-                        builder: (boton) => BotonCirculo(
-                          Colores.oscuro ? LucideIcons.moon : LucideIcons.sun,
-                          alTocar: () => elegirApariencia(boton),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
                       StreamBuilder<List<Aviso>>(
                         stream: _avisos,
                         builder: (context, s) => BotonCirculo(

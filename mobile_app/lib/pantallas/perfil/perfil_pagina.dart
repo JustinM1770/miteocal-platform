@@ -9,6 +9,7 @@ import '../../datos/sesion.dart';
 import '../../navegacion/pestanas.dart';
 import '../../nucleo/animacion/movimiento.dart';
 import '../../nucleo/servicios/acceso.dart';
+import '../../nucleo/servicios/favoritos.dart';
 import '../../nucleo/servicios/notificaciones.dart';
 import '../../nucleo/tema/modo_tema.dart';
 import '../../nucleo/tema/tema.dart';
@@ -18,6 +19,7 @@ import '../../nucleo/widgets/hoja_confirmar.dart';
 import '../elegir_colonia_pagina.dart';
 import 'avatar.dart';
 import 'editar_datos_pagina.dart';
+import 'favoritos_pagina.dart';
 import 'mis_reportes_pagina.dart';
 import 'preferencias_avisos_pagina.dart';
 
@@ -51,6 +53,7 @@ class _PerfilPaginaState extends State<PerfilPagina> {
     pestanas.ir(Pestanas.inicio);
     // Primero la sesión: nada de las notificaciones debe poder frenarla
     await sesion.cerrar();
+    Favoritos.instancia.olvidar();
     await Notificaciones.instancia.olvidar();
   }
 
@@ -83,7 +86,7 @@ class _PerfilPaginaState extends State<PerfilPagina> {
       titulo: '¿Eliminar tu cuenta?',
       texto:
           'Borramos tu nombre, teléfono y dirección, también de los reportes '
-          'que enviaste. Tus pases y preferencias se pierden.\n\n'
+          'que enviaste. Tus pases, favoritos y preferencias se pierden.\n\n'
           'Los reportes se quedan sin tu nombre, con su foto y descripción, '
           'para que el municipio los termine. No se puede deshacer.',
       accion: 'Eliminar mi cuenta',
@@ -149,6 +152,11 @@ class _PerfilPaginaState extends State<PerfilPagina> {
                   ?.nombre,
               alTocar: () => _abrir(const ElegirColoniaPagina()),
             ),
+          ),
+          _Fila(
+            LucideIcons.heart,
+            'Mis favoritos',
+            alTocar: () => _abrir(const FavoritosPagina()),
           ),
           _Fila(
             LucideIcons.bell,

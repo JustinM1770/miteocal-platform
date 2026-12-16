@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 
 import '../datos/modelos/contenido.dart';
 import '../datos/repositorio.dart';
+import '../nucleo/servicios/favoritos.dart';
 import '../nucleo/tema/tema.dart';
+import '../nucleo/widgets/boton_favorito.dart';
 import '../nucleo/widgets/comunes.dart';
 import '../nucleo/widgets/shimmer_placeholders.dart';
 import 'inicio/widgets/carrusel_noticias.dart' show haceCuanto;
@@ -230,15 +232,30 @@ class TarjetaComercio extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            height: 132,
-            width: double.infinity,
-            color: fondoCategoria(c.categoria),
-            child: Icon(
-              _iconoCategoria(c.categoria),
-              size: 34,
-              color: Colores.textoSecundario.withValues(alpha: 0.35),
-            ),
+          Stack(
+            children: [
+              Container(
+                height: 132,
+                width: double.infinity,
+                color: fondoCategoria(c.categoria),
+                child: Icon(
+                  iconoCategoria(c.categoria),
+                  size: 34,
+                  color: Colores.textoSecundario.withValues(alpha: 0.35),
+                ),
+              ),
+              Positioned(
+                top: 10,
+                right: 10,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colores.fondoTarjeta,
+                    shape: BoxShape.circle,
+                  ),
+                  child: BotonFavorito(TipoFavorito.negocio, c.id),
+                ),
+              ),
+            ],
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
@@ -306,7 +323,7 @@ class TarjetaComercio extends StatelessWidget {
     );
   }
 
-  static IconData _iconoCategoria(String categoria) => switch (categoria) {
+  static IconData iconoCategoria(String categoria) => switch (categoria) {
     'Salud' => LucideIcons.pill,
     'Restaurantes' => LucideIcons.utensils,
     'Servicios' => LucideIcons.wrench,

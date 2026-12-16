@@ -8,7 +8,9 @@ import 'package:miteocal/datos/repositorio_demo.dart';
 import 'package:miteocal/datos/repositorio_firestore.dart';
 import 'package:miteocal/datos/sesion.dart';
 import 'package:miteocal/main.dart';
+import 'package:miteocal/nucleo/servicios/favoritos.dart';
 import 'package:miteocal/nucleo/widgets/bento.dart';
+import 'package:miteocal/nucleo/widgets/boton_favorito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const ana = Perfil(
@@ -174,6 +176,43 @@ void main() {
       reason: 'la respuesta sale una sola vez',
     );
     await cerrarApp(t);
+  });
+
+  testWidgets('un negocio favorito sale en mi perfil y se puede quitar', (
+    t,
+  ) async {
+    final repo = RepositorioDemo(latencia: Duration.zero);
+    // Fuera del reloj de prueba: el repositorio espera de verdad
+    final negocio = (await t.runAsync(repo.comercios))!.first;
+    Favoritos.instancia.olvidar();
+    await Favoritos.instancia.poner(TipoFavorito.negocio, negocio.id, true);
+    await abrirPerfil(t, repo);
+    await t.tap(find.text('Mis favoritos'));
+    await avanzar(t);
+    expect(find.text('NEGOCIOS'), findsOneWidget);
+    expect(find.text(negocio.nombre), findsOneWidget);
+
+    await t.tap(find.byType(BotonFavorito).hitTestable());
+    await avanzar(t);
+    expect(find.text(negocio.nombre), findsNothing);
+    expect(find.text('Ver negocios'), findsOneWidget);
+
+    await t.tap(find.text('Deshacer'));
+    await avanzar(t);
+    expect(find.text(negocio.nombre), findsOneWidget);
+    await cerrarApp(t);
+  });
+
+  test('las escuelas que sigo se pueden dejar de seguir', () async {
+    final repo = RepositorioDemo(latencia: Duration.zero);
+    final ids = (await repo.escuelas()).map((e) => e.id).take(2).toList();
+    Favoritos.instancia.olvidar();
+    await Favoritos.instancia.sugerir(TipoFavorito.escuela, ids);
+    await Favoritos.instancia.poner(TipoFavorito.escuela, ids.first, false);
+    await Favoritos.instancia.poner(TipoFavorito.escuela, ids.last, false);
+    // Quien ya decidió no seguir ninguna no las vuelve a recibir
+    await Favoritos.instancia.sugerir(TipoFavorito.escuela, ids);
+    expect(Favoritos.instancia.de(TipoFavorito.escuela), isEmpty);
   });
 
   testWidgets('eliminar la cuenta regresa a la bienvenida', (t) async {

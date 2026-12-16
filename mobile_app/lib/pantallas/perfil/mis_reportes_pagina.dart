@@ -10,6 +10,7 @@ import '../../nucleo/animacion/movimiento.dart';
 import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/bento.dart';
 import '../../nucleo/widgets/comunes.dart';
+import '../../nucleo/widgets/mensaje_centro.dart';
 import '../../nucleo/widgets/shimmer_placeholders.dart';
 
 IconData _icono(TipoReporte t) => switch (t) {
@@ -60,7 +61,7 @@ class _MisReportesPaginaState extends State<MisReportesPagina> {
       final List<Widget> hijos;
       if (s.hasError && lista == null) {
         hijos = [
-          _Mensaje(
+          MensajeCentro(
             icono: LucideIcons.cloudOff,
             texto: 'No pudimos cargar tus reportes.',
             accion: 'Intentar de nuevo',
@@ -73,7 +74,7 @@ class _MisReportesPaginaState extends State<MisReportesPagina> {
         hijos = const [ShimmerLista(cantidad: 3)];
       } else if (lista.isEmpty) {
         hijos = [
-          _Mensaje(
+          MensajeCentro(
             icono: LucideIcons.messageSquareText,
             texto: 'Cuando reportes algo, aquí verás en qué va.',
             accion: 'Hacer un reporte',
@@ -382,38 +383,6 @@ class _Paso extends StatelessWidget {
             ),
           ),
         ),
-      ],
-    ),
-  );
-}
-
-class _Mensaje extends StatelessWidget {
-  const _Mensaje({
-    required this.icono,
-    required this.texto,
-    required this.accion,
-    required this.alTocar,
-  });
-
-  final IconData icono;
-  final String texto;
-  final String accion;
-  final VoidCallback alTocar;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 90, 24, 0),
-    child: Column(
-      children: [
-        Burbuja(icono, tam: 64, fondo: Colores.fondoTarjeta),
-        const SizedBox(height: 18),
-        Text(
-          texto,
-          textAlign: TextAlign.center,
-          style: Tipografia.cuerpoNormal,
-        ),
-        const SizedBox(height: 22),
-        BotonPildora(accion, alTocar: alTocar),
       ],
     ),
   );

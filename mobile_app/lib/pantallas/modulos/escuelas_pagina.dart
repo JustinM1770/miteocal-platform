@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../datos/modelos/contenido.dart';
 import '../../datos/repositorio.dart';
+import '../../nucleo/servicios/favoritos.dart';
 import '../../nucleo/tema/tema.dart';
+import '../../nucleo/widgets/boton_favorito.dart';
 import '../../nucleo/widgets/comunes.dart';
 import '../../nucleo/widgets/shimmer_placeholders.dart';
 import '../inicio/widgets/carrusel_noticias.dart' show haceCuanto;
@@ -24,54 +25,46 @@ class EscuelasPagina extends StatefulWidget {
 }
 
 class _EscuelasPaginaState extends State<EscuelasPagina> {
-  static const _clave = 'escuelasSeguidas';
+  final _favoritos = Favoritos.instancia;
   late final Repositorio _repo = context.read<Repositorio>();
   final _buscar = TextEditingController();
   List<Escuela> _escuelas = const [];
   List<AvisoEscolar> _avisos = const [];
-  Set<String> _seguidas = {};
+  Set<String> get _seguidas => _favoritos.de(TipoFavorito.escuela);
   final Set<String> _silenciadas = {};
   bool _cargando = true;
 
   @override
   void initState() {
     super.initState();
+    _favoritos.addListener(_alCambiar);
     _cargar();
   }
 
   Future<void> _cargar() async {
     final r = await Future.wait([_repo.escuelas(), _repo.avisosEscolares()]);
-    Set<String> seguidas;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      seguidas = (prefs.getStringList(_clave) ?? const []).toSet();
-    } catch (_) {
-      seguidas = {};
-    }
     final escuelas = r[0] as List<Escuela>;
-    // Primera vez en el demo: sigue las dos primeras para que se vea la pantalla.
-    if (seguidas.isEmpty && escuelas.length >= 2) {
-      seguidas = {escuelas[0].id, escuelas[1].id};
-    }
+    await _favoritos.cargar();
+    // Primera vez: sigue las dos primeras para que se vea la pantalla.
+    await _favoritos.sugerir(
+      TipoFavorito.escuela,
+      escuelas.take(2).map((e) => e.id),
+    );
     if (!mounted) return;
     setState(() {
       _escuelas = escuelas;
       _avisos = r[1] as List<AvisoEscolar>;
-      _seguidas = seguidas;
       _cargando = false;
     });
   }
 
-  Future<void> _seguir(String id, bool seguir) async {
-    setState(() => seguir ? _seguidas.add(id) : _seguidas.remove(id));
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_clave, _seguidas.toList());
-    } catch (_) {}
+  void _alCambiar() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _favoritos.removeListener(_alCambiar);
     _buscar.dispose();
     super.dispose();
   }
@@ -142,6 +135,7 @@ class _EscuelasPaginaState extends State<EscuelasPagina> {
                             ],
                           ),
                         ),
+                        BotonFavorito(TipoFavorito.escuela, e.id),
                         Switch.adaptive(
                           value: !_silenciadas.contains(e.id),
                           activeTrackColor: primary,
@@ -214,11 +208,15 @@ class _EscuelasPaginaState extends State<EscuelasPagina> {
                         ),
                       ),
                       Material(
-                        color: Colors.white,
+                        color: Colores.fondoTarjeta,
                         borderRadius: BorderRadius.circular(999),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(999),
-                          onTap: () => _seguir(e.id, true),
+                          onTap: () => _favoritos.poner(
+                            TipoFavorito.escuela,
+                            e.id,
+                            true,
+                          ),
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(12, 7, 13, 7),
                             child: Row(
