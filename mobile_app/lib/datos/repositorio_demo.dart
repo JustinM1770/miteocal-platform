@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/painting.dart' show Color;
 import 'package:latlong2/latlong.dart';
@@ -28,6 +29,75 @@ class RepositorioDemo implements Repositorio {
   final Duration latencia;
 
   final List<Reporte> reportes = [];
+
+  final _cambioReportes = StreamController<void>.broadcast();
+
+  /// Para que «Mis reportes» enseñe las tres etapas sin tener que esperar.
+  late List<Reporte> _reportesEjemplo = () {
+    final hoy = DateTime.now();
+    DateTime hace(int horas) => hoy.subtract(Duration(hours: horas));
+    return [
+      Reporte(
+        id: 'ejemplo-1',
+        folio: 'TEC-4821',
+        tipo: TipoReporte.fuga,
+        colonia: 'Teocaltiche Centro',
+        estado: 'en_proceso',
+        creadoEn: hace(20),
+        descripcion: 'Sale agua de la banqueta, frente a la tienda.',
+        respuesta: 'La cuadrilla va mañana a primera hora.',
+        historial: [
+          PasoReporte(
+            estado: EstadoReporte.enProceso,
+            fecha: hace(16),
+            mensaje: 'La cuadrilla va mañana a primera hora.',
+          ),
+        ],
+      ),
+      Reporte(
+        id: 'ejemplo-2',
+        folio: 'TEC-3307',
+        tipo: TipoReporte.luminaria,
+        colonia: 'Teocaltiche Centro',
+        estado: 'resuelto',
+        creadoEn: hace(24 * 9),
+        descripcion: 'La lámpara de la esquina no prende.',
+        respuesta: 'Se cambió el foco. Gracias por avisar.',
+        historial: [
+          PasoReporte(
+            estado: EstadoReporte.enProceso,
+            fecha: hace(24 * 8),
+            mensaje: 'Ya lo tiene Alumbrado.',
+          ),
+          PasoReporte(
+            estado: EstadoReporte.resuelto,
+            fecha: hace(24 * 7),
+            mensaje: 'Se cambió el foco. Gracias por avisar.',
+          ),
+        ],
+      ),
+    ];
+  }();
+
+  @override
+  Stream<List<Reporte>> misReportes() async* {
+    List<Reporte> todos() => [...reportes.reversed, ..._reportesEjemplo];
+    yield todos();
+    yield* _cambioReportes.stream.map((_) => todos());
+  }
+
+  @override
+  Future<void> cerrarSesion() async {}
+
+  @override
+  Future<void> borrarMisDatos() async {
+    await Future.delayed(latencia * 3);
+    reportes.clear();
+    pases.clear();
+    _reportesEjemplo = const [];
+    _cambioReportes.add(null);
+  }
+
   final List<Pase> pases = [];
 
   /// certamen → id de candidata
@@ -441,14 +511,19 @@ class RepositorioDemo implements Repositorio {
   Future<Reporte> enviarReporte(NuevoReporte nuevo, Perfil autor) async {
     await Future.delayed(latencia * 3);
     final colonia = _colonias.where((c) => c.id == nuevo.coloniaId).firstOrNull;
+    final folio = 'TEC-${1000 + Random().nextInt(9000)}';
     final reporte = Reporte(
-      folio: 'TEC-${1000 + Random().nextInt(9000)}',
+      id: folio,
+      folio: folio,
       tipo: nuevo.tipo,
       colonia: colonia?.nombre ?? nuevo.coloniaId,
       estado: 'recibido',
       creadoEn: DateTime.now(),
+      descripcion: nuevo.descripcion,
+      foto: nuevo.fotoJpeg == null ? null : Uint8List.fromList(nuevo.fotoJpeg!),
     );
     reportes.add(reporte);
+    _cambioReportes.add(null);
     return reporte;
   }
 

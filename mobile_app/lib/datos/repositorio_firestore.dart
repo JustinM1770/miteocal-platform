@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -30,7 +31,11 @@ class RepositorioFirestore implements Repositorio {
     Future<String> Function()? uidDeSesion,
   }) : _bd = bd ?? FirebaseFirestore.instance,
        _id = id,
+       _sesionDePrueba = uidDeSesion != null,
        _uidDeSesion = uidDeSesion ?? _sesionAnonima;
+
+  /// true cuando las pruebas ponen el uid: no se toca Firebase Auth.
+  final bool _sesionDePrueba;
 
   /// uid con el que se firman las escrituras del vecino (reportes). Las
   /// reglas exigen que el campo `uid` sea el del usuario con sesion; el vecino
@@ -217,7 +222,7 @@ class RepositorioFirestore implements Repositorio {
     final colonia = colonias.where((c) => c.id == nuevo.coloniaId).firstOrNull;
     final uid = await _uidDeSesion();
 
-    await _raiz.collection('reportes').add({
+    final ref = await _raiz.collection('reportes').add({
       'folio': folio,
       'uid': uid,
       'nombre': autor.nombre,
@@ -236,12 +241,93 @@ class RepositorioFirestore implements Repositorio {
     });
 
     return Reporte(
+      id: ref.id,
       folio: folio,
       tipo: nuevo.tipo,
       colonia: colonia?.nombre ?? nuevo.coloniaId,
       estado: 'recibido',
       creadoEn: DateTime.now(),
+      descripcion: nuevo.descripcion,
+      foto: nuevo.fotoJpeg == null ? null : Uint8List.fromList(nuevo.fotoJpeg!),
     );
+  }
+
+  /// uid con sesión en este momento, y cada vez que cambia. Solo mira: abrir
+  /// «Mis reportes» no crea una sesión.
+  Stream<String?> get _uids => _sesionDePrueba
+      ? Stream.fromFuture(_uidDeSesion())
+      : FirebaseAuth.instance.authStateChanges().map((u) => u?.uid);
+
+  Query<Map<String, dynamic>> _reportesDe(String uid) =>
+      _raiz.collection('reportes').where('uid', isEqualTo: uid);
+
+  @override
+  Stream<List<Reporte>> misReportes() {
+    late final StreamController<List<Reporte>> salida;
+    StreamSubscription<String?>? sesion;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? consulta;
+
+    salida = StreamController(
+      onListen: () {
+        sesion = _uids.distinct().listen((uid) {
+          consulta?.cancel();
+          consulta = null;
+          if (uid == null) {
+            salida.add(const []);
+            return;
+          }
+          // Se ordena aquí para no pedir un índice compuesto
+          consulta = _reportesDe(uid).snapshots().listen(
+            (q) => salida.add(
+              q.docs.map((d) => Reporte.desdeMapa(d.id, d.data())).toList()
+                ..sort((a, b) => b.creadoEn.compareTo(a.creadoEn)),
+            ),
+            onError: salida.addError,
+          );
+        }, onError: salida.addError);
+      },
+      onCancel: () async {
+        await sesion?.cancel();
+        await consulta?.cancel();
+      },
+    );
+    return salida.stream;
+  }
+
+  @override
+  Future<void> cerrarSesion() async {
+    if (!_sesionDePrueba) await FirebaseAuth.instance.signOut();
+  }
+
+  @override
+  Future<void> borrarMisDatos() async {
+    const espera = Duration(seconds: 15);
+    final usuario = _sesionDePrueba ? null : FirebaseAuth.instance.currentUser;
+    final uid = _sesionDePrueba ? await _uidDeSesion() : usuario?.uid;
+    if (uid == null) return; // nunca envió nada: todo está en el teléfono
+
+    // Del servidor, no de la copia local: sin internet debe fallar, no decir
+    // que borró
+    final q = await _reportesDe(
+      uid,
+    ).get(const GetOptions(source: Source.server)).timeout(espera);
+    for (final d in q.docs) {
+      await d.reference
+          .update({
+            'nombre': 'Cuenta eliminada',
+            'telefono': '',
+            'direccion': '',
+          })
+          .timeout(espera);
+    }
+
+    try {
+      await usuario?.delete();
+    } on FirebaseAuthException {
+      // Firebase pide sesión reciente para borrar el acceso; ya no tiene
+      // ningún dato, así que basta con salir.
+      await FirebaseAuth.instance.signOut();
+    }
   }
 
   // ── Pantallas de contenido. Las colecciones que ya publica el panel se

@@ -21,6 +21,11 @@ ilustración del Figma. El `.env` no se sube al repo.
   No necesitas acceso a Firebase para trabajar en las pantallas.
 - **Modo Firebase.** `flutter run --dart-define=FUENTE=firebase`. Requiere `firebase_options.dart`
   (lo genera `flutterfire configure`; **no** se sube al repo).
+- **Entrar con SMS.** Por defecto el registro es de demostración (cualquier código de 4 dígitos).
+  `--dart-define=ACCESO=sms` manda un código real. Antes hay que: pasar Firebase a Blaze (cada SMS
+  cuesta), habilitar «Teléfono» en Authentication, agregar en `ios/Runner/Info.plist` el esquema
+  de URL `app-` + `FIREBASE_APP_ID` con guiones en vez de dos puntos, y registrar las huellas SHA
+  de Android. Sin el esquema de URL la app se cierra en iPhone al pedir el código.
 - **Otro municipio.** `--dart-define=MUNICIPIO_ID=villa-hidalgo`. La app no tiene nada amarrado
   a Teocaltiche: nombre, colores, colonias y módulos salen de los datos.
 

@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../nucleo/servicios/ubicacion.dart';
 import '../../nucleo/tema/tema.dart';
+import '../../nucleo/widgets/aviso_privacidad.dart';
 import '../../nucleo/widgets/botones.dart';
 import '../../nucleo/widgets/campos.dart';
 import 'flujo_registro.dart';
@@ -64,32 +65,11 @@ class _DatosPaginaState extends State<DatosPagina> {
     final b = widget.borrador
       ..nombre = _nombre.text.trim()
       ..direccion = _direccion.text.trim()
-      ..telefono = _soloDigitos;
+      ..telefono = _soloDigitos
+      ..aceptoAvisoEn = DateTime.now();
     Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => VerificacionPagina(borrador: b)));
-  }
-
-  void _verAviso() {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Aviso de privacidad', style: Tipografia.titulo),
-        content: Text(
-          'El municipio usa tu nombre, teléfono y colonia solo para mostrarte avisos de tu zona '
-          'y dar seguimiento a tus reportes. No se venden ni se comparten con terceros. '
-          'Puedes pedir que se borren en cualquier momento.\n\n'
-          'El texto completo lo publica el ayuntamiento.',
-          style: Tipografia.leyenda,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Entendido'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -232,7 +212,7 @@ class _DatosPaginaState extends State<DatosPagina> {
                         alignment: PlaceholderAlignment.baseline,
                         baseline: TextBaseline.alphabetic,
                         child: GestureDetector(
-                          onTap: _verAviso,
+                          onTap: () => mostrarAvisoPrivacidad(context),
                           child: Text(
                             'aviso de privacidad',
                             style: Tipografia.micro.copyWith(

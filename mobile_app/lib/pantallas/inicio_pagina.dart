@@ -20,6 +20,8 @@ import '../nucleo/widgets/shimmer_placeholders.dart';
 import 'avisos/avisos_pagina.dart';
 import 'elegir_colonia_pagina.dart';
 import 'inicio/widgets/hero_agua.dart';
+import 'perfil/avatar.dart';
+import 'perfil/perfil_pagina.dart';
 
 /// 01 · Inicio (Figma «01 · Inicio — Bento»): agua, basura y corte, cierres
 /// cerca, escuelas y accesos directos. Solo los cuatro servicios del reto.
@@ -109,18 +111,34 @@ class _InicioPaginaState extends State<InicioPagina> {
               children: escalonar([
                 // ── Encabezado
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 6, 0, 16),
+                  padding: const EdgeInsets.fromLTRB(0, 6, 0, 16),
                   child: Row(
                     children: [
+                      if (perfil != null) ...[
+                        Avatar(
+                          perfil.iniciales,
+                          alTocar: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const PerfilPagina(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              perfil != null
-                                  ? 'Hola, ${perfil.nombreCorto}'
-                                  : (municipio?.nombre ?? ''),
-                              style: Tipografia.display,
+                            // Un nombre largo se achica en vez de partirse
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                perfil != null
+                                    ? 'Hola, ${perfil.nombreCorto}'
+                                    : (municipio?.nombre ?? ''),
+                                style: Tipografia.display,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             GestureDetector(

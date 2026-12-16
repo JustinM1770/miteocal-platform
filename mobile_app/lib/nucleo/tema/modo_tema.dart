@@ -92,6 +92,7 @@ class ModoTema extends ChangeNotifier with WidgetsBindingObserver {
 Future<void> elegirApariencia(BuildContext desde) => mostrarDesde(
   desde,
   icono: Colores.oscuro ? LucideIcons.moon : LucideIcons.sun,
+  alto: 320,
   contenido: (_) => const _HojaApariencia(),
 );
 

@@ -59,6 +59,18 @@ abstract class Repositorio {
   /// Registra el reporte y devuelve su folio de seguimiento.
   Future<Reporte> enviarReporte(NuevoReporte nuevo, Perfil autor);
 
+  /// Los reportes de quien usa este teléfono, el más reciente primero. Se
+  /// actualiza solo cuando el municipio responde.
+  Stream<List<Reporte>> misReportes();
+
+  /// Termina la sesión del vecino en este teléfono.
+  Future<void> cerrarSesion();
+
+  /// Elimina la cuenta: quita nombre, teléfono y dirección de los reportes
+  /// enviados y borra el acceso. El reporte en sí se conserva sin dueño,
+  /// porque es el registro de una falla en la calle.
+  Future<void> borrarMisDatos();
+
   // ── 02 · Noticias y comunidad
   Future<List<AvisoParroquial>> avisosParroquiales();
   Future<List<Esquela>> esquelas();

@@ -9,10 +9,8 @@ import 'modelos/perfil.dart';
 /// Quien esta usando la app. Se guarda en el telefono para no pedir el
 /// registro cada vez que se abre.
 ///
-/// TODO(Firebase Auth): hoy el uid se genera en el telefono y la
-/// verificacion por SMS es simulada. Con Auth, el uid sale de
-/// FirebaseAuth.instance.currentUser y el perfil se copia a usuarios/{uid}.
-/// Para el demo se usan numeros de prueba de Firebase (no mandan SMS).
+/// El uid del perfil se genera en el teléfono; los reportes se firman con el
+/// de Firebase Auth (ver RepositorioFirestore).
 class Sesion extends ChangeNotifier {
   static const _clave = 'perfil';
   static const _claveMunicipio = 'municipio_id';
@@ -70,13 +68,16 @@ class Sesion extends ChangeNotifier {
     await prefs.remove(_claveMunicipio);
   }
 
+  /// Olvida al vecino en este teléfono: perfil, colonia, pases, votos y
+  /// preferencias. Solo se queda la apariencia, que es del teléfono.
   Future<void> cerrar() async {
     _perfil = null;
     _municipioId = null;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_clave);
-    await prefs.remove(_claveMunicipio);
+    for (final clave in prefs.getKeys()) {
+      if (clave != 'apariencia') await prefs.remove(clave);
+    }
   }
 
   static String nuevoUid() {

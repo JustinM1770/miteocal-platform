@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../datos/modelos/reporte.dart';
 import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/botones.dart';
+import '../perfil/mis_reportes_pagina.dart';
 
 /// 08 · Reporte enviado: modal con el folio de seguimiento.
 Future<void> mostrarReporteEnviado(BuildContext context, Reporte reporte) {
@@ -15,7 +16,7 @@ Future<void> mostrarReporteEnviado(BuildContext context, Reporte reporte) {
       insetPadding: const EdgeInsets.symmetric(horizontal: 32),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 10),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -71,6 +72,14 @@ Future<void> mostrarReporteEnviado(BuildContext context, Reporte reporte) {
               texto: 'Entendido',
               relleno: 14,
               alPresionar: () => Navigator.of(context).pop(),
+            ),
+            BotonTexto(
+              texto: 'Ver en qué va',
+              alPresionar: () => Navigator.of(context).pushReplacement(
+                MaterialPageRoute<void>(
+                  builder: (_) => ReportePagina(reporte: reporte),
+                ),
+              ),
             ),
           ],
         ),

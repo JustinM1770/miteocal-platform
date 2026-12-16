@@ -13,7 +13,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 Widget concha() => MultiProvider(
   providers: [
     Provider<Repositorio>.value(
-      value: RepositorioFirestore(bd: FakeFirebaseFirestore()),
+      value: RepositorioFirestore(
+        bd: FakeFirebaseFirestore(),
+        uidDeSesion: () async => 'u1',
+      ),
     ),
     ChangeNotifierProvider(create: (_) => Sesion()),
     ChangeNotifierProvider(create: (_) => Pestanas()),
@@ -24,16 +27,19 @@ Widget concha() => MultiProvider(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('la píldora muestra Inicio activo y las otras tres pestañas como ícono', (tester) async {
-    await tester.pumpWidget(concha());
-    await tester.pumpAndSettle();
+  testWidgets(
+    'la píldora muestra Inicio activo y las otras tres pestañas como ícono',
+    (tester) async {
+      await tester.pumpWidget(concha());
+      await tester.pumpAndSettle();
 
-    expect(find.text('Inicio'), findsOneWidget);
-    expect(find.byIcon(LucideIcons.layoutGrid), findsOneWidget);
-    // Tras el hackathon regresan Noticias y Comercio a la barra
-    expect(find.byIcon(LucideIcons.newspaper), findsOneWidget);
-    expect(find.byIcon(LucideIcons.shoppingBag), findsOneWidget);
-  });
+      expect(find.text('Inicio'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.layoutGrid), findsOneWidget);
+      // Tras el hackathon regresan Noticias y Comercio a la barra
+      expect(find.byIcon(LucideIcons.newspaper), findsOneWidget);
+      expect(find.byIcon(LucideIcons.shoppingBag), findsOneWidget);
+    },
+  );
 
   testWidgets('tocar Servicios cambia de pantalla', (tester) async {
     await tester.pumpWidget(concha());

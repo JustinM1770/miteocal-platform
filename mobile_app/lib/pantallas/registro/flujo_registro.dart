@@ -10,6 +10,7 @@ class BorradorRegistro {
   String direccion = '';
   String telefono = '';
   Punto? punto;
+  DateTime? aceptoAvisoEn;
 }
 
 /// Registro con su propio Navigator: al terminar, la app cambia la raiz a la

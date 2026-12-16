@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../datos/modelos/aviso.dart';
+import '../../datos/modelos/reporte.dart';
 
 /// Notificaciones LOCALES: la app escucha los avisos que publica el panel y,
 /// cuando llega uno nuevo para la colonia del vecino, lo muestra como
@@ -25,13 +27,41 @@ class Notificaciones {
   StreamSubscription<List<Aviso>>? _sub;
   final _porId = <String, Aviso>{};
 
+  StreamSubscription<List<Reporte>>? _subReportes;
+
   static const _claveVistos = 'avisos_vistos';
+  static const _claveAvances = 'reportes_avance';
+  static const _claveSilenciados = 'avisos_silenciados';
+
+  /// Claves de [quiere] que no son un [Servicio].
+  static const claveCamion = 'camion';
+  static const claveReportes = 'reportes';
+
+  /// Prefijo del payload cuando la notificación es de un reporte.
+  static const prefijoReporte = 'reporte:';
+
+  /// Lo que el vecino apagó en Mi perfil → Notificaciones.
+  Set<String> _silenciados = {};
+
+  bool quiere(String clave) => !_silenciados.contains(clave);
+
+  Future<void> cargarPreferencias() async {
+    final prefs = await SharedPreferences.getInstance();
+    _silenciados = {...prefs.getStringList(_claveSilenciados) ?? const []};
+  }
+
+  Future<void> preferir(String clave, bool quiere) async {
+    quiere ? _silenciados.remove(clave) : _silenciados.add(clave);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_claveSilenciados, _silenciados.toList());
+  }
 
   /// Id del aviso que el vecino tocó en una notificación.
   Stream<String> get toques => _toques.stream;
   Aviso? aviso(String id) => _porId[id];
 
   Future<void> iniciar() async {
+    await cargarPreferencias();
     if (_listo || kIsWeb) return;
     try {
       await _plugin.initialize(
@@ -92,7 +122,7 @@ class Notificaciones {
         primera = false;
         return;
       }
-      for (final a in nuevos.take(3)) {
+      for (final a in nuevos.where((a) => quiere(a.servicio.name)).take(3)) {
         await mostrar(a);
       }
     }, onError: (Object e) => debugPrint('Avisos no disponibles: $e'));
@@ -122,9 +152,57 @@ class Notificaciones {
     );
   }
 
+  /// Avisa cuando el municipio mueve o responde un reporte del vecino. Un
+  /// reporte que no se había visto solo se anota.
+  Future<void> escucharReportes(Stream<List<Reporte>> reportes) async {
+    await _subReportes?.cancel();
+    final prefs = await SharedPreferences.getInstance();
+    final avances = <String, dynamic>{
+      ...jsonDecode(prefs.getString(_claveAvances) ?? '{}') as Map,
+    };
+    _subReportes = reportes.listen((lista) async {
+      final movidos = <Reporte>[];
+      for (final r in lista) {
+        final avance = '${r.estado}|${r.historial.length}';
+        final antes = avances[r.id];
+        if (antes != null && antes != avance) movidos.add(r);
+        avances[r.id] = avance;
+      }
+      await prefs.setString(_claveAvances, jsonEncode(avances));
+      if (!quiere(claveReportes)) return;
+      for (final r in movidos.take(3)) {
+        await _avanceReporte(r);
+      }
+    }, onError: (Object e) => debugPrint('Reportes no disponibles: $e'));
+  }
+
+  Future<void> _avanceReporte(Reporte r) async {
+    if (!_listo) return;
+    await _plugin.show(
+      id: r.id.hashCode & 0x7fffffff,
+      title: '${r.tipo.etiqueta} · ${r.avance.etiqueta}',
+      body: r.respuesta ?? 'Tu reporte ${r.folio} tiene novedades.',
+      payload: '$prefijoReporte${r.id}',
+      notificationDetails: const NotificationDetails(
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBanner: true,
+          presentSound: true,
+        ),
+        android: AndroidNotificationDetails(
+          'reportes',
+          'Mis reportes',
+          channelDescription: 'Cuando el municipio responde tu reporte',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+      ),
+    );
+  }
+
   /// "El camión llega en 5 minutos" (camión simulado de la entrega).
   Future<void> camionCerca(String horaLlegada, String calle) async {
-    if (!_listo) return;
+    if (!_listo || !quiere(claveCamion)) return;
     await _plugin.show(
       id: 5005,
       title: 'Basura · El camión llega en 5 minutos',
@@ -150,7 +228,17 @@ class Notificaciones {
   Future<void> probar(Aviso a) => mostrar(a);
 
   /// Deja de escuchar avisos (al cerrar la sesión o la pantalla principal).
-  Future<void> detener() async => _sub?.cancel();
+  Future<void> detener() async {
+    await _sub?.cancel();
+    await _subReportes?.cancel();
+  }
+
+  /// Al cerrar sesión: nada del vecino anterior se queda en memoria.
+  Future<void> olvidar() async {
+    _silenciados = {};
+    _porId.clear();
+    await detener();
+  }
 }
 
 /// Llave del navegador raíz, para abrir un aviso al tocar su notificación.

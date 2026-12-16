@@ -48,7 +48,9 @@ void main() {
     tester,
   ) async {
     final bd = await conMunicipio();
-    await tester.pumpWidget(envolver(RepositorioFirestore(bd: bd)));
+    await tester.pumpWidget(
+      envolver(RepositorioFirestore(bd: bd, uidDeSesion: () async => 'u1')),
+    );
     await tester.pumpAndSettle();
 
     // Sin perfil, el encabezado saluda con el nombre del municipio
@@ -65,7 +67,9 @@ void main() {
         'estado': 'activo',
       },
     );
-    await tester.pumpWidget(envolver(RepositorioFirestore(bd: bd)));
+    await tester.pumpWidget(
+      envolver(RepositorioFirestore(bd: bd, uidDeSesion: () async => 'u1')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('06:00 - 12:00'), findsOneWidget);
@@ -76,7 +80,9 @@ void main() {
     tester,
   ) async {
     final bd = await conMunicipio(); // sin documento de agua
-    await tester.pumpWidget(envolver(RepositorioFirestore(bd: bd)));
+    await tester.pumpWidget(
+      envolver(RepositorioFirestore(bd: bd, uidDeSesion: () async => 'u1')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.textContaining('todavía no publica'), findsOneWidget);
@@ -84,7 +90,9 @@ void main() {
 
   testWidgets('marca el corte cuando no hay servicio', (tester) async {
     final bd = await conMunicipio(agua: {'estado': 'sin-servicio'});
-    await tester.pumpWidget(envolver(RepositorioFirestore(bd: bd)));
+    await tester.pumpWidget(
+      envolver(RepositorioFirestore(bd: bd, uidDeSesion: () async => 'u1')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Sin servicio'), findsNWidgets(2)); // titulo e insignia
@@ -94,7 +102,9 @@ void main() {
     tester,
   ) async {
     final bd = await conMunicipio(agua: {'estado': 'sin-dato'});
-    await tester.pumpWidget(envolver(RepositorioFirestore(bd: bd)));
+    await tester.pumpWidget(
+      envolver(RepositorioFirestore(bd: bd, uidDeSesion: () async => 'u1')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Sin información del pozo'), findsOneWidget);
@@ -112,7 +122,9 @@ void main() {
         'mensaje': 'Falla en el pozo. La cuadrilla ya esta trabajando.',
       },
     );
-    await tester.pumpWidget(envolver(RepositorioFirestore(bd: bd)));
+    await tester.pumpWidget(
+      envolver(RepositorioFirestore(bd: bd, uidDeSesion: () async => 'u1')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Vuelve hoy\n~16:00'), findsOneWidget);
@@ -126,7 +138,9 @@ void main() {
       modulos: {'agua': false},
       agua: {'horario': '06:00 - 12:00', 'estado': 'activo'},
     );
-    await tester.pumpWidget(envolver(RepositorioFirestore(bd: bd)));
+    await tester.pumpWidget(
+      envolver(RepositorioFirestore(bd: bd, uidDeSesion: () async => 'u1')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('06:00 - 12:00'), findsNothing);

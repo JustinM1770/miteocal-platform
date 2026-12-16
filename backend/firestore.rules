@@ -137,6 +137,13 @@ service cloud.firestore {
             && (!('historial' in d) || d.historial.size() == 0);
       }
 
+      function quitaSusDatos() {
+        return soloCambia(['nombre', 'telefono', 'direccion'])
+            && request.resource.data.nombre == 'Cuenta eliminada'
+            && request.resource.data.telefono == ''
+            && request.resource.data.direccion == '';
+      }
+
       match /reportes/{folio} {
         allow create: if puedeReportarEn(mid)
                       && esDuenoDe(request.resource.data)
@@ -146,7 +153,10 @@ service cloud.firestore {
                       || (puedeReportarEn(mid) && esDuenoDe(resource.data));
 
         // El vecino no edita su reporte una vez enviado; lo atiende el municipio.
-        allow update: if esFuncionario(mid);
+        // Única excepción: al eliminar su cuenta quita sus datos personales, y
+        // solo puede dejarlos vacíos, no cambiarlos por otros.
+        allow update: if esFuncionario(mid)
+                      || (puedeReportarEn(mid) && esDuenoDe(resource.data) && quitaSusDatos());
 
         // Un reporte es evidencia: se cierra, no se desaparece.
         allow delete: if false;

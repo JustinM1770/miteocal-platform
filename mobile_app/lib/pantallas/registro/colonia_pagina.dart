@@ -82,6 +82,7 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
         telefono: b.telefono,
         direccion: b.direccion,
         coloniaId: c.id,
+        aceptoAvisoEn: b.aceptoAvisoEn,
       ),
     );
   }

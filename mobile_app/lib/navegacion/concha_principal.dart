@@ -19,6 +19,7 @@ import '../nucleo/widgets/comunes.dart';
 import '../pantallas/comercio_pagina.dart';
 import '../pantallas/inicio_pagina.dart';
 import '../pantallas/noticias_pagina.dart';
+import '../pantallas/perfil/mis_reportes_pagina.dart';
 import '../pantallas/servicios_pagina.dart';
 import 'pestanas.dart';
 
@@ -55,22 +56,45 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
   void initState() {
     super.initState();
     _arrancarAvisos();
+    _sesion.addListener(_siCambiaColonia);
+  }
+
+  late final Sesion _sesion = context.read<Sesion>();
+  String? _coloniaEscuchada;
+
+  /// Los avisos se filtran por colonia: al cambiarla hay que volver a escuchar
+  void _siCambiaColonia() {
+    final id = _sesion.perfil?.coloniaId;
+    if (id != null && id != _coloniaEscuchada) _escucharAvisos();
+  }
+
+  Future<void> _escucharAvisos() async {
+    final repo = context.read<Repositorio>();
+    final coloniaId = _coloniaEscuchada = _sesion.perfil?.coloniaId;
+    final colonias = await repo.colonias().catchError((_) => <Colonia>[]);
+    if (!mounted || coloniaId != _coloniaEscuchada) return;
+    final suya = colonias.where((c) => c.id == coloniaId).firstOrNull;
+    await Notificaciones.instancia.escuchar(
+      repo.avisos(),
+      suya?.nombre,
+      pozo: suya?.pozo.isEmpty ?? true ? null : suya!.pozo,
+    );
   }
 
   /// Notificaciones locales de los avisos de la colonia del vecino
   Future<void> _arrancarAvisos() async {
     final repo = context.read<Repositorio>();
-    final coloniaId = context.read<Sesion>().perfil?.coloniaId;
     final n = Notificaciones.instancia;
     await n.iniciar();
     await n.pedirPermiso();
-    final colonias = await repo.colonias().catchError((_) => <Colonia>[]);
-    final suya = colonias.where((c) => c.id == coloniaId).firstOrNull;
-    await n.escuchar(
-      repo.avisos(),
-      suya?.nombre,
-      pozo: suya?.pozo.isEmpty ?? true ? null : suya!.pozo,
-    );
+    if (!mounted) return;
+    await _escucharAvisos();
+    if (!mounted) return;
+    await n.escucharReportes(repo.misReportes());
+    if (!mounted) {
+      n.detener();
+      return;
+    }
     // Aviso 5 minutos antes de que pase el camión (una vez por vuelta)
     _camion = SimuladorCamion.enVivo().listen((e) {
       if (_ultimoMinuto != null && _ultimoMinuto! > 5 && e.minutos == 5) {
@@ -79,6 +103,12 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
       _ultimoMinuto = e.minutos;
     });
     _toques = n.toques.listen((id) {
+      if (id.startsWith(Notificaciones.prefijoReporte)) {
+        llaveNavegador.currentState?.push(
+          MaterialPageRoute(builder: (_) => const MisReportesPagina()),
+        );
+        return;
+      }
       final aviso = n.aviso(id);
       if (aviso == null) return;
       llaveNavegador.currentState?.push(
@@ -89,6 +119,7 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
 
   @override
   void dispose() {
+    _sesion.removeListener(_siCambiaColonia);
     _toques?.cancel();
     _camion?.cancel();
     Notificaciones.instancia.detener();

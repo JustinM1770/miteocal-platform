@@ -416,13 +416,22 @@ Future<void> mostrarDesde(
   BuildContext desde, {
   required IconData icono,
   required WidgetBuilder contenido,
+
+  /// Alto aproximado del contenido: si el botón está muy abajo, la tarjeta
+  /// sube lo necesario para caber en pantalla.
+  double alto = 0,
 }) {
   final caja = desde.findRenderObject() as RenderBox;
   final origen = caja.localToGlobal(Offset.zero) & caja.size;
   HapticFeedback.selectionClick();
-  return Navigator.of(
-    desde,
-  ).push(_RutaDesdeBoton(origen: origen, icono: icono, contenido: contenido));
+  return Navigator.of(desde).push(
+    _RutaDesdeBoton(
+      origen: origen,
+      icono: icono,
+      contenido: contenido,
+      alto: alto,
+    ),
+  );
 }
 
 class _RutaDesdeBoton extends PopupRoute<void> {
@@ -430,8 +439,10 @@ class _RutaDesdeBoton extends PopupRoute<void> {
     required this.origen,
     required this.icono,
     required this.contenido,
+    required this.alto,
   });
 
+  final double alto;
   final Rect origen;
   final IconData icono;
   final WidgetBuilder contenido;
@@ -477,6 +488,16 @@ class _RutaDesdeBoton extends PopupRoute<void> {
         final izqFinal = (origen.right - anchoFinal)
             .clamp(16.0, math.max(16.0, limites.maxWidth - 16 - anchoFinal))
             .toDouble();
+        final arribaFinal = math.min(
+          origen.top,
+          math.max(
+            16.0,
+            limites.maxHeight -
+                alto -
+                MediaQuery.paddingOf(context).bottom -
+                16,
+          ),
+        );
         return AnimatedBuilder(
           animation: animation,
           builder: (context, _) {
@@ -488,7 +509,7 @@ class _RutaDesdeBoton extends PopupRoute<void> {
             return Stack(
               children: [
                 Positioned(
-                  top: origen.top,
+                  top: lerpDouble(origen.top, arribaFinal, t),
                   left: izq,
                   width: w,
                   child: Material(

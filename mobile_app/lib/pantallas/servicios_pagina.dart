@@ -12,6 +12,8 @@ import '../datos/sesion.dart';
 import '../navegacion/modulos.dart';
 import '../nucleo/tema/tema.dart';
 import '../nucleo/widgets/campos.dart';
+import '../nucleo/widgets/bento.dart';
+import 'perfil/mis_reportes_pagina.dart';
 import 'servicios/reporte_ciudadano.dart';
 
 /// 04 · Servicios
@@ -182,6 +184,33 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
                   child: ReporteCiudadano(
                     key: _claveReporte,
                     colonias: _colonias,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Medidas.margenLateral,
+                  ),
+                  child: Bento(
+                    alTocar: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const MisReportesPagina(),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Burbuja(LucideIcons.messageSquareText),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text('Mis reportes', style: Tipografia.cuerpo),
+                        ),
+                        Icon(
+                          LucideIcons.chevronRight,
+                          size: 17,
+                          color: Colores.textoSecundario,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 22),

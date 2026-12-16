@@ -147,6 +147,21 @@ probar('un reporte NO usa un tipo inventado', () =>
     uid: 'anon1', tipo: 'ovni', estado: 'recibido',
   })));
 
+const sinDatos = { nombre: 'Cuenta eliminada', telefono: '', direccion: '' };
+const R4 = `municipios/${MID}/reportes/R-4`;
+
+probar('el vecino quita sus datos de su reporte al eliminar la cuenta', () =>
+  assertSucceeds(updateDoc(doc(vecinoAnonimo.firestore(), R4), sinDatos)));
+
+probar('el vecino NO cambia su nombre por otro en un reporte enviado', () =>
+  assertFails(updateDoc(doc(vecinoAnonimo.firestore(), R4), { ...sinDatos, nombre: 'Otra persona' })));
+
+probar('el vecino NO aprovecha para cambiar el estado', () =>
+  assertFails(updateDoc(doc(vecinoAnonimo.firestore(), R4), { ...sinDatos, estado: 'resuelto' })));
+
+probar('el vecino NO quita los datos del reporte de otro', () =>
+  assertFails(updateDoc(doc(vecinoAnonimo.firestore(), `municipios/${MID}/reportes/R-1`), sinDatos)));
+
 probar('nadie borra un reporte, ni el funcionario', () =>
   assertFails(deleteDoc(doc(funcionario.firestore(), `municipios/${MID}/reportes/R-1`))));
 

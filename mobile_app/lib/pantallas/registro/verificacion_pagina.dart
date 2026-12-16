@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../nucleo/servicios/acceso.dart';
 import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/botones.dart';
 import '../../nucleo/widgets/campos.dart';
@@ -11,15 +12,14 @@ import 'flujo_registro.dart';
 
 /// 11 · Verificación SMS
 ///
-/// TODO(Firebase Auth): hoy acepta cualquier codigo de 4 digitos (demo).
-/// Con Auth: verifyPhoneNumber() al entrar y PhoneAuthProvider.credential()
-/// al verificar. Firebase manda 6 digitos; [digitos] se cambia a 6 entonces.
+/// En demo acepta cualquier código de 4 dígitos. Con ACCESO=sms manda uno
+/// real de 6 (ver nucleo/servicios/acceso.dart).
 class VerificacionPagina extends StatefulWidget {
   const VerificacionPagina({super.key, required this.borrador});
 
   final BorradorRegistro borrador;
 
-  static const digitos = 4;
+  static const digitos = accesoPorSms ? 6 : 4;
 
   @override
   State<VerificacionPagina> createState() => _VerificacionPaginaState();
@@ -30,12 +30,26 @@ class _VerificacionPaginaState extends State<VerificacionPagina> {
   final _foco = FocusNode();
   Timer? _reloj;
   int _segundos = 45;
+  final _sms = AccesoSms();
+  bool _ocupado = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _iniciarReloj();
+    _pedirCodigo();
     WidgetsBinding.instance.addPostFrameCallback((_) => _foco.requestFocus());
+  }
+
+  Future<void> _pedirCodigo() async {
+    _iniciarReloj();
+    if (!accesoPorSms) return;
+    setState(() => _error = null);
+    try {
+      if (await _sms.enviar(widget.borrador.telefono) && mounted) _seguir();
+    } on ErrorAcceso catch (e) {
+      if (mounted) setState(() => _error = e.mensaje);
+    }
   }
 
   void _iniciarReloj() {
@@ -61,8 +75,33 @@ class _VerificacionPaginaState extends State<VerificacionPagina> {
     return '+52 ${t.substring(0, 3)} ${t.substring(3, 6)} ${t.substring(6)}';
   }
 
-  void _verificar() {
+  Future<void> _verificar() async {
+    if (_ocupado) return;
     _foco.unfocus();
+    if (accesoPorSms) {
+      setState(() {
+        _ocupado = true;
+        _error = null;
+      });
+      try {
+        await _sms.verificar(_codigo.text);
+      } on ErrorAcceso catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _error = e.mensaje;
+          _ocupado = false;
+          _codigo.clear();
+        });
+        _foco.requestFocus();
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _ocupado = false);
+    }
+    _seguir();
+  }
+
+  void _seguir() {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ColoniaPagina(borrador: widget.borrador),
@@ -155,7 +194,7 @@ class _VerificacionPaginaState extends State<VerificacionPagina> {
                   style: Tipografia.micro,
                 )
               : GestureDetector(
-                  onTap: _iniciarReloj,
+                  onTap: _pedirCodigo,
                   child: Text(
                     'Reenviar código',
                     style: Tipografia.micro.copyWith(color: primary),
@@ -165,14 +204,19 @@ class _VerificacionPaginaState extends State<VerificacionPagina> {
         const SizedBox(height: 12),
         Center(
           child: Text(
-            'Modo demo: escribe cualquier código',
-            style: Tipografia.micro,
+            _error ??
+                (accesoPorSms ? '' : 'Modo demo: escribe cualquier código'),
+            textAlign: TextAlign.center,
+            style: Tipografia.micro.copyWith(
+              color: _error == null ? null : Colores.peligro,
+            ),
           ),
         ),
       ],
       acciones: [
         BotonPrimario(
           texto: 'Verificar',
+          cargando: _ocupado,
           alPresionar: codigo.length == n ? _verificar : null,
         ),
       ],
