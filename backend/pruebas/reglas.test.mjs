@@ -12,7 +12,7 @@ import {
   assertFails,
   assertSucceeds,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { readFileSync } from 'fs';
 import assert from 'node:assert';
 
@@ -305,6 +305,56 @@ probar('el funcionario NO infla las ventas de un comercio', () =>
 
 probar('nadie borra un comercio', () =>
   assertFails(deleteDoc(doc(funcionario.firestore(), `municipios/${MID}/comercios/tacos-chuy`))));
+
+// ─── Propuestas: el vecino propone, el municipio publica ─────────────────
+const PROP = `municipios/${MID}/propuestas`;
+const vacante = (x = {}) => ({
+  uid: 'anon1', tipo: 'vacante', titulo: 'Cajera', mensaje: 'Con experiencia', nombre: 'Ana', telefono: '3460000000',
+  datos: { negocio: 'Abarrotes', categoria: 'Medio tiempo', contacto: '3460000000' },
+  estado: 'pendiente', creadoEn: serverTimestamp(), ...x,
+});
+const sembrar = (ruta, datos) => entorno.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), ruta), datos));
+const enAnon = (ruta) => doc(vecinoAnonimo.firestore(), ruta);
+const enFunc = (ruta) => doc(funcionario.firestore(), ruta);
+
+probar('el vecino propone una vacante', () => assertSucceeds(setDoc(enAnon(`${PROP}/V1`), vacante())));
+probar('sin sesion NO se propone', () => assertFails(setDoc(doc(anonimo.firestore(), `${PROP}/V2`), vacante())));
+probar('NO propone a nombre de otro', () => assertFails(setDoc(enAnon(`${PROP}/V3`), vacante({ uid: 'vecino1' }))));
+probar('NO se autoaprueba', () => assertFails(setDoc(enAnon(`${PROP}/V4`), vacante({ estado: 'publicada' }))));
+probar('NO propone un tipo del municipio', () => assertFails(setDoc(enAnon(`${PROP}/V5`), vacante({ tipo: 'agua' }))));
+probar('NO mete campos inventados', () => assertFails(setDoc(enAnon(`${PROP}/V6`), vacante({ datos: { destacado: 'si' } }))));
+probar('NO manda textos enormes', () => assertFails(setDoc(enAnon(`${PROP}/V7`), vacante({ mensaje: 'x'.repeat(1501) }))));
+probar('el autor ve su propuesta', () => assertSucceeds(getDoc(enAnon(`${PROP}/V1`))));
+probar('otro vecino NO la ve', () => assertFails(getDoc(doc(otroVecino.firestore(), `${PROP}/V1`))));
+probar('el funcionario de otro municipio NO la ve', () => assertFails(getDoc(doc(funcionarioAjeno.firestore(), `${PROP}/V1`))));
+probar('el autor NO cambia su estado', () => assertFails(updateDoc(enAnon(`${PROP}/V1`), { estado: 'publicada' })));
+probar('el funcionario NO cambia lo que escribio el vecino', () =>
+  assertFails(updateDoc(enFunc(`${PROP}/V1`), { estado: 'publicada', titulo: 'Otra cosa' })));
+probar('el funcionario la publica', () => assertSucceeds(updateDoc(enFunc(`${PROP}/V1`), { estado: 'publicada', publicacionId: 'PV1' })));
+probar('una ya resuelta NO se vuelve a resolver', () => assertFails(updateDoc(enFunc(`${PROP}/V1`), { estado: 'rechazada' })));
+
+const pubVecino = { tipo: 'vacante', canal: 'publico', autorUid: 'func1', propuestaId: 'V1', mensaje: 'Con experiencia',
+  datos: { contacto: '3460000000' }, publicarEn: Timestamp.fromMillis(Date.now() - 60000), caducaEn: null };
+const retirar = () => ({ caducaEn: serverTimestamp(), datos: {}, mensaje: '' });
+probar('el autor NO reescribe su anuncio publicado', async () => {
+  await sembrar(`municipios/${MID}/publicaciones/PV1`, pubVecino);
+  await assertFails(updateDoc(enAnon(`municipios/${MID}/publicaciones/PV1`), { ...retirar(), mensaje: 'Otra cosa' }));
+});
+probar('otro vecino NO retira el anuncio', () =>
+  assertFails(updateDoc(doc(otroVecino.firestore(), `municipios/${MID}/publicaciones/PV1`), retirar())));
+probar('el autor NO retira un aviso del municipio', () =>
+  assertFails(updateDoc(enAnon(`municipios/${MID}/publicaciones/P-1`), retirar())));
+probar('el autor retira su anuncio', () => assertSucceeds(updateDoc(enAnon(`municipios/${MID}/publicaciones/PV1`), retirar())));
+
+probar('el dueño oculta el negocio que propuso, sin destacarse solo', async () => {
+  await sembrar(`${PROP}/N1`, { ...vacante({ tipo: 'comercio' }), creadoEn: Timestamp.now(), estado: 'publicada', publicacionId: 'fonda' });
+  const ruta = `municipios/${MID}/comercios/fonda`;
+  await sembrar(ruta, { nombre: 'Fonda', activo: true, whatsapp: '+523460000000', direccion: 'Centro', propuestaId: 'N1' });
+  await assertFails(updateDoc(enAnon(ruta), { destacado: true }));
+  await assertSucceeds(updateDoc(enAnon(ruta), { activo: false, whatsapp: '', direccion: '' }));
+});
+probar('otro vecino NO borra la propuesta', () => assertFails(deleteDoc(doc(otroVecino.firestore(), `${PROP}/V1`))));
+probar('el autor borra su propuesta', () => assertSucceeds(deleteDoc(enAnon(`${PROP}/V1`))));
 
 // ─── Correr ──────────────────────────────────────────────────────────────
 let ok = 0, fallo = 0;

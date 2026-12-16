@@ -12,6 +12,7 @@ import '../../nucleo/widgets/bento.dart';
 import '../../nucleo/widgets/boton_favorito.dart';
 import '../../nucleo/widgets/mensaje_centro.dart';
 import '../../nucleo/widgets/shimmer_placeholders.dart';
+import '../comercio/negocio_pagina.dart';
 import '../comercio_pagina.dart';
 import '../modulos/escuelas_pagina.dart';
 import '../modulos/evento_pagina.dart';
@@ -129,7 +130,7 @@ class _FavoritosPaginaState extends State<FavoritosPagina> {
                   n.abierto ? 'Abierto' : 'Cerrado',
                   n.direccion,
                 ].where((x) => x.isNotEmpty).join(' · '),
-                _NegocioPagina(n),
+                NegocioPagina(n),
               ),
         ],
       ),
@@ -219,23 +220,5 @@ class _FavoritosPaginaState extends State<FavoritosPagina> {
         return PantallaBento(titulo: 'Mis favoritos', hijos: hijos);
       },
     ),
-  );
-}
-
-class _NegocioPagina extends StatelessWidget {
-  const _NegocioPagina(this.negocio);
-  final Comercio negocio;
-
-  @override
-  Widget build(BuildContext context) => PantallaBento(
-    titulo: negocio.nombre,
-    subtitulo: negocio.categoria,
-    hijos: [
-      TarjetaComercio(comercio: negocio),
-      if (negocio.descripcion.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        Bento(child: Text(negocio.descripcion, style: Tipografia.cuerpoNormal)),
-      ],
-    ],
   );
 }

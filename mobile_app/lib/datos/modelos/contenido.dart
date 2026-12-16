@@ -23,6 +23,42 @@ const _tipoDeCategoria = {
   'hijos_ausentes': 'Cultural',
 };
 
+/// Campos propios de una publicación (`datos`), siempre como texto.
+String _dato(Map<String, dynamic> m, String clave) {
+  final d = m['datos'];
+  return d is Map ? (d[clave]?.toString().trim() ?? '') : '';
+}
+
+/// Últimos 10 dígitos: el panel guarda +52…, la app marca sin prefijo.
+String? _telefono(Object? v) {
+  final d = (v?.toString() ?? '').replaceAll(RegExp(r'\D'), '');
+  return d.length < 10 ? null : d.substring(d.length - 10);
+}
+
+const _mesesLargos = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+/// "18 de diciembre, 18:00 hrs" a partir de AAAA-MM-DD y HH:MM
+String _cuando(String fecha, String hora) {
+  final f = DateTime.tryParse(fecha);
+  return [
+    if (f != null) '${f.day} de ${_mesesLargos[f.month - 1]}',
+    if (hora.isNotEmpty) '$hora hrs',
+  ].join(', ');
+}
+
 String _texto(Map<String, dynamic> m, String clave, [String otra = '']) =>
     (m[clave] as String?) ?? (otra.isEmpty ? '' : (m[otra] as String?) ?? '');
 
@@ -32,6 +68,15 @@ class AvisoParroquial {
   const AvisoParroquial({required this.titulo, required this.detalle});
   final String titulo;
   final String detalle;
+
+  factory AvisoParroquial.desdeMapa(Map<String, dynamic> m) => AvisoParroquial(
+    titulo: _texto(m, 'titulo'),
+    detalle: [
+      _dato(m, 'templo'),
+      _cuando(_dato(m, 'fecha'), _dato(m, 'hora')),
+      _texto(m, 'mensaje'),
+    ].where((x) => x.isNotEmpty).join(' · '),
+  );
 }
 
 class Esquela {
@@ -40,11 +85,24 @@ class Esquela {
     required this.fallecio,
     required this.misa,
     required this.lugar,
+    this.mensaje = '',
   });
   final String nombre;
-  final DateTime fallecio;
+  final DateTime? fallecio;
   final String misa;
   final String lugar;
+  final String mensaje;
+
+  factory Esquela.desdeMapa(Map<String, dynamic> m) {
+    final cuando = _cuando(_dato(m, 'fecha'), _dato(m, 'hora'));
+    return Esquela(
+      nombre: _texto(m, 'titulo'),
+      fallecio: DateTime.tryParse(_dato(m, 'fallecio')),
+      misa: cuando.isEmpty ? '' : 'Misa · $cuando',
+      lugar: _dato(m, 'lugar'),
+      mensaje: _texto(m, 'mensaje'),
+    );
+  }
 }
 
 // ─── 03 · Comercio y empleo ───────────────────────────────────────────────
@@ -63,6 +121,7 @@ class Comercio {
     this.aceptaUsd = false,
     this.enviosAlExtranjero = false,
     this.qboard,
+    this.destacado = false,
   });
 
   final String id;
@@ -86,22 +145,60 @@ class Comercio {
   /// Enlace a su tienda en qboard.mx, si la tiene.
   final String? qboard;
 
+  /// Paga por aparecer primero. En pantalla siempre dice «Patrocinado».
+  final bool destacado;
+
+  bool get enviaPedidos => qboard != null && qboard!.startsWith('http');
+
   factory Comercio.desdeMapa(String id, Map<String, dynamic> m) => Comercio(
     id: id,
     nombre: _texto(m, 'nombre'),
     categoria: _texto(m, 'categoria', 'giro'),
     direccion: _texto(m, 'direccion'),
-    abierto: (m['abierto'] as bool?) ?? true,
+    abierto: (m['abierto'] as bool?) ?? _abiertoAhora(m, DateTime.now()),
     calificacion: (m['calificacion'] as num?)?.toDouble() ?? 0,
     resenas: (m['resenas'] as num?)?.toInt() ?? 0,
-    whatsapp: m['whatsapp'] as String?,
+    whatsapp: _telefono(m['whatsapp']),
     descripcion: _texto(m, 'descripcion'),
     aceptaUsd: (m['aceptaUsd'] as bool?) ?? false,
-    enviosAlExtranjero: (m['enviosAlExtranjero'] as bool?) ?? false,
+    enviosAlExtranjero:
+        ((m['enviosAlExtranjero'] ?? m['enviaFamilia']) as bool?) ?? false,
+    destacado: _destacadoHoy(m, DateTime.now()),
     qboard:
-        (m['qboard'] is Map ? (m['qboard'] as Map)['url'] : m['qboard'])
+        (m['qboard'] is Map
+                ? (m['qboard'] as Map)['tienda'] ?? (m['qboard'] as Map)['url']
+                : m['qboard'])
             as String?,
   );
+
+  /// Horario del panel: `abre`, `cierra` y `dias` (L M X J V S D). Sin
+  /// horario se asume abierto, como antes.
+  static bool _abiertoAhora(Map<String, dynamic> m, DateTime ahora) {
+    final abre = _texto(m, 'abre'), cierra = _texto(m, 'cierra');
+    if (abre.isEmpty || cierra.isEmpty) return true;
+    final dias = m['dias'];
+    if (dias is List &&
+        dias.isNotEmpty &&
+        !dias.contains(
+          const ['L', 'M', 'X', 'J', 'V', 'S', 'D'][ahora.weekday - 1],
+        )) {
+      return false;
+    }
+    String dos(int n) => n.toString().padLeft(2, '0');
+    final t = '${dos(ahora.hour)}:${dos(ahora.minute)}';
+    bool desde = t.compareTo(abre) >= 0, hasta = t.compareTo(cierra) < 0;
+    return cierra.compareTo(abre) > 0 ? desde && hasta : desde || hasta;
+  }
+
+  /// `destacadoHasta` (AAAA-MM-DD) es el último día pagado.
+  static bool _destacadoHoy(Map<String, dynamic> m, DateTime ahora) {
+    if (m['destacado'] != true) return false;
+    // Quien vende alcohol no se anuncia, aunque pague: la app no sabe la edad
+    final licencia = m['licencia'];
+    if (licencia is Map && licencia['alcohol'] == true) return false;
+    final hasta = DateTime.tryParse(_texto(m, 'destacadoHasta'));
+    return hasta == null || ahora.isBefore(hasta.add(const Duration(days: 1)));
+  }
 }
 
 class Vacante {
@@ -110,11 +207,26 @@ class Vacante {
     required this.empresa,
     required this.jornada,
     required this.sueldo,
+    this.contacto,
+    this.requisitos = '',
   });
   final String puesto;
   final String empresa;
   final String jornada;
   final String sueldo;
+
+  /// 10 dígitos
+  final String? contacto;
+  final String requisitos;
+
+  factory Vacante.desdeMapa(Map<String, dynamic> m) => Vacante(
+    puesto: _texto(m, 'titulo'),
+    empresa: _dato(m, 'negocio'),
+    jornada: _dato(m, 'categoria'),
+    sueldo: _dato(m, 'salario'),
+    contacto: _telefono(_dato(m, 'contacto')),
+    requisitos: _texto(m, 'mensaje'),
+  );
 }
 
 class Clasificado {
@@ -123,13 +235,54 @@ class Clasificado {
     required this.precio,
     required this.categoria,
     required this.publicado,
+    this.contacto,
+    this.descripcion = '',
   });
   final String titulo;
   final String precio;
 
-  /// 'Vehículo' | 'Inmueble' | 'Artículo'
+  /// 'Vehículo' | 'Inmueble' | 'Servicio' | 'Otro'
   final String categoria;
   final DateTime publicado;
+
+  /// 10 dígitos
+  final String? contacto;
+  final String descripcion;
+
+  factory Clasificado.desdeMapa(Map<String, dynamic> m) => Clasificado(
+    titulo: _texto(m, 'titulo'),
+    precio: _dato(m, 'precio'),
+    categoria: _dato(m, 'categoria'),
+    publicado: _fecha(m['publicarEn']),
+    contacto: _telefono(_dato(m, 'contacto')),
+    descripcion: _texto(m, 'mensaje'),
+  );
+}
+
+/// Trámite que se puede hacer desde Estados Unidos (06 · Paisanos).
+class TramitePaisano {
+  const TramitePaisano({
+    required this.titulo,
+    required this.detalle,
+    this.categoria = '',
+    this.enlace,
+  });
+  final String titulo;
+  final String detalle;
+
+  /// 'Predial' | 'Actas' | 'Pasaportes y apostillas' | 'Otro'
+  final String categoria;
+  final String? enlace;
+
+  factory TramitePaisano.desdeMapa(Map<String, dynamic> m) {
+    final e = _dato(m, 'enlace');
+    return TramitePaisano(
+      titulo: _texto(m, 'titulo'),
+      detalle: _texto(m, 'mensaje'),
+      categoria: _dato(m, 'categoria'),
+      enlace: e.startsWith('https://') ? e : null,
+    );
+  }
 }
 
 // ─── 05 · Feria ───────────────────────────────────────────────────────────
@@ -271,6 +424,14 @@ class Transmision {
   final int espectadores;
   final bool enVivo;
   final String? url;
+
+  factory Transmision.desdeMapa(Map<String, dynamic> m) => Transmision(
+    titulo: _texto(m, 'titulo'),
+    lugar: _texto(m, 'lugar'),
+    espectadores: (m['espectadores'] as num?)?.toInt() ?? 0,
+    enVivo: m['estado'] == 'en_vivo',
+    url: m['url'] as String?,
+  );
 }
 
 class ComunidadPaisana {

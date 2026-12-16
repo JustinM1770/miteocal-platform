@@ -218,6 +218,8 @@ void main() {
   testWidgets('eliminar la cuenta regresa a la bienvenida', (t) async {
     final repo = RepositorioDemo(latencia: Duration.zero);
     final sesion = await abrirPerfil(t, repo);
+    await t.ensureVisible(find.text('Eliminar mi cuenta'));
+    await avanzar(t);
     await t.tap(find.text('Eliminar mi cuenta'));
     await avanzar(t);
     expect(sesion.registrado, isTrue, reason: 'primero pregunta');
@@ -231,6 +233,8 @@ void main() {
 
   testWidgets('si no se pudo borrar, lo dice y no cierra la sesión', (t) async {
     final sesion = await abrirPerfil(t, _SinRed());
+    await t.ensureVisible(find.text('Eliminar mi cuenta'));
+    await avanzar(t);
     await t.tap(find.text('Eliminar mi cuenta'));
     await avanzar(t);
     await t.tap(find.widgetWithText(BotonPildora, 'Eliminar mi cuenta'));

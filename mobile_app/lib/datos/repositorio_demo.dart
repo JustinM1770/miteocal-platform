@@ -13,6 +13,7 @@ import 'modelos/contenido.dart';
 import 'modelos/municipio.dart';
 import 'modelos/noticia.dart';
 import 'modelos/perfil.dart';
+import 'modelos/propuesta.dart';
 import 'modelos/reporte.dart';
 import 'repositorio.dart';
 import 'simulador_camion.dart';
@@ -96,7 +97,83 @@ class RepositorioDemo implements Repositorio {
     pases.clear();
     _reportesEjemplo = const [];
     _cambioReportes.add(null);
+    _propuestas = [];
+    _cambioPropuestas.add(null);
   }
+
+  final _cambioPropuestas = StreamController<void>.broadcast();
+
+  /// Una publicada y una que no procedió, para ver los dos finales.
+  late List<Propuesta> _propuestas = [
+    Propuesta(
+      id: 'prop-1',
+      tipo: TipoPropuesta.clasificado,
+      titulo: 'Bicicleta rodada 26',
+      estado: EstadoPropuesta.publicada,
+      creadoEn: DateTime.now().subtract(const Duration(days: 2)),
+    ),
+    Propuesta(
+      id: 'prop-2',
+      tipo: TipoPropuesta.vacante,
+      titulo: 'Ayudante general',
+      estado: EstadoPropuesta.rechazada,
+      creadoEn: DateTime.now().subtract(const Duration(days: 5)),
+      motivo: 'Falta el nombre del negocio. Agrégalo y vuelve a enviarla.',
+    ),
+  ];
+
+  @override
+  Stream<List<Propuesta>> misPropuestas() async* {
+    yield List.of(_propuestas);
+    yield* _cambioPropuestas.stream.map((_) => List.of(_propuestas));
+  }
+
+  @override
+  Future<void> enviarPropuesta(NuevaPropuesta nueva, Perfil autor) async {
+    await Future.delayed(latencia * 3);
+    _propuestas.insert(
+      0,
+      Propuesta(
+        id: 'prop-${DateTime.now().microsecondsSinceEpoch}',
+        tipo: nueva.tipo,
+        titulo: nueva.titulo,
+        estado: EstadoPropuesta.pendiente,
+        creadoEn: DateTime.now(),
+      ),
+    );
+    _cambioPropuestas.add(null);
+  }
+
+  @override
+  Future<void> quitarPropuesta(Propuesta p) async {
+    await Future.delayed(latencia);
+    _propuestas.removeWhere((x) => x.id == p.id);
+    _cambioPropuestas.add(null);
+  }
+
+  @override
+  Future<List<TramitePaisano>> tramitesPaisanos() => _tras(const [
+    TramitePaisano(
+      titulo: 'Pago de predial desde el extranjero',
+      detalle:
+          'Ten a la mano tu número de cuenta predial. Un familiar puede '
+          'recoger el recibo en Tesorería.',
+      categoria: 'Predial',
+    ),
+    TramitePaisano(
+      titulo: 'Acta de nacimiento',
+      detalle: 'Se tramita en línea con tu CURP y llega a tu correo en PDF.',
+      categoria: 'Actas',
+      enlace: 'https://www.gob.mx/ActaNacimiento/',
+    ),
+    TramitePaisano(
+      titulo: 'Apostilla de documentos',
+      detalle:
+          'La hace el Gobierno de Jalisco. Puedes autorizar a un familiar '
+          'con una carta poder.',
+      categoria: 'Pasaportes y apostillas',
+    ),
+  ]);
 
   final List<Pase> pases = [];
 
@@ -562,6 +639,7 @@ class RepositorioDemo implements Repositorio {
       direccion: 'Hidalgo 12, Centro',
       calificacion: 4.8,
       resenas: 89,
+      destacado: true,
     ),
     Comercio(
       id: 'c2',
@@ -612,11 +690,16 @@ class RepositorioDemo implements Repositorio {
       aceptaUsd: true,
       enviosAlExtranjero: true,
       qboard: 'https://qboard.mx',
+      destacado: true,
     ),
   ];
 
   @override
   Future<List<Comercio>> comercios() => _tras(_comercios);
+
+  @override
+  Future<List<Comercio>> destacados() =>
+      _tras(_comercios.where((c) => c.destacado).toList());
 
   @override
   Future<List<Vacante>> vacantes() => _tras(const [
@@ -625,6 +708,7 @@ class RepositorioDemo implements Repositorio {
       empresa: 'Abarrotes La Esperanza',
       jornada: 'Tiempo completo',
       sueldo: '\$6,500 / mes',
+      requisitos: 'Experiencia en caja y trato amable. De lunes a sábado.',
     ),
     Vacante(
       puesto: 'Auxiliar administrativo',
@@ -640,12 +724,14 @@ class RepositorioDemo implements Repositorio {
       titulo: 'Camioneta 2019 en buen estado',
       precio: '\$185,000',
       categoria: 'Vehículo',
+      descripcion: 'Un solo dueño, factura original y tenencias al día.',
       publicado: _ahora.subtract(const Duration(days: 2)),
     ),
     Clasificado(
       titulo: 'Se renta casa, 3 recámaras, Centro',
       precio: '\$4,500 / mes',
       categoria: 'Inmueble',
+      descripcion: 'A dos cuadras de la plaza. Agua y luz aparte.',
       publicado: _ahora.subtract(const Duration(days: 1)),
     ),
   ]);

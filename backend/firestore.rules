@@ -100,6 +100,12 @@ service cloud.firestore {
                       && !request.resource.data.keys().hasAny(['metricas', 'calificacion', 'resenas']);
         allow update: if esFuncionario(mid)
                       && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['metricas', 'calificacion', 'resenas']);
+        // El dueño que lo propuso desde la app lo puede ocultar
+        allow update: if esDeSuPropuesta(mid, resource.data, comercioId)
+                      && soloCambia(['activo', 'whatsapp', 'direccion'])
+                      && request.resource.data.activo == false
+                      && request.resource.data.whatsapp == ''
+                      && request.resource.data.direccion == '';
         allow delete: if false;   // se ocultan con activo = false
       }
 
@@ -171,7 +177,67 @@ service cloud.firestore {
         allow read:   if esFuncionario(mid)
                       || (resource.data.canal == 'publico' && resource.data.publicarEn <= request.time);
         allow create: if esFuncionario(mid) && request.resource.data.autorUid == request.auth.uid;
-        allow update, delete: if false;
+        // Única excepción a «inmutable»: quien propuso el anuncio lo retira.
+        // Caduca en ese momento y se vacían sus datos de contacto; no puede
+        // escribir nada distinto.
+        allow update: if esDeSuPropuesta(mid, resource.data, id)
+                      && soloCambia(['caducaEn', 'datos', 'mensaje'])
+                      && request.resource.data.caducaEn == request.time
+                      && request.resource.data.datos == {}
+                      && request.resource.data.mensaje == '';
+        allow delete: if false;
+      }
+
+      // ── Propuestas de los vecinos ──
+      // El vecino propone (vacante, clasificado, esquela o negocio), el
+      // municipio revisa y, si procede, el panel lo publica. Traen nombre y
+      // teléfono: solo las ven su autor y el personal.
+      function corto(d, clave, max) {
+        return !(clave in d) || (d[clave] is string && d[clave].size() <= max);
+      }
+
+      function propuestaValida(d) {
+        return d.keys().hasOnly(['uid', 'tipo', 'titulo', 'mensaje', 'datos',
+                                 'nombre', 'telefono', 'estado', 'creadoEn'])
+            && d.keys().hasAll(['uid', 'tipo', 'titulo', 'datos', 'estado', 'creadoEn'])
+            && d.tipo in ['vacante', 'clasificado', 'esquela', 'comercio']
+            && d.estado == 'pendiente'
+            && d.creadoEn == request.time
+            && d.titulo is string && d.titulo.size() >= 3 && d.titulo.size() <= 120
+            && corto(d, 'mensaje', 1500) && corto(d, 'nombre', 120) && corto(d, 'telefono', 20)
+            && d.datos is map
+            && d.datos.keys().hasOnly(['negocio', 'categoria', 'salario', 'precio', 'contacto',
+                                       'fallecio', 'lugar', 'fecha', 'hora', 'direccion',
+                                       'abre', 'cierra', 'plan', 'qboard', 'permiso'])
+            && corto(d.datos, 'negocio', 120)   && corto(d.datos, 'categoria', 40)
+            && corto(d.datos, 'salario', 60)    && corto(d.datos, 'precio', 60)
+            && corto(d.datos, 'contacto', 20)   && corto(d.datos, 'fallecio', 10)
+            && corto(d.datos, 'lugar', 160)     && corto(d.datos, 'fecha', 10)
+            && corto(d.datos, 'hora', 5)        && corto(d.datos, 'direccion', 160)
+            && corto(d.datos, 'abre', 5)        && corto(d.datos, 'cierra', 5)
+            && corto(d.datos, 'plan', 12)       && corto(d.datos, 'qboard', 2)
+            && corto(d.datos, 'permiso', 2);
+      }
+
+      function esDeSuPropuesta(mid, d, id) {
+        return autenticado()
+            && 'propuestaId' in d && d.propuestaId is string
+            && get(/databases/$(database)/documents/municipios/$(mid)/propuestas/$(d.propuestaId)).data.uid == request.auth.uid
+            && get(/databases/$(database)/documents/municipios/$(mid)/propuestas/$(d.propuestaId)).data.publicacionId == id;
+      }
+
+      match /propuestas/{id} {
+        allow create: if puedeReportarEn(mid)
+                      && esDuenoDe(request.resource.data)
+                      && propuestaValida(request.resource.data);
+        allow read:   if esFuncionario(mid)
+                      || (puedeReportarEn(mid) && esDuenoDe(resource.data));
+        // Se resuelve una sola vez y sin tocar lo que escribió el vecino
+        allow update: if esFuncionario(mid)
+                      && resource.data.estado == 'pendiente'
+                      && request.resource.data.estado in ['publicada', 'rechazada']
+                      && soloCambia(['estado', 'motivo', 'publicacionId', 'revisadoEn', 'revisadoPor']);
+        allow delete: if puedeReportarEn(mid) && esDuenoDe(resource.data);
       }
 
       match /auditoria/{id} {

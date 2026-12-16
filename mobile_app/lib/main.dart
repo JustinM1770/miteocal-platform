@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:provider/provider.dart';
 
@@ -106,6 +107,9 @@ class AppMiTeocal extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             navigatorKey: llaveNavegador,
             theme: tema,
+            locale: const Locale('es', 'MX'),
+            supportedLocales: const [Locale('es', 'MX')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             builder: (context, hijo) => AnnotatedRegion<SystemUiOverlayStyle>(
               value: Colores.oscuro
                   ? SystemUiOverlayStyle.light

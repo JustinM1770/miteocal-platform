@@ -17,6 +17,7 @@ import '../nucleo/tema/tema.dart';
 import '../nucleo/widgets/bento.dart';
 import '../nucleo/widgets/shimmer_placeholders.dart';
 import 'avisos/avisos_pagina.dart';
+import 'comercio/destacados.dart';
 import 'elegir_colonia_pagina.dart';
 import 'inicio/widgets/hero_agua.dart';
 import 'inicio/widgets/tarjetas_hoy.dart';
@@ -47,6 +48,7 @@ class _InicioPaginaState extends State<InicioPagina> {
   String? _rutaDe;
   AsyncSnapshot<List<CorteProgramado>> _cortes = const AsyncSnapshot.waiting();
   AsyncSnapshot<List<Cierre>> _cierres = const AsyncSnapshot.waiting();
+  Comercio? _patrocinado;
   AsyncSnapshot<(List<Escuela>, List<AvisoEscolar>)> _escuelas =
       const AsyncSnapshot.waiting();
 
@@ -71,6 +73,13 @@ class _InicioPaginaState extends State<InicioPagina> {
       if (mounted) setState(() => _colonias = c);
     });
     _cargar(_repo.cortesProgramados(), (r) => _cortes = r);
+    _cargar(
+      _repo.destacados(),
+      (r) => _patrocinado = enTurno(
+        r.data ?? const [],
+        DateTime.now(),
+      ).firstOrNull,
+    );
     _cargar(_repo.cierres(), (r) => _cierres = r);
     _cargar(
       (_repo.escuelas(), _repo.avisosEscolares()).wait,
@@ -492,6 +501,13 @@ class _InicioPaginaState extends State<InicioPagina> {
                         : 'Sin novedad',
                   ),
                   SinNovedad(tranquilos),
+                ],
+
+                // ── Un solo negocio destacado, y solo si alguno paga
+                if ((municipio?.tieneModulo('comercio') ?? false) &&
+                    _patrocinado != null) ...[
+                  const SizedBox(height: 10),
+                  TarjetaPatrocinada(_patrocinado!),
                 ],
 
                 const SizedBox(height: 10),

@@ -1,11 +1,14 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../tema/tema.dart';
+import 'mapa_3d.dart';
 
 export 'package:latlong2/latlong.dart' show LatLng;
 
@@ -22,10 +25,21 @@ bool get hayMapbox => mapboxToken.startsWith('pk.');
 /// Centro de Teocaltiche (respaldo cuando una colonia no tiene centroide).
 const centroMunicipio = LatLng(21.4271, -102.5764);
 
-/// Mapa de Mapbox con trazos y marcadores. Sin token muestra [respaldo]
-/// (la ilustracion del Figma), para que la app corra igual en pruebas y
-/// para quien no tenga el token.
-class MapaMunicipio extends StatelessWidget {
+/// El SDK 3D solo existe para iPhone y Android; en web y en pruebas se usa el
+/// mapa plano.
+bool get _soporta3D =>
+    !kIsWeb &&
+    hayMapbox &&
+    (defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.android);
+
+/// Mapa del municipio en 3D, con trazos y marcadores. Si el teléfono no puede
+/// con el 3D cambia solo al plano, y sin token muestra [respaldo] (la
+/// ilustración del Figma), para que la app corra igual en pruebas.
+///
+/// Dentro de una pantalla queda quieto para no estorbar al scroll; con
+/// [titulo] se toca y se abre completo, ahí sí con todos los gestos.
+class MapaMunicipio extends StatefulWidget {
   const MapaMunicipio({
     super.key,
     required this.centro,
@@ -34,7 +48,7 @@ class MapaMunicipio extends StatelessWidget {
     this.marcadores = const [],
     this.alto = 260,
     this.respaldo,
-    this.interactivo = true,
+    this.titulo,
   });
 
   final LatLng centro;
@@ -43,56 +57,213 @@ class MapaMunicipio extends StatelessWidget {
   final List<Marker> marcadores;
   final double alto;
   final Widget? respaldo;
-  final bool interactivo;
+
+  /// Nombre de la pantalla completa. null = el mapa no se amplía.
+  final String? titulo;
+
+  /// Una vez que el 3D falló en este teléfono no se vuelve a intentar.
+  static bool _solo2D = false;
+
+  @override
+  State<MapaMunicipio> createState() => _MapaMunicipioState();
+}
+
+class _MapaMunicipioState extends State<MapaMunicipio> {
+  // La pantalla completa sigue al camión en vivo a través de esto
+  late final _actual = ValueNotifier<MapaMunicipio>(widget);
+
+  @override
+  void didUpdateWidget(MapaMunicipio anterior) {
+    super.didUpdateWidget(anterior);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _actual.value = widget;
+    });
+  }
+
+  @override
+  void dispose() {
+    _actual.dispose();
+    super.dispose();
+  }
+
+  void _ampliar() => Navigator.of(context, rootNavigator: true).push(
+    PageRouteBuilder<void>(
+      transitionDuration: const Duration(milliseconds: 280),
+      pageBuilder: (_, _, _) => _MapaCompleto(_actual),
+      transitionsBuilder: (_, entrada, _, hijo) =>
+          FadeTransition(opacity: entrada, child: hijo),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
+    final conMapa = hayMapbox || widget.respaldo == null;
+    final ampliable = conMapa && widget.titulo != null;
     return ClipRRect(
       borderRadius: BorderRadius.circular(Medidas.radioModulo),
       child: SizedBox(
-        height: alto,
-        child: !hayMapbox && respaldo != null
-            ? respaldo
-            : FlutterMap(
-                options: MapOptions(
-                  initialCenter: centro,
-                  initialZoom: zoom,
-                  backgroundColor: Colores.oscuro
-                      ? const Color(0xFF1B1E23)
-                      : const Color(0xFFEDEFF3),
-                  interactionOptions: InteractionOptions(
-                    flags: interactivo
-                        ? InteractiveFlag.all & ~InteractiveFlag.rotate
-                        : InteractiveFlag.none,
-                  ),
-                ),
+        height: widget.alto,
+        child: !conMapa
+            ? widget.respaldo
+            : Stack(
+                fit: StackFit.expand,
                 children: [
-                  if (hayMapbox)
-                    TileLayer(
-                      urlTemplate:
-                          'https://api.mapbox.com/styles/v1/mapbox/${Colores.oscuro ? 'dark-v11' : 'streets-v12'}/tiles/512/{z}/{x}/{y}@2x?access_token={token}',
-                      additionalOptions: const {'token': mapboxToken},
-                      tileDimension: 512,
-                      zoomOffset: -1,
-                      maxZoom: 20,
-                      userAgentPackageName: 'mx.miteocal.app',
+                  _Lienzo(widget, interactivo: false),
+                  if (ampliable) ...[
+                    Positioned.fill(
+                      child: Semantics(
+                        button: true,
+                        label: 'Ampliar el mapa',
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _ampliar,
+                        ),
+                      ),
                     ),
-                  if (trazos.isNotEmpty) PolylineLayer(polylines: trazos),
-                  if (marcadores.isNotEmpty) MarkerLayer(markers: marcadores),
-                  // Mapbox exige mostrar la atribucion.
-                  // Botón «i» discreto que despliega los créditos.
-                  const RichAttributionWidget(
-                    showFlutterMapAttribution: false,
-                    attributions: [
-                      TextSourceAttribution('Mapbox'),
-                      TextSourceAttribution('OpenStreetMap'),
-                    ],
-                  ),
+                    const Positioned(
+                      top: 10,
+                      right: 10,
+                      child: IgnorePointer(
+                        child: _BotonMapa(LucideIcons.maximize2, tam: 36),
+                      ),
+                    ),
+                  ],
                 ],
               ),
       ),
     );
   }
+}
+
+/// 3D si se puede; si no, plano.
+class _Lienzo extends StatefulWidget {
+  const _Lienzo(this.mapa, {required this.interactivo});
+  final MapaMunicipio mapa;
+  final bool interactivo;
+
+  @override
+  State<_Lienzo> createState() => _LienzoState();
+}
+
+class _LienzoState extends State<_Lienzo> {
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.mapa;
+    if (_soporta3D && !MapaMunicipio._solo2D) {
+      return Mapa3D(
+        // Cambiar de tema vuelve a cargar el estilo
+        key: ValueKey(Colores.oscuro),
+        token: mapboxToken,
+        centro: m.centro,
+        zoom: m.zoom,
+        trazos: m.trazos,
+        marcadores: m.marcadores,
+        interactivo: widget.interactivo,
+        alFallar: () => setState(() => MapaMunicipio._solo2D = true),
+      );
+    }
+    return FlutterMap(
+      options: MapOptions(
+        initialCenter: m.centro,
+        initialZoom: m.zoom,
+        backgroundColor: Colores.fondoSutil,
+        interactionOptions: InteractionOptions(
+          flags: widget.interactivo
+              ? InteractiveFlag.all & ~InteractiveFlag.rotate
+              : InteractiveFlag.none,
+        ),
+      ),
+      children: [
+        if (hayMapbox)
+          TileLayer(
+            urlTemplate:
+                'https://api.mapbox.com/styles/v1/mapbox/${Colores.oscuro ? 'dark-v11' : 'light-v11'}/tiles/512/{z}/{x}/{y}@2x?access_token={token}',
+            additionalOptions: const {'token': mapboxToken},
+            tileDimension: 512,
+            zoomOffset: -1,
+            maxZoom: 20,
+            userAgentPackageName: 'mx.miteocal.app',
+          ),
+        if (m.trazos.isNotEmpty) PolylineLayer(polylines: m.trazos),
+        if (m.marcadores.isNotEmpty) MarkerLayer(markers: m.marcadores),
+        // Mapbox exige mostrar la atribucion.
+        // Botón «i» discreto que despliega los créditos.
+        const RichAttributionWidget(
+          showFlutterMapAttribution: false,
+          attributions: [
+            TextSourceAttribution('Mapbox'),
+            TextSourceAttribution('OpenStreetMap'),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _MapaCompleto extends StatelessWidget {
+  const _MapaCompleto(this.mapa);
+  final ValueListenable<MapaMunicipio> mapa;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colores.fondoSutil,
+    body: ValueListenableBuilder<MapaMunicipio>(
+      valueListenable: mapa,
+      builder: (context, m, _) => Stack(
+        fit: StackFit.expand,
+        children: [
+          _Lienzo(m, interactivo: true),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                child: Row(
+                  children: [
+                    Semantics(
+                      button: true,
+                      label: 'Cerrar el mapa',
+                      child: GestureDetector(
+                        onTap: () => Navigator.of(context).pop(),
+                        child: const _BotonMapa(LucideIcons.x),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(child: EtiquetaMapa(texto: m.titulo ?? '')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Sin vidrio: el efecto no alcanza a leer lo que dibuja el mapa nativo.
+class _BotonMapa extends StatelessWidget {
+  const _BotonMapa(this.icono, {this.tam = 44});
+  final IconData icono;
+  final double tam;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: tam,
+    height: tam,
+    decoration: BoxDecoration(
+      color: Colores.fondoTarjeta,
+      shape: BoxShape.circle,
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x24000000),
+          blurRadius: 8,
+          offset: Offset(0, 2),
+        ),
+      ],
+    ),
+    child: Icon(icono, size: tam * 0.44, color: Colores.textoPrimario),
+  );
 }
 
 /// Punto redondo con borde blanco (tu casa, el camion, un cierre).

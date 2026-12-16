@@ -130,7 +130,6 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
               centro: centro,
               zoom: 15.5,
               alto: 178,
-              interactivo: false,
               marcadores: [
                 Marker(
                   point: centro,

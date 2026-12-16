@@ -6,6 +6,7 @@ import 'modelos/contenido.dart';
 import 'modelos/municipio.dart';
 import 'modelos/noticia.dart';
 import 'modelos/perfil.dart';
+import 'modelos/propuesta.dart';
 import 'modelos/reporte.dart';
 
 /// Cual municipio atiende este build. Es el unico valor de arranque que la
@@ -77,8 +78,20 @@ abstract class Repositorio {
 
   // ── 03 · Comercio y empleo (06 usa los que envian al extranjero)
   Future<List<Comercio>> comercios();
+
+  /// Solo los que pagan por aparecer primero.
+  Future<List<Comercio>> destacados();
   Future<List<Vacante>> vacantes();
   Future<List<Clasificado>> clasificados();
+
+  // ── Publicar desde la app: el municipio revisa antes de que salga
+  Future<void> enviarPropuesta(NuevaPropuesta nueva, Perfil autor);
+
+  /// Lo que ha mandado el vecino, lo más reciente primero, con su estado.
+  Stream<List<Propuesta>> misPropuestas();
+
+  /// Quita la propuesta y, si ya estaba publicado, también el anuncio.
+  Future<void> quitarPropuesta(Propuesta p);
 
   // ── 05 · Feria
   Future<List<EventoFeria>> eventosFeria();
@@ -99,6 +112,7 @@ abstract class Repositorio {
   // ── 06 · Paisanos
   Future<Transmision?> transmisionEnVivo();
   Future<ComunidadPaisana?> comunidadPaisana();
+  Future<List<TramitePaisano>> tramitesPaisanos();
 
   // ── 13 · Agua (detalle del dia y cortes)
   /// Qué ha pasado hoy con el agua de esa colonia (su pozo o todo el municipio).

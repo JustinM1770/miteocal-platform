@@ -5,11 +5,13 @@ import 'package:provider/provider.dart';
 import '../datos/modelos/contenido.dart';
 import '../datos/modelos/municipio.dart';
 import '../datos/modelos/noticia.dart';
+import '../datos/modelos/propuesta.dart';
 import '../datos/repositorio.dart';
 import '../nucleo/tema/tema.dart';
 import '../nucleo/widgets/comunes.dart';
 import '../nucleo/widgets/shimmer_placeholders.dart';
 import 'inicio/widgets/carrusel_noticias.dart';
+import 'publicar/publicar_pagina.dart';
 
 /// 02 · Noticias y Comunidad
 class NoticiasPagina extends StatefulWidget {
@@ -115,8 +117,12 @@ class _NoticiasPaginaState extends State<NoticiasPagina> {
                       TituloSeccion(
                         titulo: 'Esquelas',
                         accion: 'Publicar',
-                        alTocar: () =>
-                            avisoPronto(context, 'Publicar una esquela'),
+                        alTocar: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                const PublicarPagina(TipoPropuesta.esquela),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 14),
                       if ((esquelas ?? const []).isEmpty)
@@ -328,17 +334,28 @@ class _TarjetaEsquela extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(esquela.nombre, style: Tipografia.cuerpo),
-          const SizedBox(height: 3),
-          Text(
-            'Falleció el ${f.day} de ${_meses[f.month - 1]} de ${f.year}',
-            style: Tipografia.micro,
-          ),
-          const SizedBox(height: 10),
-          const Divider(height: 1),
-          const SizedBox(height: 10),
-          Text(esquela.misa, style: Tipografia.subtitulo),
-          const SizedBox(height: 3),
-          Text(esquela.lugar, style: Tipografia.micro),
+          if (f != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              'Falleció el ${f.day} de ${_meses[f.month - 1]} de ${f.year}',
+              style: Tipografia.micro,
+            ),
+          ],
+          if (esquela.misa.isNotEmpty || esquela.lugar.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            const Divider(height: 1),
+            const SizedBox(height: 10),
+            if (esquela.misa.isNotEmpty)
+              Text(esquela.misa, style: Tipografia.subtitulo),
+            if (esquela.lugar.isNotEmpty) ...[
+              const SizedBox(height: 3),
+              Text(esquela.lugar, style: Tipografia.micro),
+            ],
+          ],
+          if (esquela.mensaje.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(esquela.mensaje, style: Tipografia.leyenda),
+          ],
         ],
       ),
     );

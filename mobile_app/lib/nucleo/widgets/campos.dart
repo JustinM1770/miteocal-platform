@@ -65,7 +65,8 @@ class Entrada extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     OutlineInputBorder borde(Color color, double ancho) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(Medidas.radioBoton),
+      // De píldora solo en un renglón: en varios se come las esquinas
+      borderRadius: BorderRadius.circular(lineas > 1 ? 20 : Medidas.radioBoton),
       borderSide: BorderSide(color: color, width: ancho),
     );
 

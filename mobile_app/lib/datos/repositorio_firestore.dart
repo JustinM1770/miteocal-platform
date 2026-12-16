@@ -17,6 +17,7 @@ import 'modelos/contenido.dart';
 import 'modelos/municipio.dart';
 import 'modelos/noticia.dart';
 import 'modelos/perfil.dart';
+import 'modelos/propuesta.dart';
 import 'modelos/reporte.dart';
 import 'repositorio.dart';
 import 'simulador_camion.dart';
@@ -152,41 +153,64 @@ class RepositorioFirestore implements Repositorio {
   Future<List<ContactoEmergencia>> emergencias() async =>
       (await _lista('emergencias')).map(ContactoEmergencia.desdeMapa).toList();
 
-  /// Las reglas solo dejan leer publicaciones públicas ya publicadas, así
-  /// que la consulta pide exactamente eso (índice canal + publicarEn).
-  @override
-  ///
+  /// Publicaciones públicas ya visibles, de la más nueva a la más vieja. Las
+  /// reglas solo dejan leer esas, así que la consulta pide exactamente eso
+  /// (índice canal + publicarEn).
+  Query<Map<String, dynamic>> _visibles({DateTime? desde, int max = 60}) {
+    var q = _raiz
+        .collection('publicaciones')
+        .where('canal', isEqualTo: 'publico')
+        .where('publicarEn', isLessThanOrEqualTo: Timestamp.now());
+    if (desde != null) {
+      q = q.where('publicarEn', isGreaterThan: Timestamp.fromDate(desde));
+    }
+    return q.orderBy('publicarEn', descending: true).limit(max);
+  }
+
   /// La regla exige `publicarEn <= ahora`, y un listener fija ese «ahora» al
   /// abrirse: lo publicado después nunca entraría. Por eso se vuelve a
-  /// consultar cada pocos segundos con la hora actual.
+  /// consultar cada pocos segundos, pero solo lo nuevo: releer todo gastaba
+  /// la cuota gratuita de Firestore en un rato.
+  @override
   Stream<List<Aviso>> avisos() {
     late final StreamController<List<Aviso>> c;
     Timer? reloj;
+    final vistos = <String, Map<String, dynamic>>{};
+    DateTime? ultima;
+    var ocupado = false;
+
     Future<void> consultar() async {
+      if (ocupado) return;
+      ocupado = true;
       try {
-        final q = await _raiz
-            .collection('publicaciones')
-            .where('canal', isEqualTo: 'publico')
-            .where('publicarEn', isLessThanOrEqualTo: Timestamp.now())
-            .orderBy('publicarEn', descending: true)
-            .limit(60)
-            .get();
+        // Dos minutos de margen por si el reloj del panel va atrasado
+        final q = await _visibles(
+          desde: ultima?.subtract(const Duration(minutes: 2)),
+        ).get();
+        for (final d in q.docs) {
+          vistos[d.id] = d.data();
+          final f = (d.data()['publicarEn'] as Timestamp?)?.toDate();
+          if (f != null && (ultima == null || f.isAfter(ultima!))) ultima = f;
+        }
         final ahora = DateTime.now();
         if (c.isClosed) return;
-        c.add([
-          for (final d in q.docs)
-            if (Aviso.desdeMapa(d.id, d.data()) case final a?)
+        final avisos = [
+          for (final MapEntry(:key, :value) in vistos.entries)
+            if (Aviso.desdeMapa(key, value) case final a?)
               if (a.vigenteEn(ahora)) a,
-        ]);
+        ]..sort((a, b) => b.publicadoEn.compareTo(a.publicadoEn));
+        c.add(avisos);
       } on FirebaseException catch (e) {
         if (!c.isClosed) c.addError(e);
+      } finally {
+        ocupado = false;
       }
     }
 
     c = StreamController<List<Aviso>>(
       onListen: () {
         consultar();
-        reloj = Timer.periodic(const Duration(seconds: 5), (_) => consultar());
+        reloj = Timer.periodic(const Duration(seconds: 10), (_) => consultar());
       },
       onCancel: () => reloj?.cancel(),
     );
@@ -261,9 +285,15 @@ class RepositorioFirestore implements Repositorio {
   Query<Map<String, dynamic>> _reportesDe(String uid) =>
       _raiz.collection('reportes').where('uid', isEqualTo: uid);
 
-  @override
-  Stream<List<Reporte>> misReportes() {
-    late final StreamController<List<Reporte>> salida;
+  Query<Map<String, dynamic>> _propuestasDe(String uid) =>
+      _raiz.collection('propuestas').where('uid', isEqualTo: uid);
+
+  /// Lo que envió quien tiene la sesión; vacío si todavía no hay.
+  Stream<List<T>> _delVecino<T>(
+    Query<Map<String, dynamic>> Function(String uid) consultaDe,
+    List<T> Function(QuerySnapshot<Map<String, dynamic>>) leer,
+  ) {
+    late final StreamController<List<T>> salida;
     StreamSubscription<String?>? sesion;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? consulta;
 
@@ -276,12 +306,8 @@ class RepositorioFirestore implements Repositorio {
             salida.add(const []);
             return;
           }
-          // Se ordena aquí para no pedir un índice compuesto
-          consulta = _reportesDe(uid).snapshots().listen(
-            (q) => salida.add(
-              q.docs.map((d) => Reporte.desdeMapa(d.id, d.data())).toList()
-                ..sort((a, b) => b.creadoEn.compareTo(a.creadoEn)),
-            ),
+          consulta = consultaDe(uid).snapshots().listen(
+            (q) => salida.add(leer(q)),
             onError: salida.addError,
           );
         }, onError: salida.addError);
@@ -292,6 +318,71 @@ class RepositorioFirestore implements Repositorio {
       },
     );
     return salida.stream;
+  }
+
+  // Se ordena aquí para no pedir un índice compuesto
+  @override
+  Stream<List<Reporte>> misReportes() => _delVecino(
+    _reportesDe,
+    (q) =>
+        q.docs.map((d) => Reporte.desdeMapa(d.id, d.data())).toList()
+          ..sort((a, b) => b.creadoEn.compareTo(a.creadoEn)),
+  );
+
+  @override
+  Stream<List<Propuesta>> misPropuestas() => _delVecino(
+    _propuestasDe,
+    (q) =>
+        [for (final d in q.docs) ?Propuesta.desdeMapa(d.id, d.data())]
+          ..sort((a, b) => b.creadoEn.compareTo(a.creadoEn)),
+  );
+
+  @override
+  Future<void> enviarPropuesta(NuevaPropuesta nueva, Perfil autor) async {
+    final uid = await _uidDeSesion();
+    await _raiz
+        .collection('propuestas')
+        .add({
+          'uid': uid,
+          'tipo': nueva.tipo.clave,
+          'titulo': nueva.titulo,
+          'mensaje': nueva.mensaje,
+          'datos': nueva.datos,
+          'nombre': autor.nombre,
+          'telefono': autor.telefono,
+          'estado': EstadoPropuesta.pendiente.name,
+          'creadoEn': FieldValue.serverTimestamp(),
+        })
+        // Sin red Firestore la guardaría para después sin decir nada
+        .timeout(const Duration(seconds: 15));
+  }
+
+  @override
+  Future<void> quitarPropuesta(Propuesta p) async {
+    const espera = Duration(seconds: 15);
+    final anuncio = p.publicacionId;
+    if (p.estado == EstadoPropuesta.publicada && anuncio != null) {
+      // Primero el anuncio: la regla comprueba que la propuesta sea suya
+      if (p.tipo == TipoPropuesta.negocio) {
+        await _raiz
+            .collection('comercios')
+            .doc(anuncio)
+            .update({'activo': false, 'whatsapp': '', 'direccion': ''})
+            .timeout(espera);
+      } else {
+        await _raiz
+            .collection('publicaciones')
+            .doc(anuncio)
+            .update({
+              'caducaEn': FieldValue.serverTimestamp(),
+              'datos': <String, String>{},
+              'mensaje': '',
+            })
+            .timeout(espera);
+        _cachePublicadas = null;
+      }
+    }
+    await _raiz.collection('propuestas').doc(p.id).delete().timeout(espera);
   }
 
   @override
@@ -321,6 +412,14 @@ class RepositorioFirestore implements Repositorio {
           .timeout(espera);
     }
 
+    final propuestas = await _propuestasDe(
+      uid,
+    ).get(const GetOptions(source: Source.server)).timeout(espera);
+    for (final d in propuestas.docs) {
+      final p = Propuesta.desdeMapa(d.id, d.data());
+      if (p != null) await quitarPropuesta(p);
+    }
+
     try {
       await usuario?.delete();
     } on FirebaseAuthException {
@@ -344,10 +443,30 @@ class RepositorioFirestore implements Repositorio {
   }
 
   @override
-  Future<List<Comercio>> comercios() async => (await _coleccion(
-    'comercios',
-    Comercio.desdeMapa,
-  )).where((c) => c.nombre.isNotEmpty).toList();
+  Future<List<Comercio>> comercios() =>
+      _negocios(_raiz.collection('comercios').limit(300));
+
+  // Aparte, para que Inicio no lea todo el directorio cada vez que se abre
+  @override
+  Future<List<Comercio>> destacados() async => [
+    for (final c in await _negocios(
+      _raiz
+          .collection('comercios')
+          .where('destacado', isEqualTo: true)
+          .limit(30),
+    ))
+      if (c.destacado) c,
+  ];
+
+  Future<List<Comercio>> _negocios(Query<Map<String, dynamic>> consulta) async {
+    final q = await consulta.get();
+    return [
+        for (final d in q.docs)
+          // Los que el panel ocultó no salen
+          if (d.data()['activo'] != false) Comercio.desdeMapa(d.id, d.data()),
+      ].where((c) => c.nombre.isNotEmpty).toList()
+      ..sort((a, b) => a.nombre.compareTo(b.nombre));
+  }
 
   @override
   Future<List<EventoFeria>> eventosFeria() async =>
@@ -361,16 +480,26 @@ class RepositorioFirestore implements Repositorio {
   @override
   Future<List<Cierre>> cierres() => _coleccion('obras', Cierre.desdeMapa);
 
-  // TODO(panel): avisos parroquiales, esquelas, vacantes y clasificados no
-  // tienen coleccion todavia.
+  // Lo que el municipio captura y lo que aprobó de los vecinos llega por el
+  // mismo camino: publicaciones/.
+  Future<List<T>> _anuncios<T>(
+    String tipo,
+    T Function(Map<String, dynamic>) crear,
+  ) async => (await _publicadas(tipo)).map(crear).toList();
+
   @override
-  Future<List<AvisoParroquial>> avisosParroquiales() async => const [];
+  Future<List<AvisoParroquial>> avisosParroquiales() =>
+      _anuncios('parroquia', AvisoParroquial.desdeMapa);
   @override
-  Future<List<Esquela>> esquelas() async => const [];
+  Future<List<Esquela>> esquelas() => _anuncios('esquela', Esquela.desdeMapa);
   @override
-  Future<List<Vacante>> vacantes() async => const [];
+  Future<List<Vacante>> vacantes() => _anuncios('vacante', Vacante.desdeMapa);
   @override
-  Future<List<Clasificado>> clasificados() async => const [];
+  Future<List<Clasificado>> clasificados() =>
+      _anuncios('clasificado', Clasificado.desdeMapa);
+  @override
+  Future<List<TramitePaisano>> tramitesPaisanos() =>
+      _anuncios('paisanos', TramitePaisano.desdeMapa);
 
   // Compra SIMULADA: sin pasarela de pago todavía, el pase se guarda en el
   // teléfono. TODO(feria): cuando el vecino tenga sesión de Firebase Auth,
@@ -465,7 +594,15 @@ class RepositorioFirestore implements Repositorio {
   }
 
   @override
-  Future<Transmision?> transmisionEnVivo() async => null;
+  Future<Transmision?> transmisionEnVivo() async {
+    final q = await _raiz
+        .collection('transmisiones')
+        .where('estado', isEqualTo: 'en_vivo')
+        .limit(1)
+        .get();
+    return q.docs.isEmpty ? null : Transmision.desdeMapa(q.docs.first.data());
+  }
+
   @override
   Future<ComunidadPaisana?> comunidadPaisana() async => null;
 
@@ -512,28 +649,41 @@ class RepositorioFirestore implements Repositorio {
     return cortes..sort((a, b) => a.fecha.compareTo(b.fecha));
   }
 
-  /// Publicaciones públicas ya visibles de un tipo (la regla exige pedir
-  /// canal = publico y publicarEn <= ahora).
+  (DateTime, String, Future<List<Map<String, dynamic>>>)? _cachePublicadas;
+
+  /// Una sola lectura para todas las secciones de una pantalla. Dura poco:
+  /// al jalar para actualizar ya trae lo nuevo.
+  Future<List<Map<String, dynamic>>> _todasPublicadas() {
+    final ahora = DateTime.now();
+    if (_cachePublicadas case (
+      final hora,
+      final municipio,
+      final datos,
+    ) when municipio == _id && ahora.difference(hora).inSeconds < 20) {
+      return datos;
+    }
+    final datos = _visibles(max: 200).get().then(
+      (q) => [
+        for (final d in q.docs) {...d.data(), 'id': d.id},
+      ],
+    );
+    _cachePublicadas = (ahora, _id, datos);
+    return datos;
+  }
+
+  /// Publicaciones vigentes de un tipo.
   Future<List<Map<String, dynamic>>> _publicadas(String tipo) async {
     try {
-      final q = await _raiz
-          .collection('publicaciones')
-          .where('canal', isEqualTo: 'publico')
-          .where('publicarEn', isLessThanOrEqualTo: Timestamp.now())
-          .orderBy('publicarEn', descending: true)
-          .limit(100)
-          .get();
       final ahora = DateTime.now();
       return [
-        for (final d in q.docs)
-          if (d.data()['tipo'] == tipo &&
-              !((d.data()['caducaEn'] as Timestamp?)?.toDate().isBefore(
-                    ahora,
-                  ) ??
+        for (final m in await _todasPublicadas())
+          if (m['tipo'] == tipo &&
+              !((m['caducaEn'] as Timestamp?)?.toDate().isBefore(ahora) ??
                   false))
-            {...d.data(), 'id': d.id},
+            m,
       ];
     } on FirebaseException {
+      _cachePublicadas = null;
       return const [];
     }
   }

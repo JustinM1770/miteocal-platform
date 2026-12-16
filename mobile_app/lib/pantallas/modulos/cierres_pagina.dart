@@ -55,6 +55,7 @@ class _CierresPaginaState extends State<CierresPagina> {
       centro: casa,
       zoom: 15.3,
       alto: 240,
+      titulo: 'Cierres y obras',
       trazos: [
         for (final c in visibles)
           if ((_calles[c.id] ?? c.trazo).length >= 2)

@@ -65,7 +65,8 @@ void main() {
 
   testWidgets('Comercio busca negocios', (tester) async {
     await montar(tester, const ConchaPrincipal(), pestana: Pestanas.comercio);
-    expect(find.text('Farmacia del Centro'), findsOneWidget);
+    // En el directorio y, como paga, también en Destacados
+    expect(find.text('Farmacia del Centro'), findsNWidgets(2));
     await tester.enterText(find.byType(TextField), 'tacos');
     await tester.pumpAndSettle();
     expect(find.text('Farmacia del Centro'), findsNothing);

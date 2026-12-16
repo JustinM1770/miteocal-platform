@@ -102,3 +102,15 @@ feria y las candidatas, que dio el municipio. Precios y horarios de la Plaza de 
 Con Firebase en el plan gratis (Spark) no hay Storage ni Cloud Functions: la foto viaja
 reducida dentro del documento del reporte, y lo que necesite servidor (asignar el municipio al
 vecino, clasificar la foto con IA) va en rutas del panel en Vercel.
+
+## Mapas 3D
+
+iPhone y Android usan el SDK nativo de Mapbox (`mapa_3d.dart`); si el teléfono no puede con él,
+`mapa.dart` cambia solo al mapa plano. En iPhone el SDK se instala con Swift Package Manager, así
+que `cloud_firestore`, `firebase_auth` y `firebase_core` deben pedir la misma versión del SDK de
+Firebase: actualízalos siempre juntos (`flutter pub upgrade cloud_firestore firebase_auth firebase_core`).
+
+## Publicar desde la app
+
+El vecino manda una propuesta (`municipios/{id}/propuestas`), el municipio la revisa en el panel
+(Vecinos → Por publicar) y ahí se publica. Necesita las reglas de `backend/firestore.rules` desplegadas.

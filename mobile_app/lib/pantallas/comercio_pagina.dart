@@ -3,13 +3,19 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../datos/modelos/contenido.dart';
+import '../datos/modelos/propuesta.dart';
 import '../datos/repositorio.dart';
+import '../nucleo/animacion/movimiento.dart';
 import '../nucleo/servicios/favoritos.dart';
 import '../nucleo/tema/tema.dart';
 import '../nucleo/widgets/boton_favorito.dart';
 import '../nucleo/widgets/comunes.dart';
 import '../nucleo/widgets/shimmer_placeholders.dart';
+import 'comercio/anuncio_pagina.dart';
+import 'comercio/destacados.dart';
+import 'comercio/negocio_pagina.dart';
 import 'inicio/widgets/carrusel_noticias.dart' show haceCuanto;
+import 'publicar/publicar_pagina.dart';
 
 /// 03 · Comercio y Empleo
 class ComercioPagina extends StatefulWidget {
@@ -34,18 +40,32 @@ class _ComercioPaginaState extends State<ComercioPagina> {
     'Tiendas',
   ];
 
+  /// Cambia para que las secciones vuelvan a pedir sus datos.
+  int _vuelta = 0;
+
   @override
   void initState() {
     super.initState();
-    _repo.comercios().then((c) {
-      if (mounted) {
-        setState(() {
-          _comercios = c;
-          _cargando = false;
-        });
-      }
-    });
+    _cargar();
   }
+
+  Future<void> _cargar() async {
+    try {
+      _comercios = await _repo.comercios();
+    } catch (e) {
+      debugPrint('Comercio: $e');
+    }
+    if (mounted) setState(() => _cargando = false);
+  }
+
+  Future<void> _actualizar() async {
+    await _cargar();
+    if (mounted) setState(() => _vuelta++);
+  }
+
+  void _publicar(TipoPropuesta t) => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => PublicarPagina(t)));
 
   @override
   void dispose() {
@@ -66,118 +86,171 @@ class _ComercioPaginaState extends State<ComercioPagina> {
                   .contains(q),
         )
         .toList();
+    final destacados = _comercios.where((c) => c.destacado).toList();
 
     return SafeArea(
       bottom: false,
-      child: SingleChildScrollView(
-        // En iPhone la barra de pestañas flota sobre el contenido
-        padding: EdgeInsets.only(
-          top: 12,
-          bottom: 24 + MediaQuery.paddingOf(context).bottom,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const EncabezadoPestana(
-              titulo: 'Comercio',
-              leyenda: 'Negocios, empleo y clasificados',
-            ),
-            const SizedBox(height: 20),
-            Lateral(
-              child: TextField(
-                controller: _buscar,
-                onChanged: (_) => setState(() {}),
-                style: Tipografia.leyenda.copyWith(
-                  color: Colores.textoPrimario,
-                ),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: 'Buscar negocio o servicio',
-                  hintStyle: Tipografia.leyenda,
-                  prefixIcon: Icon(
-                    LucideIcons.search,
-                    size: 18,
-                    color: Colores.textoSecundario,
+      child: RefreshIndicator(
+        onRefresh: _actualizar,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          // En iPhone la barra de pestañas flota sobre el contenido
+          padding: EdgeInsets.only(
+            top: 12,
+            bottom: 24 + MediaQuery.paddingOf(context).bottom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const EncabezadoPestana(
+                titulo: 'Comercio',
+                leyenda: 'Negocios, empleo y clasificados',
+              ),
+              const SizedBox(height: 20),
+              Lateral(
+                child: TextField(
+                  controller: _buscar,
+                  onChanged: (_) => setState(() {}),
+                  style: Tipografia.leyenda.copyWith(
+                    color: Colores.textoPrimario,
                   ),
-                  filled: true,
-                  fillColor: Colores.fondoSutil,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'Buscar negocio o servicio',
+                    hintStyle: Tipografia.leyenda,
+                    prefixIcon: Icon(
+                      LucideIcons.search,
+                      size: 18,
+                      color: Colores.textoSecundario,
+                    ),
+                    filled: true,
+                    fillColor: Colores.fondoSutil,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-            FiltroChips(
-              opciones: _categorias,
-              elegida: _filtro,
-              alElegir: (f) => setState(() => _filtro = f),
-            ),
-            const SizedBox(height: 20),
-            if (_cargando)
-              const Lateral(child: ShimmerLista(cantidad: 3, alto: 110))
-            else if (visibles.isEmpty)
-              Vacio(
-                texto: q.isEmpty
-                    ? 'Todavía no hay negocios registrados en esta categoría.'
-                    : 'Ningún negocio coincide con "$q".',
-              )
-            else
-              Lateral(
-                child: Column(
-                  children: [
-                    for (final (i, c) in visibles.indexed) ...[
-                      if (i > 0) const SizedBox(height: 14),
-                      TarjetaComercio(comercio: c),
+              // Quien busca o filtra quiere resultados, no anuncios
+              if (destacados.isNotEmpty && q.isEmpty && _filtro == 'Todos') ...[
+                const SizedBox(height: 20),
+                Aparecer(child: CarruselDestacados(destacados)),
+              ],
+              const SizedBox(height: 20),
+              FiltroChips(
+                opciones: _categorias,
+                elegida: _filtro,
+                alElegir: (f) => setState(() => _filtro = f),
+              ),
+              const SizedBox(height: 20),
+              if (_cargando)
+                const Lateral(child: ShimmerLista(cantidad: 3, alto: 110))
+              else if (visibles.isEmpty)
+                Vacio(
+                  texto: q.isEmpty
+                      ? 'Todavía no hay negocios registrados en esta categoría.'
+                      : 'Ningún negocio coincide con "$q".',
+                )
+              else
+                Lateral(
+                  child: Column(
+                    children: [
+                      for (final (i, c) in visibles.indexed) ...[
+                        if (i > 0) const SizedBox(height: 14),
+                        TarjetaComercio(comercio: c),
+                      ],
                     ],
+                  ),
+                ),
+              const SizedBox(height: 14),
+              Lateral(
+                child: _TuNegocio(
+                  alTocar: () => _publicar(TipoPropuesta.negocio),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Cargar<List<Vacante>>(
+                key: ValueKey('vacantes-$_vuelta'),
+                futuro: _repo.vacantes,
+                builder: (context, vacantes) => _Seccion(
+                  titulo: 'Bolsa de trabajo',
+                  accion: 'Publicar vacante',
+                  alPublicar: () => _publicar(TipoPropuesta.vacante),
+                  vacio: 'Sin vacantes por ahora.',
+                  hijos: [
+                    for (final v in vacantes ?? const <Vacante>[])
+                      _TarjetaVacante(vacante: v),
                   ],
                 ),
               ),
-            const SizedBox(height: 20),
-            Cargar<List<Vacante>>(
-              futuro: _repo.vacantes,
-              builder: (context, vacantes) => _Seccion(
-                titulo: 'Bolsa de trabajo',
-                accion: 'Publicar vacante',
-                vacio: 'Sin vacantes por ahora.',
-                hijos: [
-                  for (final v in vacantes ?? const <Vacante>[])
-                    _TarjetaVacante(vacante: v),
-                ],
+              const SizedBox(height: 20),
+              Cargar<List<Clasificado>>(
+                key: ValueKey('clasificados-$_vuelta'),
+                futuro: _repo.clasificados,
+                builder: (context, clasificados) => _Seccion(
+                  titulo: 'Clasificados',
+                  accion: 'Publicar gratis',
+                  alPublicar: () => _publicar(TipoPropuesta.clasificado),
+                  vacio: 'Sin clasificados por ahora.',
+                  hijos: [
+                    for (final c in clasificados ?? const <Clasificado>[])
+                      _TarjetaClasificado(clasificado: c),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 20),
-            Cargar<List<Clasificado>>(
-              futuro: _repo.clasificados,
-              builder: (context, clasificados) => _Seccion(
-                titulo: 'Clasificados',
-                accion: 'Publicar gratis',
-                vacio: 'Sin clasificados por ahora.',
-                hijos: [
-                  for (final c in clasificados ?? const <Clasificado>[])
-                    _TarjetaClasificado(clasificado: c),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
+/// Invitación a registrar un negocio, al final del directorio.
+class _TuNegocio extends StatelessWidget {
+  const _TuNegocio({required this.alTocar});
+  final VoidCallback alTocar;
+
+  @override
+  Widget build(BuildContext context) => TarjetaBorde(
+    radio: Medidas.radioModulo,
+    alTocar: alTocar,
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('¿Tienes un negocio?', style: Tipografia.cuerpo),
+              const SizedBox(height: 2),
+              Text(
+                'Regístralo gratis o destácalo con tienda en línea.',
+                style: Tipografia.micro,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Icon(LucideIcons.plus, size: 20, color: Colores.textoPrimario),
+      ],
+    ),
+  );
+}
+
 class _Seccion extends StatelessWidget {
   const _Seccion({
     required this.titulo,
     required this.accion,
+    required this.alPublicar,
     required this.vacio,
     required this.hijos,
   });
 
   final String titulo;
   final String accion;
+  final VoidCallback alPublicar;
   final String vacio;
   final List<Widget> hijos;
 
@@ -186,17 +259,14 @@ class _Seccion extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TituloSeccion(
-          titulo: titulo,
-          accion: accion,
-          alTocar: () => avisoPronto(context, accion),
-        ),
+        TituloSeccion(titulo: titulo, accion: accion, alTocar: alPublicar),
         const SizedBox(height: 14),
         if (hijos.isEmpty)
           Vacio(texto: vacio)
         else
           Lateral(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final (i, h) in hijos.indexed) ...[
                   if (i > 0) const SizedBox(height: 10),
@@ -212,9 +282,16 @@ class _Seccion extends StatelessWidget {
 
 /// Tarjeta de negocio con foto, calificacion y WhatsApp.
 class TarjetaComercio extends StatelessWidget {
-  const TarjetaComercio({super.key, required this.comercio});
+  const TarjetaComercio({
+    super.key,
+    required this.comercio,
+    this.enlazada = true,
+  });
 
   final Comercio comercio;
+
+  /// Abre la página del negocio al tocarla (false dentro de esa página).
+  final bool enlazada;
 
   static Color fondoCategoria(String categoria) => switch (categoria) {
     'Salud' => Colores.exitoSuave,
@@ -229,6 +306,11 @@ class TarjetaComercio extends StatelessWidget {
     return TarjetaBorde(
       relleno: EdgeInsets.zero,
       radio: Medidas.radioModulo,
+      alTocar: enlazada
+          ? () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute<void>(builder: (_) => NegocioPagina(c)))
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -307,7 +389,10 @@ class TarjetaComercio extends StatelessWidget {
                 ],
                 const SizedBox(height: 10),
                 Text(
-                  '${c.direccion} · ${c.categoria}',
+                  [
+                    c.direccion,
+                    c.categoria,
+                  ].where((x) => x.isNotEmpty).join(' · '),
                   style: Tipografia.micro,
                 ),
                 const SizedBox(height: 10),
@@ -341,6 +426,9 @@ class _TarjetaVacante extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
     return TarjetaBorde(
       relleno: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      alTocar: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => AnuncioPagina.vacante(vacante)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -352,18 +440,20 @@ class _TarjetaVacante extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              Pastilla(
-                texto: vacante.jornada,
-                fondo: Colores.fondoSutil,
-                color: Colores.textoSecundario,
-                radio: 7,
-              ),
-              Pastilla(
-                texto: vacante.sueldo,
-                fondo: Colores.soft,
-                color: primary,
-                radio: 7,
-              ),
+              if (vacante.jornada.isNotEmpty)
+                Pastilla(
+                  texto: vacante.jornada,
+                  fondo: Colores.fondoSutil,
+                  color: Colores.textoSecundario,
+                  radio: 7,
+                ),
+              if (vacante.sueldo.isNotEmpty)
+                Pastilla(
+                  texto: vacante.sueldo,
+                  fondo: Colores.soft,
+                  color: primary,
+                  radio: 7,
+                ),
             ],
           ),
         ],
@@ -383,10 +473,14 @@ class _TarjetaClasificado extends StatelessWidget {
     final icono = switch (c.categoria) {
       'Vehículo' => LucideIcons.car,
       'Inmueble' => LucideIcons.house,
+      'Servicio' => LucideIcons.wrench,
       _ => LucideIcons.tag,
     };
     return TarjetaBorde(
       relleno: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+      alTocar: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => AnuncioPagina.clasificado(c)),
+      ),
       child: Row(
         children: [
           Container(
@@ -405,12 +499,13 @@ class _TarjetaClasificado extends StatelessWidget {
               children: [
                 Text(c.titulo, style: Tipografia.subtitulo),
                 const SizedBox(height: 4),
-                Text(
-                  c.precio,
-                  style: Tipografia.cuerpo.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
+                if (c.precio.isNotEmpty)
+                  Text(
+                    c.precio,
+                    style: Tipografia.cuerpo.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
-                ),
                 const SizedBox(height: 4),
                 Text(
                   '${c.categoria} · ${haceCuanto(c.publicado)}',

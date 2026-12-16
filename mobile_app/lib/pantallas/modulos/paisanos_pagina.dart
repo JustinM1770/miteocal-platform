@@ -80,61 +80,25 @@ class _PaisanosPaginaState extends State<PaisanosPagina> {
                   ),
                 ),
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const TituloSeccion(titulo: 'Trámites a distancia'),
-            const SizedBox(height: 14),
-            for (final (icono, titulo, detalle) in const [
-              (
-                LucideIcons.fileText,
-                'Actas de nacimiento y matrimonio',
-                'Solicita en línea, envío a EE. UU.',
-              ),
-              (
-                LucideIcons.squareUser,
-                'Pasaportes y apostillas',
-                'Agenda en el consulado más cercano',
-              ),
-              (
-                LucideIcons.creditCard,
-                'Pago de predial desde el extranjero',
-                'Con tarjeta internacional',
-              ),
-            ]) ...[
-              Lateral(
-                child: TarjetaBorde(
-                  relleno: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 13,
-                  ),
-                  alTocar: () => avisoPronto(context, titulo),
-                  child: Row(
-                    children: [
-                      CuadroIconoChico(icono: icono),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(titulo, style: Tipografia.subtitulo),
-                            const SizedBox(height: 2),
-                            Text(detalle, style: Tipografia.micro),
-                          ],
-                        ),
-                      ),
-                      Icon(
-                        LucideIcons.chevronRight,
-                        size: 16,
-                        color: Colores.textoSecundario,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
+        Cargar<List<TramitePaisano>>(
+          futuro: _repo.tramitesPaisanos,
+          builder: (context, tramites) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const TituloSeccion(titulo: 'Trámites a distancia'),
+              const SizedBox(height: 14),
+              if ((tramites ?? const []).isEmpty)
+                const Vacio(
+                  texto:
+                      'El municipio todavía no publica trámites a distancia.',
+                )
+              else
+                for (final t in tramites!) ...[
+                  Lateral(child: _Tramite(t)),
+                  const SizedBox(height: 10),
+                ],
             ],
-          ],
+          ),
         ),
         Cargar<List<Comercio>>(
           futuro: _repo.comercios,
@@ -173,6 +137,57 @@ class _PaisanosPaginaState extends State<PaisanosPagina> {
   static String _lista(List<String> l) => l.length <= 1
       ? l.join()
       : '${l.sublist(0, l.length - 1).join(', ')} y ${l.last}';
+}
+
+class _Tramite extends StatelessWidget {
+  const _Tramite(this.tramite);
+  final TramitePaisano tramite;
+
+  @override
+  Widget build(BuildContext context) {
+    final enlace = tramite.enlace;
+    return TarjetaBorde(
+      relleno: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      alTocar: enlace == null
+          ? null
+          : () => launchUrl(
+              Uri.parse(enlace),
+              mode: LaunchMode.externalApplication,
+            ),
+      child: Row(
+        children: [
+          CuadroIconoChico(
+            icono: switch (tramite.categoria) {
+              'Predial' => LucideIcons.creditCard,
+              'Pasaportes y apostillas' => LucideIcons.squareUser,
+              _ => LucideIcons.fileText,
+            },
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tramite.titulo, style: Tipografia.subtitulo),
+                if (tramite.detalle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(tramite.detalle, style: Tipografia.micro),
+                ],
+              ],
+            ),
+          ),
+          if (enlace != null) ...[
+            const SizedBox(width: 8),
+            Icon(
+              LucideIcons.arrowUpRight,
+              size: 16,
+              color: Colores.textoSecundario,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class CuadroIconoChico extends StatelessWidget {

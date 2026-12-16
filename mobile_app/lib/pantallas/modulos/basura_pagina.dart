@@ -335,6 +335,7 @@ class _Mapa extends StatelessWidget {
                 ),
           zoom: 15,
           alto: 280,
+          titulo: 'Ruta del camión',
           trazos: [
             if (trazo.length >= 2) ...[
               Polyline(

@@ -20,6 +20,7 @@ import '../elegir_colonia_pagina.dart';
 import 'avatar.dart';
 import 'editar_datos_pagina.dart';
 import 'favoritos_pagina.dart';
+import 'mis_publicaciones_pagina.dart';
 import 'mis_reportes_pagina.dart';
 import 'preferencias_avisos_pagina.dart';
 
@@ -86,7 +87,8 @@ class _PerfilPaginaState extends State<PerfilPagina> {
       titulo: '¿Eliminar tu cuenta?',
       texto:
           'Borramos tu nombre, teléfono y dirección, también de los reportes '
-          'que enviaste. Tus pases, favoritos y preferencias se pierden.\n\n'
+          'que enviaste. Tus anuncios se retiran, y tus pases, favoritos y '
+          'preferencias se pierden.\n\n'
           'Los reportes se quedan sin tu nombre, con su foto y descripción, '
           'para que el municipio los termine. No se puede deshacer.',
       accion: 'Eliminar mi cuenta',
@@ -157,6 +159,11 @@ class _PerfilPaginaState extends State<PerfilPagina> {
             LucideIcons.heart,
             'Mis favoritos',
             alTocar: () => _abrir(const FavoritosPagina()),
+          ),
+          _Fila(
+            LucideIcons.megaphone,
+            'Mis publicaciones',
+            alTocar: () => _abrir(const MisPublicacionesPagina()),
           ),
           _Fila(
             LucideIcons.bell,
