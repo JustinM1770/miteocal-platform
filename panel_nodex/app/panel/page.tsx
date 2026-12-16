@@ -11,6 +11,7 @@ import {
 import { cfg, moduloActivo } from "@/lib/config";
 import { f } from "@/lib/almacen";
 import { listarSolicitudes } from "@/lib/tramites";
+import { propuestasPendientes } from "@/lib/propuestas";
 import Icono, { Burbuja, type NombreIcono } from "@/components/Icono";
 import { abierto, urgenciaDe } from "@/lib/centro";
 import { listarRutasDe, type RutaBasura } from "@/lib/basura";
@@ -26,6 +27,7 @@ interface Resumen {
   audit: Auditoria[];
   nums: { vecinos: number | null; publicaciones: number; notificaciones: number };
   reportes: Reporte[] | null;
+  propuestas: number | null;
   solicitudes: number | null;
   pendientes: Publicacion[];
   rutas: (RutaBasura & { clase: string })[];
@@ -41,7 +43,7 @@ export default function Escritorio() {
   const [corrigiendo, setCorrigiendo] = useState(false);
 
   const cargar = useCallback(async () => {
-    const [agua, hoy, corte, audit, nums, reportes, sols, pendientes, rutas] = await Promise.all([
+    const [agua, hoy, corte, audit, nums, reportes, sols, pendientes, rutas, propuestas] = await Promise.all([
       o(ultimaDeTipo("agua"), null),
       o(aguaDeHoy(), null),
       o(ultimaDeTipo("corte"), null),
@@ -54,9 +56,10 @@ export default function Escritorio() {
         moduloActivo("basura") ? o(listarRutasDe("basura"), []) : Promise.resolve([]),
         o(listarRutasDe("transporte"), []),
       ]).then(([b, t]) => [...b.map((x) => ({ ...x, clase: "Basura" })), ...t.map((x) => ({ ...x, clase: "Transporte" }))]),
+      moduloActivo("comercio") ? o(propuestasPendientes(), null) : Promise.resolve(null),
     ]);
     setR({
-      agua, corte, audit, nums, reportes, pendientes, rutas,
+      agua, corte, audit, nums, reportes, propuestas, pendientes, rutas,
       coloniasSinAgua: Object.entries(hoy?.colonias ?? {}).filter(([, v]) => v.estado === "sin-servicio").map(([k]) => k),
       solicitudes: sols ? sols.filter((s) => s.estado === "recibida").length : null,
     });
@@ -175,6 +178,10 @@ export default function Escritorio() {
         {r.solicitudes !== null && (
           <Indicador icono="documento" t="Trámites por revisar" n={r.solicitudes} rojo={r.solicitudes > 0}
             s="solicitudes nuevas" onClick={() => router.push("/panel/tramites")} />
+        )}
+        {r.propuestas !== null && (
+          <Indicador icono="documento" t="Anuncios por publicar" n={r.propuestas} rojo={r.propuestas > 0}
+            s="los mandaron vecinos" onClick={() => router.push("/panel/propuestas")} />
         )}
         <Indicador icono="campana" t="Notificaciones" n={r.nums.notificaciones} s="Esta semana" />
       </div>

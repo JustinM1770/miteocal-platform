@@ -166,6 +166,11 @@ function Editor({ comercio, onCerrar, onGuardar }: { comercio: Comercio; onCerra
               <button type="button" className={`toggle${c[k] ? " on" : ""}`} aria-pressed={c[k]} aria-label={t} onClick={() => poner({ [k]: !c[k] })}><span className="knob" /></button>
             </div>
           ))}
+          {c.destacado && (
+            <div className="field" style={{ width: 220 }}><label className="section-label">DESTACADO PAGADO HASTA</label>
+              <input className="input" type="date" value={c.destacadoHasta ?? ""} onChange={(e) => poner({ destacadoHasta: e.target.value })} />
+              <span className="muted" style={{ fontSize: 11 }}>{c.licencia?.alcohol ? "Vende alcohol: la app no lo destaca." : "Al pasar la fecha deja de destacarse solo. Vacío = sin límite."}</span></div>
+          )}
           <div className="row" style={{ justifyContent: "flex-end", gap: 10 }}>
             <button className="btn ghost" type="button" onClick={onCerrar}>Cancelar</button>
             <button className="btn primary" type="button" disabled={!listo || guardando} onClick={async () => { setGuardando(true); await onGuardar({ ...c, nombre: c.nombre.trim() }); }}>

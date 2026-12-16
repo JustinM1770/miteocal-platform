@@ -24,6 +24,10 @@ export interface Comercio {
   categoria: string;
   whatsapp: string;
   destacado: boolean;
+  /** AAAA-MM-DD: último día pagado. Al pasar, la app deja de destacarlo sola */
+  destacadoHasta?: string;
+  /** propuesta de la app de la que salió: su dueño lo puede retirar */
+  propuestaId?: string;
   aceptaUsd: boolean;
   /** «Envía a tu familia»: entrega a domicilio pagada desde EE. UU. */
   enviaFamilia: boolean;

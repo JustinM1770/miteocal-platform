@@ -233,8 +233,11 @@ export interface OpcionesPublicar {
   colonias?: string[];
 }
 
-/** Lo que la cuenta de prueba manda al teléfono: los cuatro servicios */
-const TIPOS_ESPEJO = new Set<Tipo>(["agua", "corte", "incidente", "basura", "cierre", "escuela"]);
+/** Lo que la cuenta de prueba manda al teléfono: los cuatro servicios y la comunidad */
+const TIPOS_ESPEJO = new Set<Tipo>([
+  "agua", "corte", "incidente", "basura", "cierre", "escuela",
+  "noticia", "parroquia", "esquela", "vacante", "clasificado", "paisanos",
+]);
 
 /** Copia una publicación de la cuenta de prueba al Firebase real (lib/espejo-demo.ts) */
 async function espejar(p: Omit<Publicacion, "municipioId" | "creadoEn">, opciones: OpcionesPublicar) {
@@ -255,6 +258,12 @@ async function espejar(p: Omit<Publicacion, "municipioId" | "creadoEn">, opcione
     if (p.tipo === "agua" && p.estado) {
       const estado = { estado: ESTADO_APP[p.estado], mensaje: p.mensaje, horaEstimada: p.horaEstimada, actualizadoEn: ahora, publicacionId: ref.id };
       lote.set(doc(raiz, "agua", fechaAgua), p.colonia ? { colonias: { [p.colonia]: estado } } : { ...estado, ...(opciones.agua ?? {}) }, { merge: true });
+    }
+    if (p.tipo === "noticia") {
+      lote.set(doc(raiz, "noticias", ref.id), {
+        titulo: p.titulo, cuerpo: p.mensaje, categoria: p.datos?.categoria ?? "", publicadaEn: Timestamp.fromDate(f(p.publicarEn)),
+        fuente: p.datos?.fuente ?? "", imagen: p.datos?.imagen ?? "", colonia: p.colonia, publicacionId: ref.id,
+      });
     }
     if (p.tipo === "cierre") {
       lote.set(doc(raiz, "obras", ref.id), {

@@ -54,6 +54,7 @@ export const SECCIONES: Seccion[] = [
   { nombre: "Vecinos", paginas: [
     { href: "/panel/reportes", nombre: "Reportes", modulo: "reportes" },
     { href: "/panel/reportes/zonas", nombre: "Zonas críticas", modulo: "reportes" },
+    { href: "/panel/propuestas", nombre: "Por publicar", modulo: "comercio" },
     { href: "/panel/crm", nombre: "CRM", admin: true },
     { href: "/panel/pagos", nombre: "Pagos en línea", modulo: "tramites" },
   ] },
