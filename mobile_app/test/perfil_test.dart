@@ -145,10 +145,11 @@ void main() {
     );
     await t.tap(find.text('Mis datos'));
     await avanzar(t);
-    expect(find.text('Guardar cambios'), findsNothing);
-    await t.enterText(find.byType(TextField).first, 'Ana Ruiz');
+    await t.tap(find.text('Nombre'));
     await avanzar(t);
-    await t.tap(find.text('Guardar cambios'));
+    await t.enterText(find.byType(TextField), 'Ana Ruiz');
+    await avanzar(t);
+    await t.tap(find.text('Guardar'));
     await avanzar(t);
     expect(sesion.perfil!.nombre, 'Ana Ruiz');
     expect(sesion.perfil!.telefono, '3461234567');
@@ -159,14 +160,19 @@ void main() {
 
   testWidgets('mis reportes muestra en qué va cada uno', (t) async {
     await abrirPerfil(t, RepositorioDemo(latencia: Duration.zero));
-    await t.tap(find.text('Mis reportes').last);
+    expect(find.text('1 en curso'), findsOneWidget);
+    await t.tap(find.text('MIS REPORTES'));
     await avanzar(t);
-    expect(find.text('En proceso'), findsOneWidget);
+    expect(find.text('En proceso'), findsWidgets);
     expect(find.text('Resuelto'), findsOneWidget);
     await t.tap(find.text('Fuga de agua').last);
     await avanzar(t);
     expect(find.text('TEC-4821'), findsOneWidget);
-    expect(find.text('RESPUESTA DEL MUNICIPIO'), findsOneWidget);
+    expect(
+      find.text('La cuadrilla va mañana a primera hora.').hitTestable(),
+      findsOneWidget,
+      reason: 'la respuesta sale una sola vez',
+    );
     await cerrarApp(t);
   });
 

@@ -20,6 +20,7 @@ import '../nucleo/widgets/shimmer_placeholders.dart';
 import 'avisos/avisos_pagina.dart';
 import 'elegir_colonia_pagina.dart';
 import 'inicio/widgets/hero_agua.dart';
+import 'inicio/widgets/tarjetas_hoy.dart';
 import 'perfil/avatar.dart';
 import 'perfil/perfil_pagina.dart';
 
@@ -39,16 +40,30 @@ class _InicioPaginaState extends State<InicioPagina> {
   String? _aguaDe;
   late final Stream<List<Aviso>> _avisos = _repo.avisos();
   final Stream<EstadoCamion> _camion = SimuladorCamion.enVivo();
-  late final Future<List<CorteProgramado>> _cortes = _repo.cortesProgramados();
-  late final Future<List<Cierre>> _cierres = _repo.cierres();
-  late final Future<(List<Escuela>, List<AvisoEscolar>)> _escuelas =
-      Future.wait([
-        _repo.escuelas(),
-        _repo.avisosEscolares(),
-      ]).then((r) => (r[0] as List<Escuela>, r[1] as List<AvisoEscolar>));
   List<Colonia> _colonias = const [];
-  Future<RutaBasura?>? _ruta;
+
+  // Cada servicio decide dónde va: si hay algo que avisar, tarjeta; si no,
+  // una línea en «Sin novedad»
+  AsyncSnapshot<RutaBasura?> _ruta = const AsyncSnapshot.waiting();
   String? _rutaDe;
+  AsyncSnapshot<List<CorteProgramado>> _cortes = const AsyncSnapshot.waiting();
+  AsyncSnapshot<List<Cierre>> _cierres = const AsyncSnapshot.waiting();
+  AsyncSnapshot<(List<Escuela>, List<AvisoEscolar>)> _escuelas =
+      const AsyncSnapshot.waiting();
+
+  Future<void> _cargar<T>(
+    Future<T> futuro,
+    void Function(AsyncSnapshot<T>) poner,
+  ) async {
+    AsyncSnapshot<T> r;
+    try {
+      r = AsyncSnapshot.withData(ConnectionState.done, await futuro);
+    } catch (e) {
+      debugPrint('Inicio: $e');
+      r = AsyncSnapshot.withError(ConnectionState.done, e);
+    }
+    if (mounted) setState(() => poner(r));
+  }
 
   @override
   void initState() {
@@ -56,6 +71,12 @@ class _InicioPaginaState extends State<InicioPagina> {
     _repo.colonias().then((c) {
       if (mounted) setState(() => _colonias = c);
     });
+    _cargar(_repo.cortesProgramados(), (r) => _cortes = r);
+    _cargar(_repo.cierres(), (r) => _cierres = r);
+    _cargar(
+      (_repo.escuelas(), _repo.avisosEscolares()).wait,
+      (r) => _escuelas = r,
+    );
   }
 
   void _abrir(Modulo m, Municipio? municipio, Colonia? colonia) {
@@ -87,7 +108,10 @@ class _InicioPaginaState extends State<InicioPagina> {
     }
     if (coloniaId != null && coloniaId != _rutaDe) {
       _rutaDe = coloniaId;
-      _ruta = _repo.rutaBasura(coloniaId);
+      _cargar(_repo.rutaBasura(coloniaId), (r) {
+        // Si cambió de colonia mientras cargaba, esta ya no es su ruta
+        if (coloniaId == _rutaDe) _ruta = r;
+      });
     }
     final primary = Theme.of(context).colorScheme.primary;
 
@@ -96,6 +120,82 @@ class _InicioPaginaState extends State<InicioPagina> {
       builder: (context, snapM) {
         final municipio = snapM.data;
         bool activo(Modulo m) => municipio?.tieneModulo(m.clave) ?? true;
+        void abrir(Modulo m) => _abrir(m, municipio, colonia);
+
+        final pasaHoy = _ruta.data?.minutos != null;
+        final hoy = DateUtils.dateOnly(DateTime.now());
+        final corte = (_cortes.data ?? const <CorteProgramado>[])
+            .where((c) => !c.fecha.isBefore(hoy))
+            .firstOrNull;
+        final cierres = [...(_cierres.data ?? const <Cierre>[])]
+          ..sort(
+            (a, b) =>
+                (a.distanciaM ?? 1 << 30).compareTo(b.distanciaM ?? 1 << 30),
+          );
+        final escuelas = _escuelas.data?.$1 ?? const <Escuela>[];
+        final avisosEscolares = [
+          ...(_escuelas.data?.$2 ?? const <AvisoEscolar>[]),
+        ]..sort((a, b) => b.fecha.compareTo(a.fecha));
+
+        // Sin dato no se afirma que todo está bien
+        Tranquilo linea(
+          Modulo m,
+          IconData icono,
+          String nombre,
+          AsyncSnapshot<Object?> s,
+          String estado,
+        ) => Tranquilo(
+          icono,
+          nombre,
+          s.hasError ? 'No disponible' : estado,
+          () => abrir(m),
+        );
+        bool listo(AsyncSnapshot<Object?> s) =>
+            s.connectionState == ConnectionState.done;
+        final tranquilos = [
+          if (activo(Modulo.basura) && listo(_ruta) && !pasaHoy)
+            linea(
+              Modulo.basura,
+              LucideIcons.truck,
+              'Basura',
+              _ruta,
+              _ruta.data == null
+                  ? 'Sin ruta asignada'
+                  : _proximoDia(_ruta.data!.dias),
+            ),
+          if (activo(Modulo.agua) && listo(_cortes) && corte == null)
+            linea(
+              Modulo.agua,
+              LucideIcons.calendar,
+              'Cortes de agua',
+              _cortes,
+              'Nada programado',
+            ),
+          if (activo(Modulo.cierres) && listo(_cierres) && cierres.isEmpty)
+            linea(
+              Modulo.cierres,
+              LucideIcons.trafficCone,
+              'Cierres y obras',
+              _cierres,
+              'Ninguno',
+            ),
+          if (activo(Modulo.escuelas) &&
+              listo(_escuelas) &&
+              avisosEscolares.isEmpty)
+            linea(
+              Modulo.escuelas,
+              LucideIcons.graduationCap,
+              'Escuelas',
+              _escuelas,
+              'Sin avisos',
+            ),
+        ];
+        // Los demás ya tienen su lugar en esta pantalla
+        final otros = [
+          if (municipio != null)
+            for (final m in const [Modulo.feria, Modulo.paisanos])
+              if (municipio.tieneModulo(m.clave)) m,
+        ];
 
         return SafeArea(
           bottom: false,
@@ -229,120 +329,31 @@ class _InicioPaginaState extends State<InicioPagina> {
                       );
                     },
                   ),
-                const SizedBox(height: 10),
 
-                // ── Basura y corte programado
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (activo(Modulo.basura))
-                        Expanded(
-                          child: FutureBuilder<RutaBasura?>(
-                            future: _ruta,
-                            builder: (context, s) {
-                              final r = s.data;
-                              // El camión avanza en vivo (simulado) mientras ves Inicio
-                              return StreamBuilder<EstadoCamion>(
-                                stream: _camion,
-                                builder: (context, sc) {
-                                  final e =
-                                      sc.data ??
-                                      SimuladorCamion.en(DateTime.now());
-                                  final pasa = r?.minutos != null;
-                                  return _Mitad(
-                                    icono: LucideIcons.truck,
-                                    tinte: Colores.marcaVerde,
-                                    enVivo: pasa,
-                                    kicker: 'Basura · hoy',
-                                    titulo: !pasa
-                                        ? 'Hoy no pasa'
-                                        : e.cuadras <= 0
-                                        ? 'En tu calle'
-                                        : 'A ${e.cuadras} cuadras',
-                                    detalle: !pasa
-                                        ? (r == null
-                                              ? 'Sin ruta asignada'
-                                              : 'Revisa los días de tu ruta')
-                                        : 'Llega ~${e.horaLlegada} hrs',
-                                    alTocar: () => _abrir(
-                                      Modulo.basura,
-                                      municipio,
-                                      colonia,
-                                    ),
-                                  );
-                                },
-                              );
-                            },
-                          ),
-                        ),
-                      if (activo(Modulo.basura) && activo(Modulo.agua))
-                        const SizedBox(width: 10),
-                      if (activo(Modulo.agua))
-                        Expanded(
-                          child: FutureBuilder<List<CorteProgramado>>(
-                            future: _cortes,
-                            builder: (context, s) {
-                              final hoy = DateUtils.dateOnly(DateTime.now());
-                              final corte =
-                                  (s.data ?? const <CorteProgramado>[])
-                                      .where((c) => !c.fecha.isBefore(hoy))
-                                      .firstOrNull;
-                              const dias = [
-                                'Lun',
-                                'Mar',
-                                'Mié',
-                                'Jue',
-                                'Vie',
-                                'Sáb',
-                                'Dom',
-                              ];
-                              return _Mitad(
-                                icono: LucideIcons.calendar,
-                                tinte: Colores.marcaAzul,
-                                kicker: 'Corte programado',
-                                titulo: corte == null
-                                    ? 'Sin cortes'
-                                    : '${dias[corte.fecha.weekday - 1]} ${corte.fecha.day}',
-                                detalle: corte == null
-                                    ? 'Nada programado'
-                                    : '${corte.horario} · ${corte.titulo}',
-                                alTocar: () =>
-                                    _abrir(Modulo.agua, municipio, colonia),
-                              );
-                            },
-                          ),
-                        ),
-                    ],
+                // ── Lo que pasa hoy o viene
+                if (activo(Modulo.basura) && pasaHoy) ...[
+                  const SizedBox(height: 10),
+                  TarjetaCamion(
+                    estado: _camion,
+                    alTocar: () => abrir(Modulo.basura),
                   ),
-                ),
-
-                // ── Tu municipio: feria, paisanos y los demás módulos
-                if (municipio != null) ...[
-                  const TituloBento('Tu municipio'),
-                  _Modulos(
-                    coloniaId: colonia?.id ?? perfil?.coloniaId,
-                    modulos: [
-                      for (final m in Modulo.values)
-                        if (m != Modulo.agua && municipio.tieneModulo(m.clave))
-                          m,
-                    ],
-                    alAbrir: (m) => _abrir(m, municipio, colonia),
+                ],
+                if (activo(Modulo.agua) && corte != null) ...[
+                  const SizedBox(height: 10),
+                  TarjetaCorte(
+                    dia: DateUtils.isSameDay(corte.fecha, hoy)
+                        ? 'Hoy'
+                        : '${_dias[corte.fecha.weekday - 1]} ${corte.fecha.day}',
+                    horario: corte.horario,
+                    motivo: corte.titulo,
+                    alTocar: () => abrir(Modulo.agua),
                   ),
                 ],
 
                 // ── Cierres cerca
-                if (activo(Modulo.cierres))
-                  FutureBuilder<List<Cierre>>(
-                    future: _cierres,
-                    builder: (context, s) {
-                      final cierres = [...(s.data ?? const <Cierre>[])]
-                        ..sort(
-                          (a, b) => (a.distanciaM ?? 1 << 30).compareTo(
-                            b.distanciaM ?? 1 << 30,
-                          ),
-                        );
-                      if (cierres.isEmpty) return const SizedBox.shrink();
+                if (activo(Modulo.cierres) && cierres.isNotEmpty)
+                  Builder(
+                    builder: (context) {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -400,7 +411,7 @@ class _InicioPaginaState extends State<InicioPagina> {
                                                     .join(' · '),
                                                 style: Tipografia.leyenda
                                                     .copyWith(fontSize: 12),
-                                                maxLines: 1,
+                                                maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
                                               ),
                                             ],
@@ -429,14 +440,10 @@ class _InicioPaginaState extends State<InicioPagina> {
                   ),
 
                 // ── Escuelas
-                if (activo(Modulo.escuelas))
-                  FutureBuilder<(List<Escuela>, List<AvisoEscolar>)>(
-                    future: _escuelas,
-                    builder: (context, s) {
-                      final escuelas = s.data?.$1 ?? const <Escuela>[];
-                      final avisos = [...(s.data?.$2 ?? const <AvisoEscolar>[])]
-                        ..sort((a, b) => b.fecha.compareTo(a.fecha));
-                      if (avisos.isEmpty) return const SizedBox.shrink();
+                if (activo(Modulo.escuelas) && avisosEscolares.isNotEmpty)
+                  Builder(
+                    builder: (context) {
+                      final avisos = avisosEscolares;
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -480,35 +487,26 @@ class _InicioPaginaState extends State<InicioPagina> {
                     },
                   ),
 
-                // ── Accesos directos
-                const TituloBento('Accesos directos'),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _Acceso(
-                        icono: LucideIcons.bellRing,
-                        texto: 'Mis avisos',
-                        destacado: true,
-                        alTocar: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => AvisosPagina(
-                              colonia: colonia?.nombre,
-                              pozo: colonia?.pozo,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _Acceso(
-                        icono: LucideIcons.triangleAlert,
-                        texto: 'Reportar falla',
-                        alTocar: () =>
-                            context.read<Pestanas>().ir(Pestanas.servicios),
-                      ),
-                    ),
-                  ],
+                // ── Feria, paisanos y lo que se contrate después
+                if (otros.isNotEmpty) ...[
+                  const TituloBento('Tu municipio'),
+                  _Modulos(modulos: otros, alAbrir: abrir),
+                ],
+
+                // ── Lo que está en orden, en chico
+                if (tranquilos.isNotEmpty) ...[
+                  TituloBento(
+                    tranquilos.any((t) => t.estado == 'No disponible')
+                        ? 'Otros servicios'
+                        : 'Sin novedad',
+                  ),
+                  SinNovedad(tranquilos),
+                ],
+
+                const SizedBox(height: 10),
+                _Reportar(
+                  alTocar: () =>
+                      context.read<Pestanas>().ir(Pestanas.servicios),
                 ),
               ]),
             ),
@@ -519,69 +517,27 @@ class _InicioPaginaState extends State<InicioPagina> {
   }
 }
 
-/// Media tarjeta: ícono, dato en vivo, etiqueta, cifra grande y detalle.
-class _Mitad extends StatelessWidget {
-  const _Mitad({
-    required this.icono,
-    required this.tinte,
-    required this.kicker,
-    required this.titulo,
-    required this.detalle,
-    required this.alTocar,
-    this.enVivo = false,
-  });
+const _dias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
-  final IconData icono;
-  final Color tinte;
-  final String kicker;
-  final String titulo;
-  final String detalle;
-  final VoidCallback alTocar;
-  final bool enVivo;
-
-  @override
-  Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
-    return Bento(
-      alTocar: alTocar,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Burbuja.tinte(icono, tinte),
-              const Spacer(),
-              if (enVivo) ...[
-                Punto(primary, tam: 6),
-                const SizedBox(width: 5),
-                Text(
-                  'En vivo',
-                  style: Tipografia.micro.copyWith(color: primary),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 22),
-          Kicker(kicker),
-          const SizedBox(height: 4),
-          Text(
-            titulo,
-            style: Tipografia.titulo.copyWith(
-              fontSize: 22,
-              letterSpacing: -0.6,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            detalle,
-            style: Tipografia.leyenda.copyWith(fontSize: 12),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-    );
+/// "Pasa mañana", "Pasa el jueves"
+String _proximoDia(List<int> dias) {
+  const nombres = [
+    'lunes',
+    'martes',
+    'miércoles',
+    'jueves',
+    'viernes',
+    'sábado',
+    'domingo',
+  ];
+  final hoy = DateTime.now().weekday;
+  for (var i = 1; i <= 7; i++) {
+    final d = (hoy + i - 1) % 7 + 1;
+    if (dias.contains(d)) {
+      return i == 1 ? 'Pasa mañana' : 'Pasa el ${nombres[d - 1]}';
+    }
   }
+  return 'Hoy no pasa';
 }
 
 class _AvisoEscuela extends StatelessWidget {
@@ -631,7 +587,7 @@ class _AvisoEscuela extends StatelessWidget {
               fontSize: 16,
               fontWeight: FontWeight.w600,
             ),
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 4),
@@ -647,49 +603,38 @@ class _AvisoEscuela extends StatelessWidget {
   }
 }
 
-class _Acceso extends StatelessWidget {
-  const _Acceso({
-    required this.icono,
-    required this.texto,
-    required this.alTocar,
-    this.destacado = false,
-  });
-  final IconData icono;
-  final String texto;
+/// La acción de Inicio: avisar de una falla.
+class _Reportar extends StatelessWidget {
+  const _Reportar({required this.alTocar});
   final VoidCallback alTocar;
-  final bool destacado;
 
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final tinta = destacado ? Colores.textoInverso : Colores.textoPrimario;
     return Bento(
-      color: destacado ? primary : Colores.fondoTarjeta,
+      color: primary,
       alTocar: alTocar,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              destacado
-                  ? Burbuja(icono, fondo: Colores.fondoTarjeta, color: primary)
-                  : Burbuja.tinte(icono, Colores.marcaRojo),
-              const Spacer(),
-              Icon(
-                LucideIcons.arrowUpRight,
-                size: 16,
-                color: destacado ? tinta : Colores.textoSecundario,
-              ),
-            ],
+          Burbuja(
+            LucideIcons.triangleAlert,
+            fondo: Colores.textoInverso,
+            color: primary,
           ),
-          const SizedBox(height: 26),
-          Text(
-            texto,
-            style: Tipografia.cuerpo.copyWith(
-              color: tinta,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Reportar una falla',
+              style: Tipografia.cuerpo.copyWith(
+                color: Colores.textoInverso,
+                fontWeight: FontWeight.w600,
+              ),
             ),
+          ),
+          const Icon(
+            LucideIcons.arrowUpRight,
+            size: 16,
+            color: Colores.textoInverso,
           ),
         ],
       ),
@@ -701,15 +646,10 @@ class _Acceso extends StatelessWidget {
 /// ancho, repartidos de orilla a orilla; si hay más, se deslizan. Cada
 /// tarjeta trae un dato en vivo de su módulo.
 class _Modulos extends StatefulWidget {
-  const _Modulos({
-    required this.modulos,
-    required this.alAbrir,
-    this.coloniaId,
-  });
+  const _Modulos({required this.modulos, required this.alAbrir});
 
   final List<Modulo> modulos;
   final ValueChanged<Modulo> alAbrir;
-  final String? coloniaId;
 
   @override
   State<_Modulos> createState() => _ModulosState();
@@ -739,34 +679,6 @@ class _ModulosState extends State<_Modulos> {
     final repo = context.read<Repositorio>();
     try {
       switch (m) {
-        case Modulo.basura:
-          final id = widget.coloniaId;
-          if (id == null) return null;
-          final r = await repo.rutaBasura(id);
-          if (r == null || r.minutos == null) return ('Hoy no pasa', false);
-          return r.minutos! <= 2
-              ? ('Llegando a tu calle', true)
-              : ('Llega en ${r.minutos} min', true);
-        case Modulo.cierres:
-          final n = (await repo.cierres()).length;
-          return (
-            n == 0
-                ? 'Sin cierres'
-                : n == 1
-                ? '1 activo'
-                : '$n activos',
-            false,
-          );
-        case Modulo.escuelas:
-          final n = (await repo.avisosEscolares()).length;
-          return (
-            n == 0
-                ? 'Sin avisos'
-                : n == 1
-                ? '1 aviso'
-                : '$n avisos',
-            false,
-          );
         case Modulo.feria:
           final hoy = DateUtils.dateOnly(DateTime.now());
           final eventos = [...await repo.eventosFeria()]
@@ -788,8 +700,8 @@ class _ModulosState extends State<_Modulos> {
           if (t != null && t.enVivo) return ('Transmisión en vivo', true);
           final c = await repo.comunidadPaisana();
           return c == null ? null : ('${c.conectados} conectados', false);
-        case Modulo.agua:
-          return null;
+        case Modulo.agua || Modulo.basura || Modulo.cierres || Modulo.escuelas:
+          return null; // tienen su propio lugar en Inicio
       }
     } catch (_) {
       return null;
@@ -802,7 +714,9 @@ class _ModulosState extends State<_Modulos> {
       builder: (context, c) {
         // Inicio ya trae su margen lateral
         final util = c.maxWidth;
-        final ancho = (util - _separacion * 2) / 3;
+        // Uno o dos llenan el ancho; de tres en adelante se deslizan
+        final columnas = widget.modulos.length.clamp(1, 3);
+        final ancho = (util - _separacion * (columnas - 1)) / columnas;
         return SizedBox(
           height: 128,
           child: ListView.separated(

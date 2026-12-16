@@ -41,6 +41,7 @@ class Entrada extends StatelessWidget {
     this.lineas = 1,
     this.alCambiar,
     this.autocompletar,
+    this.enfocar = false,
   });
 
   final TextEditingController controlador;
@@ -57,6 +58,9 @@ class Entrada extends StatelessWidget {
   final ValueChanged<String>? alCambiar;
   final Iterable<String>? autocompletar;
 
+  /// Abre el teclado en cuanto aparece.
+  final bool enfocar;
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
@@ -67,6 +71,7 @@ class Entrada extends StatelessWidget {
 
     return TextField(
       controller: controlador,
+      autofocus: enfocar,
       keyboardType: teclado,
       inputFormatters: formatos,
       textInputAction: accion,

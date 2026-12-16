@@ -347,6 +347,39 @@ class _BordeParaRegresarState extends State<_BordeParaRegresar> {
   );
 }
 
+// ─── Piezas que viajan ──────────────────────────────────────────────────
+
+/// Una pieza (ícono, título, iniciales) que está en la tarjeta y también en
+/// la pantalla que abre: viaja de un lugar al otro en vez de desaparecer.
+/// [viaje] es lo que se ve durante el vuelo, por omisión la propia pieza.
+class Viajero extends StatelessWidget {
+  const Viajero(this.etiqueta, {super.key, required this.child, this.viaje});
+
+  final String etiqueta;
+  final Widget child;
+  final Widget? viaje;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_sinMovimiento(context)) return child;
+    return Hero(
+      tag: etiqueta,
+      flightShuttleBuilder: (_, _, _, _, destino) {
+        final pieza = destino.widget as Hero;
+        return Material(
+          type: MaterialType.transparency,
+          child: FittedBox(
+            fit: BoxFit.contain,
+            alignment: Alignment.centerLeft,
+            child: viaje ?? pieza.child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
 // ─── Entrada escalonada ────────────────────────────────────────────────
 
 /// El contenido sube y aparece; con [indice] se escalona (50 ms cada uno).

@@ -3,7 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../tema/tema.dart';
-import 'botones.dart';
+import 'pantalla_fija.dart';
 import 'shimmer_placeholders.dart';
 
 /// Pantalla de modulo (13–16, 05, 06): regresar + titulo + subtitulo, y el
@@ -22,49 +22,20 @@ class PantallaModulo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colores.fondoPantalla,
-      body: VeloSuperior(
-        child: SafeArea(
-          bottom: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.only(top: 12, bottom: 34),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Medidas.margenLateral,
-                    0,
-                    Medidas.margenLateral,
-                    0,
-                  ),
-                  child: Row(
-                    children: [
-                      const BotonVolver(),
-                      const SizedBox(width: 13),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(titulo, style: Tipografia.titulo),
-                            const SizedBox(height: 2),
-                            Text(
-                              subtitulo,
-                              style: Tipografia.micro,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                for (final h in hijos) ...[const SizedBox(height: 22), h],
-              ],
-            ),
-          ),
+    return PantallaFija(
+      titulo: titulo,
+      subtitulo: subtitulo,
+      margen: Medidas.margenLateral,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 34),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, h) in hijos.indexed) ...[
+              SizedBox(height: i == 0 ? 16 : 22),
+              h,
+            ],
+          ],
         ),
       ),
     );

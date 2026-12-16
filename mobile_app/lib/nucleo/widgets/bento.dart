@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../tema/tema.dart';
 import 'vidrio.dart';
 import '../animacion/movimiento.dart';
-import 'comunes.dart';
+import 'pantalla_fija.dart';
 
 /// Piezas del estilo bento (Figma «01 · Inicio — Bento»): tarjetas blancas sin
 /// filete sobre el gris, íconos de un solo color en círculo y etiquetas en
@@ -194,83 +193,43 @@ class BotonCirculo extends StatelessWidget {
   );
 }
 
-/// Pantalla secundaria con regresar, título grande y contenido con scroll.
+/// Pantalla secundaria con regresar, título y contenido con scroll.
 class PantallaBento extends StatelessWidget {
   const PantallaBento({
     super.key,
     required this.titulo,
     this.subtitulo,
     required this.hijos,
+    this.viajeTitulo,
     this.pie,
   });
 
   final String titulo;
   final String? subtitulo;
   final List<Widget> hijos;
+  final String? viajeTitulo;
 
   /// Botón fijo abajo (por ejemplo "Guardar colonia")
   final Widget? pie;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colores.fondoPantalla,
-    body: VeloSuperior(
-      child: SafeArea(
-        bottom: false,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            14,
-            8,
-            14,
-            32 + MediaQuery.paddingOf(context).bottom + (pie == null ? 0 : 76),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Regresar a la par del título (igual que las pantallas de módulo)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(0, 4, 6, 18),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    BotonCirculo(
-                      LucideIcons.chevronLeft,
-                      tam: 42,
-                      alTocar: () => Navigator.of(context).maybePop(),
-                    ),
-                    const SizedBox(width: 13),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(titulo, style: Tipografia.titulo),
-                          if (subtitulo != null) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              subtitulo!,
-                              style: Tipografia.micro,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              ...hijos,
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => PantallaFija(
+    titulo: titulo,
+    subtitulo: subtitulo,
+    viajeTitulo: viajeTitulo,
+    pie: pie,
+    child: SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        14,
+        12,
+        14,
+        32 + MediaQuery.paddingOf(context).bottom + (pie == null ? 0 : 76),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: hijos,
       ),
     ),
-    bottomNavigationBar: pie == null
-        ? null
-        : SafeArea(
-            minimum: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-            child: pie!,
-          ),
   );
 }
 

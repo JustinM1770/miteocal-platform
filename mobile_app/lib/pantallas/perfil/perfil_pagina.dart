@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../datos/modelos/colonia.dart';
+import '../../datos/modelos/reporte.dart';
 import '../../datos/repositorio.dart';
 import '../../datos/sesion.dart';
 import '../../navegacion/pestanas.dart';
@@ -33,6 +34,10 @@ class _PerfilPaginaState extends State<PerfilPagina> {
   late final Future<List<Colonia>> _colonias = context
       .read<Repositorio>()
       .colonias();
+
+  late final Stream<List<Reporte>> _reportes = context
+      .read<Repositorio>()
+      .misReportes();
 
   void _abrir(Widget pagina) => Navigator.of(
     context,
@@ -122,6 +127,11 @@ class _PerfilPaginaState extends State<PerfilPagina> {
             ],
           ),
         ),
+        _TarjetaReportes(
+          _reportes,
+          alTocar: () => _abrir(const MisReportesPagina()),
+        ),
+        const SizedBox(height: 10),
         _Grupo([
           _Fila(
             LucideIcons.user,
@@ -141,14 +151,6 @@ class _PerfilPaginaState extends State<PerfilPagina> {
             ),
           ),
           _Fila(
-            LucideIcons.messageSquareText,
-            'Mis reportes',
-            alTocar: () => _abrir(const MisReportesPagina()),
-          ),
-        ]),
-        const SizedBox(height: 10),
-        _Grupo([
-          _Fila(
             LucideIcons.bell,
             'Notificaciones',
             alTocar: () => _abrir(const PreferenciasAvisosPagina()),
@@ -167,25 +169,105 @@ class _PerfilPaginaState extends State<PerfilPagina> {
             alTocar: () => mostrarAvisoPrivacidad(context),
           ),
         ]),
-        const SizedBox(height: 10),
-        _Grupo([
-          _Fila(
-            LucideIcons.logOut,
-            'Cerrar sesión',
-            flecha: false,
-            alTocar: _cerrarSesion,
-          ),
-          _Fila(
-            LucideIcons.trash2,
-            'Eliminar mi cuenta',
-            color: Colores.peligro,
-            flecha: false,
-            alTocar: _eliminar,
-          ),
-        ]),
+        const SizedBox(height: 18),
+        _Salida('Cerrar sesión', Colores.textoPrimario, _cerrarSesion),
+        _Salida('Eliminar mi cuenta', Colores.peligro, _eliminar),
       ]),
     );
   }
+}
+
+/// Lo que más importa del perfil: en qué van sus reportes.
+class _TarjetaReportes extends StatelessWidget {
+  const _TarjetaReportes(this.reportes, {required this.alTocar});
+  final Stream<List<Reporte>> reportes;
+  final VoidCallback alTocar;
+
+  @override
+  Widget build(BuildContext context) => Bento(
+    alTocar: alTocar,
+    child: StreamBuilder<List<Reporte>>(
+      stream: reportes,
+      builder: (context, s) {
+        final lista = s.data;
+        final abiertos = (lista ?? const <Reporte>[])
+            .where((r) => r.avance != EstadoReporte.resuelto)
+            .toList();
+        final ultimo = abiertos.firstOrNull;
+        final titulo = s.hasError
+            ? 'Ver mis reportes'
+            : lista == null
+            ? ' '
+            : lista.isEmpty
+            ? 'Aún no tienes'
+            : abiertos.isEmpty
+            ? 'Todo resuelto'
+            : '${abiertos.length} en curso';
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(child: Kicker('Mis reportes')),
+                Icon(
+                  LucideIcons.chevronRight,
+                  size: 17,
+                  color: Colores.textoSecundario,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              titulo,
+              style: Tipografia.titulo.copyWith(
+                fontSize: 22,
+                letterSpacing: -0.6,
+              ),
+            ),
+            if (ultimo != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                [
+                  ultimo.tipo.etiqueta,
+                  ultimo.respuesta ?? ultimo.avance.etiqueta,
+                ].join(' · '),
+                style: Tipografia.leyenda,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 14),
+              BarraAvance(ultimo.avance),
+            ],
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// Salidas de la cuenta: a la vista, pero sin competir con lo demás.
+class _Salida extends StatelessWidget {
+  const _Salida(this.texto, this.color, this.alTocar);
+  final String texto;
+  final Color color;
+  final VoidCallback alTocar;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Presionable(
+      alTocar: alTocar,
+      child: Container(
+        color: Colors.transparent,
+        padding: const EdgeInsets.symmetric(vertical: 13),
+        child: Text(
+          texto,
+          textAlign: TextAlign.center,
+          style: Tipografia.subtitulo.copyWith(color: color),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Grupo extends StatelessWidget {
@@ -200,25 +282,16 @@ class _Grupo extends StatelessWidget {
 }
 
 class _Fila extends StatelessWidget {
-  const _Fila(
-    this.icono,
-    this.titulo, {
-    required this.alTocar,
-    this.valor,
-    this.color,
-    this.flecha = true,
-  });
+  const _Fila(this.icono, this.titulo, {required this.alTocar, this.valor});
 
   final IconData icono;
   final String titulo;
   final String? valor;
-  final Color? color;
-  final bool flecha;
   final VoidCallback alTocar;
 
   @override
   Widget build(BuildContext context) {
-    final texto = Text(titulo, style: Tipografia.cuerpo.copyWith(color: color));
+    final texto = Text(titulo, style: Tipografia.cuerpo);
     return Semantics(
       button: true,
       child: Presionable(
@@ -230,7 +303,7 @@ class _Fila extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             children: [
-              Burbuja(icono, color: color),
+              Burbuja(icono),
               const SizedBox(width: 12),
               if (valor == null)
                 Expanded(child: texto)
@@ -247,14 +320,12 @@ class _Fila extends StatelessWidget {
                   ),
                 ),
               ],
-              if (flecha) ...[
-                const SizedBox(width: 6),
-                Icon(
-                  LucideIcons.chevronRight,
-                  size: 17,
-                  color: Colores.textoSecundario,
-                ),
-              ],
+              const SizedBox(width: 6),
+              Icon(
+                LucideIcons.chevronRight,
+                size: 17,
+                color: Colores.textoSecundario,
+              ),
             ],
           ),
         ),

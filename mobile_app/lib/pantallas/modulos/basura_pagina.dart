@@ -239,7 +239,7 @@ class _Hero extends StatelessWidget {
                       : 'Pasa el ${_dias[proximo - 1]}')
                 : e.cuadras == 0
                 ? 'Va por ${e.calle} · sal con tu basura'
-                : 'A ${e.cuadras} cuadras · va por ${e.calle}',
+                : 'A ${e.cuadras} ${e.cuadras == 1 ? 'cuadra' : 'cuadras'} · va por ${e.calle}',
             style: Tipografia.cuerpoNormal.copyWith(
               color: blanco.withValues(alpha: 0.88),
             ),

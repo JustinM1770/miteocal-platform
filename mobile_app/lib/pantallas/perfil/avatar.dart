@@ -16,24 +16,40 @@ class Avatar extends StatelessWidget {
   final VoidCallback? alTocar;
 
   @override
-  Widget build(BuildContext context) {
-    final contenido = iniciales.isEmpty
-        ? Icon(LucideIcons.user, size: tam * 0.45, color: Colores.textoPrimario)
-        : Text(
-            iniciales,
-            textScaler: TextScaler.noScaling,
-            style: Tipografia.subtitulo.copyWith(
-              fontSize: tam * 0.34,
-              height: 1,
-            ),
-          );
+  Widget build(BuildContext context) => Viajero(
+    'avatar',
+    // En vuelo va el círculo liso: el vidrio no se lleva con la escala
+    viaje: _circulo(88),
+    child: _pieza(context),
+  );
+
+  Widget _contenido(double tam) => iniciales.isEmpty
+      ? Icon(LucideIcons.user, size: tam * 0.45, color: Colores.textoPrimario)
+      : Text(
+          iniciales,
+          textScaler: TextScaler.noScaling,
+          style: Tipografia.subtitulo.copyWith(fontSize: tam * 0.34, height: 1),
+        );
+
+  Widget _circulo(double tam) => Container(
+    width: tam,
+    height: tam,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: Colores.fondoTarjeta,
+      shape: BoxShape.circle,
+    ),
+    child: _contenido(tam),
+  );
+
+  Widget _pieza(BuildContext context) {
     final toca = alTocar;
     if (toca != null && usaVidrio(context)) {
       return Presionable(
         escala: 1,
         radio: tam / 2,
         child: GlassIconButton(
-          icon: contenido,
+          icon: _contenido(tam),
           onPressed: toca,
           size: tam,
           useOwnLayer: true,
@@ -41,16 +57,7 @@ class Avatar extends StatelessWidget {
         ),
       );
     }
-    final circulo = Container(
-      width: tam,
-      height: tam,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: Colores.fondoTarjeta,
-        shape: BoxShape.circle,
-      ),
-      child: contenido,
-    );
+    final circulo = _circulo(tam);
     if (toca == null) return ExcludeSemantics(child: circulo);
     return Semantics(
       button: true,

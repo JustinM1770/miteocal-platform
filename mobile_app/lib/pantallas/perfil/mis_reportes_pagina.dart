@@ -110,6 +110,34 @@ class _MisReportesPaginaState extends State<MisReportesPagina> {
   );
 }
 
+/// Las tres etapas, llenas hasta donde va.
+class BarraAvance extends StatelessWidget {
+  const BarraAvance(this.avance, {super.key});
+  final EstadoReporte avance;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (final e in EstadoReporte.values) ...[
+        if (e.index > 0) const SizedBox(width: 5),
+        Expanded(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 450),
+            curve: Curves.easeOut,
+            height: 5,
+            decoration: BoxDecoration(
+              color: e.index <= avance.index
+                  ? _color(avance)
+                  : Colores.fondoSutil,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
 class _Tarjeta extends StatelessWidget {
   const _Tarjeta(this.r);
   final Reporte r;
@@ -119,29 +147,46 @@ class _Tarjeta extends StatelessWidget {
     alTocar: () => Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => ReportePagina(reporte: r))),
-    child: Row(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Burbuja(_icono(r.tipo), tam: 40),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(r.tipo.etiqueta, style: Tipografia.cuerpo),
-              const SizedBox(height: 2),
-              Text(
-                r.respuesta ?? haceTiempo(r.creadoEn),
-                style: Tipografia.micro,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+        Row(
+          children: [
+            Viajero('icono-${r.id}', child: Burbuja(_icono(r.tipo), tam: 40)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Viajero(
+                    'titulo-${r.id}',
+                    child: Text(r.tipo.etiqueta, style: Tipografia.cuerpo),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(haceTiempo(r.creadoEn), style: Tipografia.micro),
+                ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 10),
+            Punto(_color(r.avance)),
+            const SizedBox(width: 6),
+            Text(r.avance.etiqueta, style: Tipografia.subtitulo),
+          ],
         ),
-        const SizedBox(width: 10),
-        Punto(_color(r.avance)),
-        const SizedBox(width: 6),
-        Text(r.avance.etiqueta, style: Tipografia.subtitulo),
+        if (r.respuesta != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            r.respuesta!,
+            style: Tipografia.leyenda,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+        // Lo resuelto ya no necesita mostrar avance
+        if (r.avance != EstadoReporte.resuelto) ...[
+          const SizedBox(height: 14),
+          BarraAvance(r.avance),
+        ],
       ],
     ),
   );
@@ -184,40 +229,39 @@ class _ReportePaginaState extends State<ReportePagina> {
         PasoReporte(estado: EstadoReporte.recibido, fecha: r.creadoEn),
         ...r.historial,
       ];
+      // La respuesta ya va en el seguimiento; solo se muestra aparte si el
+      // panel la escribió sin agregarla al historial
+      final suelta =
+          r.respuesta != null &&
+          !r.historial.any((h) => h.mensaje == r.respuesta);
       return PantallaBento(
         titulo: r.tipo.etiqueta,
+        viajeTitulo: 'titulo-${r.id}',
         subtitulo: r.colonia,
         hijos: escalonar([
           Bento(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(r.avance.etiqueta, style: Tipografia.tituloPantalla),
-                const SizedBox(height: 16),
                 Row(
                   children: [
-                    for (final e in EstadoReporte.values) ...[
-                      if (e.index > 0) const SizedBox(width: 5),
-                      Expanded(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 450),
-                          curve: Curves.easeOut,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: e.index <= r.avance.index
-                                ? _color(r.avance)
-                                : Colores.fondoSutil,
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
+                    Viajero(
+                      'icono-${r.id}',
+                      child: Burbuja(_icono(r.tipo), tam: 48),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        r.avance.etiqueta,
+                        style: Tipografia.tituloPantalla,
                       ),
-                    ],
+                    ),
                   ],
                 ),
-                if (r.respuesta != null) ...[
-                  const SizedBox(height: 18),
-                  const Kicker('Respuesta del municipio'),
-                  const SizedBox(height: 6),
+                const SizedBox(height: 18),
+                BarraAvance(r.avance),
+                if (suelta) ...[
+                  const SizedBox(height: 16),
                   Text(r.respuesta!, style: Tipografia.cuerpoNormal),
                 ],
               ],
@@ -228,7 +272,7 @@ class _ReportePaginaState extends State<ReportePagina> {
             child: Column(
               children: [
                 for (final (i, p) in pasos.reversed.indexed)
-                  _Paso(p, ultimo: i == pasos.length - 1),
+                  _Paso(p, actual: i == 0, ultimo: i == pasos.length - 1),
               ],
             ),
           ),
@@ -284,8 +328,11 @@ class _ReportePaginaState extends State<ReportePagina> {
 }
 
 class _Paso extends StatelessWidget {
-  const _Paso(this.p, {required this.ultimo});
+  const _Paso(this.p, {required this.actual, required this.ultimo});
   final PasoReporte p;
+
+  /// El más reciente: se lee primero, los demás quedan en gris.
+  final bool actual;
   final bool ultimo;
 
   @override
@@ -324,7 +371,12 @@ class _Paso extends StatelessWidget {
                 ),
                 if (p.mensaje.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Text(p.mensaje, style: Tipografia.leyenda),
+                  Text(
+                    p.mensaje,
+                    style: actual
+                        ? Tipografia.cuerpoNormal
+                        : Tipografia.leyenda,
+                  ),
                 ],
               ],
             ),
