@@ -114,3 +114,15 @@ Firebase: actualízalos siempre juntos (`flutter pub upgrade cloud_firestore fir
 
 El vecino manda una propuesta (`municipios/{id}/propuestas`), el municipio la revisa en el panel
 (Vecinos → Por publicar) y ahí se publica. Necesita las reglas de `backend/firestore.rules` desplegadas.
+
+## Protección Civil, encuestas y ley seca
+
+- **Alertas de Protección Civil**: el panel publica el tipo `alerta` (Servicios → Protección Civil). En la app salen arriba de Inicio (naranja si es «Aviso», rojo si es «Alerta» o «Emergencia») y como notificación de máxima prioridad que el vecino no puede silenciar. En iPhone van como «sensibles al tiempo»; las alertas críticas que suenan en modo silencio requieren un permiso especial de Apple.
+- **Encuestas**: el panel las crea (Vecinos → Encuestas). La app muestra la abierta en Inicio; un voto por teléfono (`encuestas/{id}/votos/{uid}`). Solo el personal ve los resultados.
+- **Ley seca**: si el panel la activa (`config/leySeca`), Comercio lo avisa y los negocios con licencia de alcohol lo dicen en su página. Antes de abrir la tienda en línea de un negocio que vende alcohol se pide confirmar la mayoría de edad (una vez).
+- **Recordatorios**: «Avísame 1 hora antes» en los eventos de la feria programa una notificación local. Los interruptores de agua y basura y las escuelas silenciadas se guardan entre sesiones.
+
+## Crashlytics y App Check
+
+- Crashlytics se activa solo con `FUENTE=firebase` y fuera de modo depuración.
+- App Check va **apagado**. Para encenderlo: registrar la app en Firebase → App Check (App Attest / DeviceCheck en iPhone, Play Integrity en Android), compilar con `--dart-define=APP_CHECK=si` y, cuando las métricas muestren que todo pasa, activar la verificación obligatoria en la consola. App Attest requiere cuenta de Apple Developer de pago.

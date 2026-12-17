@@ -29,6 +29,7 @@ class _ComercioPaginaState extends State<ComercioPagina> {
   late final Repositorio _repo = context.read<Repositorio>();
   final _buscar = TextEditingController();
   List<Comercio> _comercios = const [];
+  LeySeca _ley = LeySeca.ninguna;
   bool _cargando = true;
   String _filtro = 'Todos';
 
@@ -52,6 +53,7 @@ class _ComercioPaginaState extends State<ComercioPagina> {
   Future<void> _cargar() async {
     try {
       _comercios = await _repo.comercios();
+      _ley = await _repo.leySeca();
     } catch (e) {
       debugPrint('Comercio: $e');
     }
@@ -133,6 +135,39 @@ class _ComercioPaginaState extends State<ComercioPagina> {
                   ),
                 ),
               ),
+              if (_ley.activa) ...[
+                const SizedBox(height: 12),
+                Aparecer(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colores.avisoSuave,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          LucideIcons.wineOff,
+                          size: 16,
+                          color: Colores.aviso,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '${_ley.texto}. No se venden bebidas alcohólicas.',
+                            style: Tipografia.leyenda.copyWith(
+                              color: Colores.textoPrimario,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               // Quien busca o filtra quiere resultados, no anuncios
               if (destacados.isNotEmpty && q.isEmpty && _filtro == 'Todos') ...[
                 const SizedBox(height: 20),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +8,7 @@ import '../datos/modelos/agua.dart';
 import '../datos/modelos/aviso.dart';
 import '../datos/modelos/colonia.dart';
 import '../datos/modelos/contenido.dart';
+import '../datos/modelos/encuesta.dart';
 import '../datos/modelos/municipio.dart';
 import '../datos/repositorio.dart';
 import '../datos/sesion.dart';
@@ -19,7 +22,9 @@ import '../nucleo/widgets/shimmer_placeholders.dart';
 import 'avisos/avisos_pagina.dart';
 import 'comercio/destacados.dart';
 import 'elegir_colonia_pagina.dart';
+import 'inicio/widgets/banner_alerta.dart';
 import 'inicio/widgets/hero_agua.dart';
+import 'inicio/widgets/tarjeta_encuesta.dart';
 import 'inicio/widgets/tarjetas_hoy.dart';
 import 'perfil/avatar.dart';
 import 'perfil/perfil_pagina.dart';
@@ -38,7 +43,8 @@ class _InicioPaginaState extends State<InicioPagina> {
   late final Stream<Municipio?> _municipio = _repo.municipio();
   Stream<EstadoAgua?>? _agua;
   String? _aguaDe;
-  late final Stream<List<Aviso>> _avisos = _repo.avisos();
+  StreamSubscription<List<Aviso>>? _subAvisos;
+  List<Aviso> _avisos = const [];
   final Stream<EstadoCamion> _camion = SimuladorCamion.enVivo();
   List<Colonia> _colonias = const [];
 
@@ -49,6 +55,7 @@ class _InicioPaginaState extends State<InicioPagina> {
   AsyncSnapshot<List<CorteProgramado>> _cortes = const AsyncSnapshot.waiting();
   AsyncSnapshot<List<Cierre>> _cierres = const AsyncSnapshot.waiting();
   Comercio? _patrocinado;
+  List<Encuesta> _encuestas = const [];
   AsyncSnapshot<(List<Escuela>, List<AvisoEscolar>)> _escuelas =
       const AsyncSnapshot.waiting();
 
@@ -67,8 +74,17 @@ class _InicioPaginaState extends State<InicioPagina> {
   }
 
   @override
+  void dispose() {
+    _subAvisos?.cancel();
+    super.dispose();
+  }
+
+  @override
   void initState() {
     super.initState();
+    _subAvisos = _repo.avisos().listen((l) {
+      if (mounted) setState(() => _avisos = l);
+    }, onError: (Object e) => debugPrint('Inicio avisos: $e'));
     _repo.colonias().then((c) {
       if (mounted) setState(() => _colonias = c);
     });
@@ -81,6 +97,7 @@ class _InicioPaginaState extends State<InicioPagina> {
       ).firstOrNull,
     );
     _cargar(_repo.cierres(), (r) => _cierres = r);
+    _cargar(_repo.encuestas(), (r) => _encuestas = r.data ?? const []);
     _cargar(
       (_repo.escuelas(), _repo.avisosEscolares()).wait,
       (r) => _escuelas = r,
@@ -198,6 +215,9 @@ class _InicioPaginaState extends State<InicioPagina> {
               'Sin avisos',
             ),
         ];
+        final misAvisos = _avisos
+            .where((a) => a.esPara(colonia?.nombre, pozoVecino: colonia?.pozo))
+            .toList();
         // Los demás ya tienen su lugar en esta pantalla
         final otros = [
           if (municipio != null)
@@ -287,28 +307,28 @@ class _InicioPaginaState extends State<InicioPagina> {
                           ],
                         ),
                       ),
-                      StreamBuilder<List<Aviso>>(
-                        stream: _avisos,
-                        builder: (context, s) => BotonCirculo(
-                          LucideIcons.bell,
-                          punto: (s.data ?? const <Aviso>[]).any(
-                            (a) => a.esPara(
-                              colonia?.nombre,
-                              pozoVecino: colonia?.pozo,
-                            ),
-                          ),
-                          alTocar: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => AvisosPagina(
-                                colonia: colonia?.nombre,
-                                pozo: colonia?.pozo,
-                              ),
+                      BotonCirculo(
+                        LucideIcons.bell,
+                        punto: misAvisos.isNotEmpty,
+                        alTocar: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => AvisosPagina(
+                              colonia: colonia?.nombre,
+                              pozo: colonia?.pozo,
                             ),
                           ),
                         ),
                       ),
                     ],
                   ),
+                ),
+
+                // ── Protección Civil (solo si hay alerta)
+                BannerAlerta(
+                  alertas: [
+                    for (final a in misAvisos)
+                      if (a.esAlerta) a,
+                  ],
                 ),
 
                 // ── Agua
@@ -501,6 +521,19 @@ class _InicioPaginaState extends State<InicioPagina> {
                         : 'Sin novedad',
                   ),
                   SinNovedad(tranquilos),
+                ],
+
+                // ── La encuesta abierta (una a la vez)
+                if (_encuestas
+                        .where((e) => e.esPara(colonia?.nombre))
+                        .firstOrNull
+                    case final e?) ...[
+                  const SizedBox(height: 10),
+                  TarjetaEncuesta(
+                    key: ValueKey(e.id),
+                    encuesta: e,
+                    colonia: colonia?.nombre,
+                  ),
                 ],
 
                 // ── Un solo negocio destacado, y solo si alguno paga

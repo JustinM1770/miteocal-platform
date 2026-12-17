@@ -356,6 +356,35 @@ probar('el dueño oculta el negocio que propuso, sin destacarse solo', async () 
 probar('otro vecino NO borra la propuesta', () => assertFails(deleteDoc(doc(otroVecino.firestore(), `${PROP}/V1`))));
 probar('el autor borra su propuesta', () => assertSucceeds(deleteDoc(enAnon(`${PROP}/V1`))));
 
+// ─── Encuestas ───────────────────────────────────────────────────────────
+const ENC = `municipios/${MID}/encuestas`;
+const voto = (opcion, extra = {}) => ({ opcion, creadoEn: serverTimestamp(), ...extra });
+probar('el funcionario crea una encuesta', () =>
+  assertSucceeds(setDoc(doc(funcionario.firestore(), `${ENC}/E1`), { pregunta: '¿Qué calle pavimentamos?', opciones: ['Hidalgo', 'Morelos'], activa: true, cierraEn: null })));
+probar('un vecino NO crea encuestas', () =>
+  assertFails(setDoc(doc(vecino.firestore(), `${ENC}/E9`), { pregunta: 'x', opciones: ['a', 'b'], activa: true })));
+probar('una encuesta con una sola opción NO se guarda', () =>
+  assertFails(setDoc(doc(funcionario.firestore(), `${ENC}/E8`), { pregunta: 'x', opciones: ['a'], activa: true })));
+probar('cualquiera lee una encuesta activa', async () => {
+  await sembrar(`${ENC}/E2`, { pregunta: 'Cerrada', opciones: ['a', 'b'], activa: false });
+  await sembrar(`${ENC}/E3`, { pregunta: 'Vencida', opciones: ['a', 'b'], activa: true, cierraEn: Timestamp.fromMillis(Date.now() - 60000) });
+  await assertSucceeds(getDoc(enAnon(`${ENC}/E1`)));
+  await assertFails(getDoc(enAnon(`${ENC}/E2`)));
+});
+probar('un vecino anónimo vota', () => assertSucceeds(setDoc(enAnon(`${ENC}/E1/votos/anon1`), voto(1, { colonia: 'Centro' }))));
+probar('NO vota dos veces', () => assertFails(setDoc(enAnon(`${ENC}/E1/votos/anon1`), voto(0))));
+probar('NO vota a nombre de otro', () => assertFails(setDoc(enAnon(`${ENC}/E1/votos/vecino1`), voto(0))));
+probar('NO vota una opción que no existe', () => assertFails(setDoc(doc(vecino.firestore(), `${ENC}/E1/votos/vecino1`), voto(5))));
+probar('NO vota en una encuesta cerrada o vencida', async () => {
+  await assertFails(setDoc(doc(vecino.firestore(), `${ENC}/E2/votos/vecino1`), voto(0)));
+  await assertFails(setDoc(doc(vecino.firestore(), `${ENC}/E3/votos/vecino1`), voto(0)));
+});
+probar('el vecino ve su voto, no el de otros', async () => {
+  await assertSucceeds(getDoc(enAnon(`${ENC}/E1/votos/anon1`)));
+  await assertFails(getDoc(doc(vecino.firestore(), `${ENC}/E1/votos/anon1`)));
+});
+probar('el funcionario ve los votos', () => assertSucceeds(getDoc(doc(funcionario.firestore(), `${ENC}/E1/votos/anon1`))));
+
 // ─── Correr ──────────────────────────────────────────────────────────────
 let ok = 0, fallo = 0;
 for (const [nombre, fn] of pruebas) {

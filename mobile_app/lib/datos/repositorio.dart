@@ -3,6 +3,7 @@ import 'modelos/aviso.dart';
 import 'modelos/colonia.dart';
 import 'modelos/contacto.dart';
 import 'modelos/contenido.dart';
+import 'modelos/encuesta.dart';
 import 'modelos/municipio.dart';
 import 'modelos/noticia.dart';
 import 'modelos/perfil.dart';
@@ -81,6 +82,9 @@ abstract class Repositorio {
 
   /// Solo los que pagan por aparecer primero.
   Future<List<Comercio>> destacados();
+
+  /// Si el municipio tiene ley seca activa (no se vende alcohol).
+  Future<LeySeca> leySeca();
   Future<List<Vacante>> vacantes();
   Future<List<Clasificado>> clasificados();
 
@@ -92,6 +96,16 @@ abstract class Repositorio {
 
   /// Quita la propuesta y, si ya estaba publicado, también el anuncio.
   Future<void> quitarPropuesta(Propuesta p);
+
+  // ── Encuestas
+  /// Las abiertas, de la más nueva a la más vieja.
+  Future<List<Encuesta>> encuestas();
+
+  /// Índice de la opción que eligió el vecino, o null si no ha votado.
+  Future<int?> miVotoEncuesta(String encuestaId);
+
+  /// Un voto por vecino: un segundo intento falla.
+  Future<void> votarEncuesta(String encuestaId, int opcion, {String? colonia});
 
   // ── 05 · Feria
   Future<List<EventoFeria>> eventosFeria();

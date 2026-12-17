@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../datos/modelos/aviso.dart';
 import '../../datos/modelos/reporte.dart';
@@ -32,6 +33,7 @@ class Notificaciones {
   static const _claveVistos = 'avisos_vistos';
   static const _claveAvances = 'reportes_avance';
   static const _claveSilenciados = 'avisos_silenciados';
+  static const _claveRecordatorios = 'recordatorios';
 
   /// Claves de [quiere] que no son un [Servicio].
   static const claveCamion = 'camion';
@@ -43,17 +45,73 @@ class Notificaciones {
   /// Lo que el vecino apagó en Mi perfil → Notificaciones.
   Set<String> _silenciados = {};
 
+  /// Recordatorios programados (id del evento).
+  Set<String> _recordatorios = {};
+  bool tieneRecordatorio(String id) => _recordatorios.contains(id);
+
   bool quiere(String clave) => !_silenciados.contains(clave);
 
   Future<void> cargarPreferencias() async {
     final prefs = await SharedPreferences.getInstance();
     _silenciados = {...prefs.getStringList(_claveSilenciados) ?? const []};
+    _recordatorios = {...prefs.getStringList(_claveRecordatorios) ?? const []};
   }
 
   Future<void> preferir(String clave, bool quiere) async {
     quiere ? _silenciados.remove(clave) : _silenciados.add(clave);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_claveSilenciados, _silenciados.toList());
+  }
+
+  /// Programa una notificación local para [cuando] (hora del teléfono). Se
+  /// programa en UTC para no depender de la base de zonas horarias. Devuelve
+  /// false si ya pasó o si el sistema no deja programarla.
+  Future<bool> recordar(
+    String id, {
+    required DateTime cuando,
+    required String titulo,
+    required String cuerpo,
+  }) async {
+    if (!cuando.isAfter(DateTime.now())) return false;
+    if (_listo) {
+      await pedirPermiso();
+      try {
+        await _plugin.zonedSchedule(
+          id: id.hashCode & 0x7fffffff,
+          scheduledDate: tz.TZDateTime.from(cuando.toUtc(), tz.UTC),
+          title: titulo,
+          body: cuerpo,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          notificationDetails: const NotificationDetails(
+            iOS: DarwinNotificationDetails(
+              presentAlert: true,
+              presentSound: true,
+            ),
+            android: AndroidNotificationDetails(
+              'recordatorios',
+              'Recordatorios',
+              channelDescription: 'Eventos que pediste que te recordemos',
+              importance: Importance.high,
+              priority: Priority.high,
+            ),
+          ),
+        );
+      } catch (e) {
+        debugPrint('No se pudo programar el recordatorio: $e');
+        return false;
+      }
+    }
+    _recordatorios.add(id);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_claveRecordatorios, _recordatorios.toList());
+    return true;
+  }
+
+  Future<void> noRecordar(String id) async {
+    if (_listo) await _plugin.cancel(id: id.hashCode & 0x7fffffff);
+    _recordatorios.remove(id);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_claveRecordatorios, _recordatorios.toList());
   }
 
   /// Id del aviso que el vecino tocó en una notificación.
@@ -122,7 +180,11 @@ class Notificaciones {
         primera = false;
         return;
       }
-      for (final a in nuevos.where((a) => quiere(a.servicio.name)).take(3)) {
+      // Las alertas de Protección Civil no se pueden silenciar
+      for (final a
+          in nuevos
+              .where((a) => a.esAlerta || quiere(a.servicio.name))
+              .take(3)) {
         await mostrar(a);
       }
     }, onError: (Object e) => debugPrint('Avisos no disponibles: $e'));
@@ -130,6 +192,7 @@ class Notificaciones {
 
   Future<void> mostrar(Aviso a) async {
     if (!_listo) return;
+    if (a.esAlerta) return _alerta(a);
     await _plugin.show(
       id: a.id.hashCode & 0x7fffffff,
       title: '${a.servicio.nombre} · ${a.titulo}',
@@ -147,6 +210,39 @@ class Notificaciones {
           channelDescription: 'Agua, basura, cierres viales y escuelas',
           importance: Importance.high,
           priority: Priority.high,
+        ),
+      ),
+    );
+  }
+
+  /// Alerta de Protección Civil: canal propio de máxima importancia y, en
+  /// iPhone, «sensible al tiempo» (atraviesa los modos de concentración si
+  /// el vecino lo permite). Las alertas críticas que suenan en silencio
+  /// requieren un permiso especial de Apple.
+  Future<void> _alerta(Aviso a) async {
+    final cabeza = [a.nivel ?? 'Alerta', a.riesgo].whereType<String>();
+    await _plugin.show(
+      id: a.id.hashCode & 0x7fffffff,
+      title: '${cabeza.join(' · ')} · ${a.titulo}',
+      body: [
+        a.mensaje,
+        a.recomendacion,
+      ].whereType<String>().where((x) => x.isNotEmpty).join(' '),
+      payload: a.id,
+      notificationDetails: const NotificationDetails(
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBanner: true,
+          presentSound: true,
+          interruptionLevel: InterruptionLevel.timeSensitive,
+        ),
+        android: AndroidNotificationDetails(
+          'alertas',
+          'Protección Civil',
+          channelDescription: 'Alertas de riesgo en tu municipio',
+          importance: Importance.max,
+          priority: Priority.max,
+          category: AndroidNotificationCategory.alarm,
         ),
       ),
     );

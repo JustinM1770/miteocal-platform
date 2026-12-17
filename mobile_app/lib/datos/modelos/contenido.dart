@@ -122,7 +122,11 @@ class Comercio {
     this.enviosAlExtranjero = false,
     this.qboard,
     this.destacado = false,
+    this.vendeAlcohol = false,
   });
+
+  /// Licencia de venta de alcohol: +18 y se respeta la ley seca.
+  final bool vendeAlcohol;
 
   final String id;
   final String nombre;
@@ -164,6 +168,8 @@ class Comercio {
     enviosAlExtranjero:
         ((m['enviosAlExtranjero'] ?? m['enviaFamilia']) as bool?) ?? false,
     destacado: _destacadoHoy(m, DateTime.now()),
+    vendeAlcohol:
+        m['licencia'] is Map && (m['licencia'] as Map)['alcohol'] == true,
     qboard:
         (m['qboard'] is Map
                 ? (m['qboard'] as Map)['tienda'] ?? (m['qboard'] as Map)['url']
@@ -198,6 +204,57 @@ class Comercio {
     if (licencia is Map && licencia['alcohol'] == true) return false;
     final hasta = DateTime.tryParse(_texto(m, 'destacadoHasta'));
     return hasta == null || ahora.isBefore(hasta.add(const Duration(days: 1)));
+  }
+}
+
+/// Ley seca del municipio (config/leySeca, la activa el panel).
+class LeySeca {
+  const LeySeca({this.activa = false, this.motivo = '', this.hasta = ''});
+  final bool activa;
+  final String motivo;
+
+  /// AAAA-MM-DD, puede venir vacío
+  final String hasta;
+
+  static const ninguna = LeySeca();
+
+  factory LeySeca.desdeMapa(Map<String, dynamic>? m) {
+    if (m == null) return ninguna;
+    final hasta = _texto(m, 'hasta');
+    final fin = DateTime.tryParse(hasta);
+    final vigente =
+        fin == null ||
+        DateTime.now().isBefore(fin.add(const Duration(days: 1)));
+    return LeySeca(
+      activa: m['activa'] == true && vigente,
+      motivo: _texto(m, 'motivo'),
+      hasta: hasta,
+    );
+  }
+
+  /// «Ley seca hasta el 3 de nov · Elecciones»
+  String get texto {
+    final fin = DateTime.tryParse(hasta);
+    const meses = [
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sep',
+      'oct',
+      'nov',
+      'dic',
+    ];
+    return [
+      fin == null
+          ? 'Ley seca'
+          : 'Ley seca hasta el ${fin.day} de ${meses[fin.month - 1]}',
+      if (motivo.isNotEmpty) motivo,
+    ].join(' · ');
   }
 }
 

@@ -9,7 +9,10 @@ enum Servicio {
   agua('Agua', LucideIcons.droplet, Colores.marcaAzul),
   basura('Basura', LucideIcons.truck, Colores.marcaVerde),
   cierres('Cierres viales', LucideIcons.trafficCone, Colores.marcaNaranja),
-  escuelas('Escuelas', LucideIcons.graduationCap, Colores.marcaCarmin);
+  escuelas('Escuelas', LucideIcons.graduationCap, Colores.marcaCarmin),
+
+  /// Alertas de riesgo. No se pueden silenciar.
+  proteccionCivil('Protección Civil', LucideIcons.siren, Colores.peligro);
 
   const Servicio(this.nombre, this.icono, this.color);
   final String nombre;
@@ -24,6 +27,7 @@ enum Servicio {
     'basura' => Servicio.basura,
     'cierre' => Servicio.cierres,
     'escuela' => Servicio.escuelas,
+    'alerta' => Servicio.proteccionCivil,
     _ => null,
   };
 }
@@ -45,7 +49,23 @@ class Aviso {
     this.horaEstimada,
     this.pozo,
     this.paraTodos = false,
+    this.datos = const {},
   });
+
+  /// Campos extra del panel (en alertas: nivel, categoria, recomendacion…).
+  final Map<String, dynamic> datos;
+
+  bool get esAlerta => servicio == Servicio.proteccionCivil;
+  String? _d(String k) {
+    final v = datos[k];
+    return v is String && v.trim().isNotEmpty ? v.trim() : null;
+  }
+
+  /// Aviso | Alerta | Emergencia
+  String? get nivel => _d('nivel');
+  String? get riesgo => _d('categoria');
+  String? get recomendacion => _d('recomendacion');
+  String? get telefono => _d('telefono');
 
   final String id;
   final Servicio servicio;
@@ -121,6 +141,7 @@ class Aviso {
       horaEstimada: m['horaEstimada'] as String?,
       pozo: (m['datos'] as Map?)?['pozo'] as String?,
       paraTodos: (m['datos'] as Map?)?['demo'] == true,
+      datos: {...?(m['datos'] as Map?)?.cast<String, dynamic>()},
     );
   }
 }

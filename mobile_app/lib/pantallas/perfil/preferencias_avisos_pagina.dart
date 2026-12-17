@@ -57,7 +57,9 @@ class _PreferenciasAvisosPaginaState extends State<PreferenciasAvisosPagina> {
         relleno: const EdgeInsets.symmetric(vertical: 6),
         child: Column(
           children: [
-            for (final s in Servicio.values) _fila(s.name, s.icono, s.nombre),
+            for (final s in Servicio.values)
+              if (s != Servicio.proteccionCivil)
+                _fila(s.name, s.icono, s.nombre),
           ],
         ),
       ),

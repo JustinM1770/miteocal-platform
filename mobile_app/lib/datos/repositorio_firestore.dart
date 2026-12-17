@@ -14,6 +14,7 @@ import 'modelos/aviso.dart';
 import 'modelos/colonia.dart';
 import 'modelos/contacto.dart';
 import 'modelos/contenido.dart';
+import 'modelos/encuesta.dart';
 import 'modelos/municipio.dart';
 import 'modelos/noticia.dart';
 import 'modelos/perfil.dart';
@@ -354,6 +355,59 @@ class RepositorioFirestore implements Repositorio {
           'creadoEn': FieldValue.serverTimestamp(),
         })
         // Sin red Firestore la guardaría para después sin decir nada
+        .timeout(const Duration(seconds: 15));
+  }
+
+  @override
+  Future<LeySeca> leySeca() async {
+    final d = await _raiz.collection('config').doc('leySeca').get();
+    return LeySeca.desdeMapa(d.data());
+  }
+
+  @override
+  Future<List<Encuesta>> encuestas() async {
+    final q = await _raiz
+        .collection('encuestas')
+        .where('activa', isEqualTo: true)
+        .limit(10)
+        .get();
+    final ahora = DateTime.now();
+    return [
+      for (final d in q.docs)
+        if (Encuesta.desdeMapa(d.id, d.data()) case final e?)
+          if (e.abiertaEn(ahora)) e,
+    ]..sort((a, b) => b.id.compareTo(a.id));
+  }
+
+  @override
+  Future<int?> miVotoEncuesta(String encuestaId) async {
+    final uid = await _uidDeSesion();
+    final d = await _raiz
+        .collection('encuestas')
+        .doc(encuestaId)
+        .collection('votos')
+        .doc(uid)
+        .get();
+    return d.data()?['opcion'] as int?;
+  }
+
+  @override
+  Future<void> votarEncuesta(
+    String encuestaId,
+    int opcion, {
+    String? colonia,
+  }) async {
+    final uid = await _uidDeSesion();
+    await _raiz
+        .collection('encuestas')
+        .doc(encuestaId)
+        .collection('votos')
+        .doc(uid)
+        .set({
+          'opcion': opcion,
+          if (colonia != null && colonia.isNotEmpty) 'colonia': colonia,
+          'creadoEn': FieldValue.serverTimestamp(),
+        })
         .timeout(const Duration(seconds: 15));
   }
 

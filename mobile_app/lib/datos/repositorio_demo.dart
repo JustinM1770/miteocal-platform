@@ -10,6 +10,7 @@ import 'modelos/aviso.dart';
 import 'modelos/colonia.dart';
 import 'modelos/contacto.dart';
 import 'modelos/contenido.dart';
+import 'modelos/encuesta.dart';
 import 'modelos/municipio.dart';
 import 'modelos/noticia.dart';
 import 'modelos/perfil.dart';
@@ -142,6 +143,40 @@ class RepositorioDemo implements Repositorio {
       ),
     );
     _cambioPropuestas.add(null);
+  }
+
+  final _votos = <String, int>{};
+
+  @override
+  Future<LeySeca> leySeca() => _tras(LeySeca.ninguna);
+
+  @override
+  Future<List<Encuesta>> encuestas() => _tras([
+    Encuesta(
+      id: 'demo-calle',
+      pregunta: '¿Qué calle rehabilitamos primero en 2027?',
+      opciones: const ['Hidalgo', 'Morelos', 'Zaragoza', 'Juárez'],
+      cierraEn: DateTime.now().add(const Duration(days: 9)),
+    ),
+  ]);
+
+  @override
+  Future<int?> miVotoEncuesta(String encuestaId) async {
+    await Future.delayed(latencia);
+    return _votos[encuestaId];
+  }
+
+  @override
+  Future<void> votarEncuesta(
+    String encuestaId,
+    int opcion, {
+    String? colonia,
+  }) async {
+    await Future.delayed(latencia);
+    if (_votos.containsKey(encuestaId)) {
+      throw StateError('Ya votaste en esta encuesta.');
+    }
+    _votos[encuestaId] = opcion;
   }
 
   @override
@@ -505,6 +540,21 @@ class RepositorioDemo implements Repositorio {
               'Entre Morelos e Hidalgo por cambio de tubería. Usa Morelos como ruta alterna.',
           publicadoEn: ahora.subtract(const Duration(hours: 5)),
           caducaEn: ahora.add(const Duration(days: 9)),
+        ),
+        Aviso(
+          id: 'pc1',
+          servicio: Servicio.proteccionCivil,
+          tipo: 'alerta',
+          titulo: 'Calor de 38 °C esta tarde',
+          mensaje: 'Temperatura máxima entre las 14:00 y las 17:00 hrs.',
+          publicadoEn: ahora.subtract(const Duration(minutes: 25)),
+          caducaEn: hoyA(23, 59),
+          datos: const {
+            'nivel': 'Aviso',
+            'categoria': 'Calor extremo',
+            'recomendacion':
+                'Toma agua seguido, evita el sol de 12 a 17 hrs y revisa a los adultos mayores.',
+          },
         ),
         Aviso(
           id: 'a4',

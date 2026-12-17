@@ -11,6 +11,7 @@ import '../../nucleo/widgets/bento.dart';
 import '../../nucleo/widgets/comunes.dart';
 import '../avisos/avisos_pagina.dart';
 import '../inicio/widgets/hero_agua.dart';
+import '../../nucleo/servicios/notificaciones.dart';
 
 /// Detalle de servicio · Agua: estado de hoy, datos del servicio en la
 /// colonia, qué ha pasado, avisos vigentes y cortes programados.
@@ -177,8 +178,13 @@ class _DetalleAguaPaginaState extends State<DetalleAguaPagina> {
           },
         ),
         const SizedBox(height: 10),
-        const InterruptorAviso(
+        InterruptorAviso(
           titulo: 'Avísame cuando vuelva el agua',
+          leer: () => Notificaciones.instancia.quiere(Servicio.agua.name),
+          alCambiar: (v) async {
+            await Notificaciones.instancia.preferir(Servicio.agua.name, v);
+            return true;
+          },
           detalle: 'Notificación al restablecerse el servicio',
           sinMargen: true,
         ),

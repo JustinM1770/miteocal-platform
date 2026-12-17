@@ -10,6 +10,7 @@ import '../../datos/repositorio.dart';
 import '../../datos/sesion.dart';
 import '../../nucleo/servicios/favoritos.dart';
 import '../../nucleo/servicios/hapticos.dart';
+import '../../nucleo/servicios/notificaciones.dart';
 import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/botones.dart';
 import '../../nucleo/widgets/comunes.dart';
@@ -96,6 +97,19 @@ class _EventoPaginaState extends State<EventoPagina> {
   bool _comprando = false;
 
   EventoFeria get e => widget.evento;
+
+  /// Fecha y hora de inicio; null si el programa aún no tiene hora.
+  DateTime? get _inicio {
+    final m = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(e.hora);
+    if (m == null) return null;
+    return DateTime(
+      e.fecha.year,
+      e.fecha.month,
+      e.fecha.day,
+      int.parse(m[1]!),
+      int.parse(m[2]!),
+    );
+  }
 
   @override
   void initState() {
@@ -301,12 +315,36 @@ class _EventoPaginaState extends State<EventoPagina> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const InterruptorAviso(
-                  titulo: 'Avísame 1 hora antes',
-                  detalle: 'Te mandamos un recordatorio',
-                  inicial: false,
-                  sinMargen: true,
-                ),
+                if (_inicio case final inicio?)
+                  InterruptorAviso(
+                    titulo: 'Avísame 1 hora antes',
+                    detalle: 'Te mandamos un recordatorio',
+                    inicial: false,
+                    sinMargen: true,
+                    leer: () =>
+                        Notificaciones.instancia.tieneRecordatorio(e.id),
+                    alCambiar: (v) async {
+                      final n = Notificaciones.instancia;
+                      if (!v) {
+                        await n.noRecordar(e.id);
+                        return true;
+                      }
+                      final ok = await n.recordar(
+                        e.id,
+                        cuando: inicio.subtract(const Duration(hours: 1)),
+                        titulo: '${e.titulo} empieza en 1 hora',
+                        cuerpo: '${e.hora} hrs · ${e.lugar}',
+                      );
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Falta menos de una hora o ya pasó.'),
+                          ),
+                        );
+                      }
+                      return ok;
+                    },
+                  ),
               ],
             ),
           ),

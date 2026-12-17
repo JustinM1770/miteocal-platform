@@ -27,11 +27,18 @@ class BotonesContacto extends StatelessWidget {
         BotonSuave(
           'Llamar',
           icono: LucideIcons.phone,
-          alTocar: () => launchUrl(Uri.parse('tel:+52$n')),
+          alTocar: () => llamar(n),
         ),
       ],
     );
   }
+}
+
+/// Abre el marcador con un número de México (toma los últimos 10 dígitos).
+Future<void> llamar(String numero) {
+  final d = numero.replaceAll(RegExp(r'\D'), '');
+  final diez = d.length > 10 ? d.substring(d.length - 10) : d;
+  return launchUrl(Uri.parse('tel:+52$diez'));
 }
 
 /// Botón secundario, del alto del de WhatsApp.

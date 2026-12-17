@@ -10,6 +10,7 @@ import '../../nucleo/widgets/boton_favorito.dart';
 import '../../nucleo/widgets/comunes.dart';
 import '../../nucleo/widgets/shimmer_placeholders.dart';
 import '../inicio/widgets/carrusel_noticias.dart' show haceCuanto;
+import '../../nucleo/servicios/notificaciones.dart';
 
 /// 16 · Escuelas: el vecino sigue planteles y ve sus avisos.
 ///
@@ -31,7 +32,10 @@ class _EscuelasPaginaState extends State<EscuelasPagina> {
   List<Escuela> _escuelas = const [];
   List<AvisoEscolar> _avisos = const [];
   Set<String> get _seguidas => _favoritos.de(TipoFavorito.escuela);
-  final Set<String> _silenciadas = {};
+  final _notif = Notificaciones.instancia;
+
+  /// Escuelas que el vecino silenció (se guarda entre sesiones).
+  bool _silenciada(String id) => !_notif.quiere('escuela:$id');
   bool _cargando = true;
 
   @override
@@ -83,9 +87,7 @@ class _EscuelasPaginaState extends State<EscuelasPagina> {
         .toList();
     final avisos = _avisos
         .where(
-          (a) =>
-              _seguidas.contains(a.escuelaId) &&
-              !_silenciadas.contains(a.escuelaId),
+          (a) => _seguidas.contains(a.escuelaId) && !_silenciada(a.escuelaId),
         )
         .toList();
     String nombreDe(String id) =>
@@ -137,13 +139,12 @@ class _EscuelasPaginaState extends State<EscuelasPagina> {
                         ),
                         BotonFavorito(TipoFavorito.escuela, e.id),
                         Switch.adaptive(
-                          value: !_silenciadas.contains(e.id),
+                          value: !_silenciada(e.id),
                           activeTrackColor: primary,
-                          onChanged: (v) => setState(
-                            () => v
-                                ? _silenciadas.remove(e.id)
-                                : _silenciadas.add(e.id),
-                          ),
+                          onChanged: (v) async {
+                            await _notif.preferir('escuela:${e.id}', v);
+                            if (mounted) setState(() {});
+                          },
                         ),
                       ],
                     ),

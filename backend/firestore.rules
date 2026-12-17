@@ -254,6 +254,40 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      // ── Encuestas ──
+      // El municipio pregunta, el vecino vota UNA vez: el voto vive en
+      // encuestas/{id}/votos/{uid}, así un segundo voto choca con el primero.
+      // Solo el personal ve los votos; el vecino ve únicamente el suyo.
+      match /encuestas/{id} {
+        allow read:   if esFuncionario(mid) || resource.data.activa == true;
+        allow create, update: if esFuncionario(mid)
+                      && request.resource.data.pregunta is string
+                      && request.resource.data.opciones is list
+                      && request.resource.data.opciones.size() >= 2
+                      && request.resource.data.opciones.size() <= 6;
+        allow delete: if false;
+
+        match /votos/{uid} {
+          allow create: if puedeReportarEn(mid)
+                        && request.auth.uid == uid
+                        && request.resource.data.keys().hasOnly(['opcion', 'colonia', 'creadoEn'])
+                        && request.resource.data.opcion is int
+                        && request.resource.data.opcion >= 0
+                        && request.resource.data.creadoEn == request.time
+                        && corto(request.resource.data, 'colonia', 80)
+                        && encuestaAbierta(mid, id, request.resource.data.opcion);
+          allow read:   if esFuncionario(mid) || request.auth.uid == uid;
+          allow update, delete: if false;
+        }
+      }
+
+      function encuestaAbierta(mid, id, opcion) {
+        let e = get(/databases/$(database)/documents/municipios/$(mid)/encuestas/$(id)).data;
+        return e.activa == true
+            && opcion < e.opciones.size()
+            && (!('cierraEn' in e) || e.cierraEn == null || e.cierraEn > request.time);
+      }
+
       // ── Feria ──
       match /candidatas/{id} {
         allow read:           if true;

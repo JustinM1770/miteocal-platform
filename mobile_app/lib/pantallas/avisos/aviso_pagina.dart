@@ -5,6 +5,7 @@ import '../../datos/modelos/aviso.dart';
 import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/bento.dart';
 import '../../navegacion/modulos.dart';
+import '../../nucleo/widgets/contacto.dart';
 
 /// Detalle de un aviso: lo que abre la notificación.
 class AvisoPagina extends StatelessWidget {
@@ -36,15 +37,21 @@ class AvisoPagina extends StatelessWidget {
       Servicio.basura => Modulo.basura,
       Servicio.cierres => Modulo.cierres,
       Servicio.escuelas => Modulo.escuelas,
+      Servicio.proteccionCivil => null,
     };
+    final tel = a.telefono;
     return PantallaBento(
       titulo: a.servicio.nombre,
-      subtitulo: 'Aviso del municipio',
+      subtitulo: a.esAlerta
+          ? [a.nivel, a.riesgo].whereType<String>().join(' · ')
+          : 'Aviso del municipio',
       hijos: [
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: a.servicio.color,
+            color: a.esAlerta && a.nivel == 'Aviso'
+                ? Colores.aviso
+                : a.servicio.color,
             borderRadius: BorderRadius.circular(28),
           ),
           child: Column(
@@ -99,6 +106,19 @@ class AvisoPagina extends StatelessWidget {
             ],
           ),
         ),
+        if (a.recomendacion case final r?) ...[
+          const SizedBox(height: 10),
+          Bento(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Kicker('Qué hacer'),
+                const SizedBox(height: 6),
+                Text(r, style: Tipografia.cuerpo),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 10),
         Row(
           children: [
@@ -118,11 +138,18 @@ class AvisoPagina extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
-        BotonPildora(
-          'Ver ${a.servicio.nombre.toLowerCase()}',
-          icono: LucideIcons.arrowUpRight,
-          alTocar: () => abrirModulo(context, modulo),
-        ),
+        if (modulo != null)
+          BotonPildora(
+            'Ver ${a.servicio.nombre.toLowerCase()}',
+            icono: LucideIcons.arrowUpRight,
+            alTocar: () => abrirModulo(context, modulo),
+          )
+        else if (tel != null)
+          BotonSuave(
+            'Llamar a Protección Civil',
+            icono: LucideIcons.phone,
+            alTocar: () => llamar(tel),
+          ),
       ],
     );
   }

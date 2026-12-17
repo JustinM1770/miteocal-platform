@@ -257,11 +257,19 @@ class InterruptorAviso extends StatefulWidget {
     required this.detalle,
     this.inicial = true,
     this.sinMargen = false,
+    this.leer,
+    this.alCambiar,
   });
 
   final String titulo;
   final String detalle;
   final bool inicial;
+
+  /// Valor guardado (preferencia del vecino); si es null se usa [inicial].
+  final bool Function()? leer;
+
+  /// Guarda el cambio. Si devuelve false (p. ej. sin permiso), se revierte.
+  final Future<bool> Function(bool)? alCambiar;
 
   /// true cuando el padre ya aplica el margen de 20.
   final bool sinMargen;
@@ -271,7 +279,13 @@ class InterruptorAviso extends StatefulWidget {
 }
 
 class _InterruptorAvisoState extends State<InterruptorAviso> {
-  late bool _activo = widget.inicial;
+  late bool _activo = widget.leer?.call() ?? widget.inicial;
+
+  Future<void> _cambiar(bool v) async {
+    setState(() => _activo = v);
+    final ok = await widget.alCambiar?.call(v) ?? true;
+    if (!ok && mounted) setState(() => _activo = !v);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -296,7 +310,7 @@ class _InterruptorAvisoState extends State<InterruptorAviso> {
           Switch.adaptive(
             value: _activo,
             activeTrackColor: Theme.of(context).colorScheme.primary,
-            onChanged: (v) => setState(() => _activo = v),
+            onChanged: _cambiar,
           ),
         ],
       ),

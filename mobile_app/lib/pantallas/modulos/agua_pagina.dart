@@ -7,6 +7,8 @@ import '../../datos/modelos/contenido.dart';
 import '../../datos/repositorio.dart';
 import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/comunes.dart';
+import '../../datos/modelos/aviso.dart';
+import '../../nucleo/servicios/notificaciones.dart';
 
 /// 13 · Agua: estado actual, bitacora del dia y cortes programados.
 class AguaPagina extends StatefulWidget {
@@ -55,8 +57,13 @@ class _AguaPaginaState extends State<AguaPagina> {
                   ],
                 ),
         ),
-        const InterruptorAviso(
+        InterruptorAviso(
           titulo: 'Avísame cuando vuelva el agua',
+          leer: () => Notificaciones.instancia.quiere(Servicio.agua.name),
+          alCambiar: (v) async {
+            await Notificaciones.instancia.preferir(Servicio.agua.name, v);
+            return true;
+          },
           detalle: 'Notificación al restablecerse el servicio',
         ),
         Cargar<List<CorteProgramado>>(

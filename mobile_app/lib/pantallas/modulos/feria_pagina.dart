@@ -218,7 +218,9 @@ class _FeriaPaginaState extends State<FeriaPagina> {
             TituloSeccion(
               titulo: 'Mapa del recinto',
               accion: 'Ampliar',
-              alTocar: () => avisoPronto(context, 'El mapa ampliado'),
+              alTocar: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const _PlanoAmpliado())),
             ),
             const SizedBox(height: 14),
             const Lateral(child: _PlanoRecinto()),
@@ -508,6 +510,29 @@ class _TarjetaEvento extends StatelessWidget {
       ),
     );
   }
+}
+
+/// El plano a pantalla completa, con pellizco para acercar.
+class _PlanoAmpliado extends StatelessWidget {
+  const _PlanoAmpliado();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colores.fondoPantalla,
+    appBar: AppBar(
+      backgroundColor: Colores.fondoPantalla,
+      surfaceTintColor: Colors.transparent,
+      title: Text('Mapa del recinto', style: Tipografia.titulo),
+    ),
+    body: InteractiveViewer(
+      minScale: 1,
+      maxScale: 4,
+      boundaryMargin: const EdgeInsets.all(80),
+      child: const Center(
+        child: Padding(padding: EdgeInsets.all(16), child: _PlanoRecinto()),
+      ),
+    ),
+  );
 }
 
 class _PlanoRecinto extends StatelessWidget {

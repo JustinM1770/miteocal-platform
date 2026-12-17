@@ -12,6 +12,7 @@ import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/bento.dart';
 import '../../nucleo/widgets/comunes.dart';
 import '../../nucleo/widgets/mapa.dart';
+import '../../nucleo/servicios/notificaciones.dart';
 
 /// 14 · Basura en vivo (estilo bento).
 ///
@@ -117,8 +118,18 @@ class _BasuraPaginaState extends State<BasuraPagina> {
                   _Recorrido(estado: e),
                 ],
                 const SizedBox(height: 10),
-                const InterruptorAviso(
+                InterruptorAviso(
                   titulo: 'Avísame 10 minutos antes',
+                  leer: () => Notificaciones.instancia.quiere(
+                    Notificaciones.claveCamion,
+                  ),
+                  alCambiar: (v) async {
+                    await Notificaciones.instancia.preferir(
+                      Notificaciones.claveCamion,
+                      v,
+                    );
+                    return true;
+                  },
                   detalle: 'Para que saques la basura a tiempo',
                   sinMargen: true,
                 ),

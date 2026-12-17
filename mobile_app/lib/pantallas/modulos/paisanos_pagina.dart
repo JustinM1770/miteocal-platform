@@ -225,7 +225,13 @@ class _EnVivo extends StatelessWidget {
               Uri.parse(url),
               mode: LaunchMode.externalApplication,
             )) {
-          if (context.mounted) avisoPronto(context, 'La transmisión en la app');
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('El enlace de la transmisión aún no está listo.'),
+              ),
+            );
+          }
         }
       },
       child: Column(
