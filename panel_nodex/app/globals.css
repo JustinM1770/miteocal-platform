@@ -657,3 +657,11 @@ button.kpi-bento:hover { box-shadow: inset 0 0 0 1px var(--border); }
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }
 }
+
+/* ─── Impresión (informe mensual) ─── */
+@media print {
+  .sidebar, .sidebar-fondo, .topbar, .subnav, .no-imprimir { display: none !important; }
+  .shell, .main, .content { display: block !important; margin: 0 !important; padding: 0 !important; width: auto !important; }
+  body { background: #fff !important; }
+  .card { break-inside: avoid; box-shadow: none !important; border: 1px solid #ddd; }
+}

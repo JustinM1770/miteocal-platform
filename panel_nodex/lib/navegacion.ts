@@ -17,7 +17,7 @@ const mod = (slug: string, nombre?: string, modulo?: Modulo): Pagina => {
 };
 
 export const SECCIONES: Seccion[] = [
-  { nombre: "Escritorio", paginas: [{ href: "/panel", nombre: "Escritorio" }] },
+  { nombre: "Escritorio", paginas: [{ href: "/panel", nombre: "Escritorio" }, { href: "/panel/informe", nombre: "Informe mensual" }] },
   { nombre: "Centro de mando", paginas: [{ href: "/panel/centro", nombre: "Centro de mando", modulo: "reportes" }] },
   { nombre: "Rutas", paginas: [
     { href: "/panel/basura", nombre: "Basura", modulo: "basura" },
@@ -25,7 +25,7 @@ export const SECCIONES: Seccion[] = [
   ] },
   { nombre: "Servicios", paginas: [
     { href: "/panel/agua", nombre: "Agua", modulo: "agua" }, mod("cortes", "Cortes", "agua"), mod("incidente", "Incidente", "agua"),
-    mod("cierres", "Cierres y obras"),
+    mod("cierres", "Cierres y obras"), mod("alertas", "Protección Civil"),
     { href: "/panel/planteles", nombre: "Escuelas", modulo: "escuelas" }, mod("escuelas", "Avisos escolares", "escuelas"),
     { href: "/panel/directorio", nombre: "Emergencias" },
   ] },
@@ -55,6 +55,7 @@ export const SECCIONES: Seccion[] = [
     { href: "/panel/reportes", nombre: "Reportes", modulo: "reportes" },
     { href: "/panel/reportes/zonas", nombre: "Zonas críticas", modulo: "reportes" },
     { href: "/panel/propuestas", nombre: "Por publicar", modulo: "comercio" },
+    { href: "/panel/encuestas", nombre: "Encuestas" },
     { href: "/panel/crm", nombre: "CRM", admin: true },
     { href: "/panel/pagos", nombre: "Pagos en línea", modulo: "tramites" },
   ] },

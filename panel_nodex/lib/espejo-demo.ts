@@ -26,7 +26,10 @@ const CLAVE = process.env.NEXT_PUBLIC_DEMO_CLAVE || "";
 
 /** Municipio al que escribe la cuenta de prueba */
 export const MUNICIPIO_ESPEJO = process.env.NEXT_PUBLIC_MUNICIPIO_ID || "teocaltiche";
-export const espejoDisponible = Boolean(config.apiKey && config.projectId && CLAVE);
+/** Interruptor para apagar el espejo sin borrar la cuenta de prueba:
+ *  NEXT_PUBLIC_ESPEJO_DEMO=no en Vercel → la demo sigue, pero ya no escribe en Firebase. */
+export const espejoEncendido = process.env.NEXT_PUBLIC_ESPEJO_DEMO !== "no";
+export const espejoDisponible = Boolean(espejoEncendido && config.apiKey && config.projectId && CLAVE);
 
 let conexion: Promise<{ db: Firestore; uid: string }> | null = null;
 

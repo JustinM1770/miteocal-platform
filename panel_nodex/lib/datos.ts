@@ -36,7 +36,7 @@ export {
 export type Estado = "activo" | "sin_servicio" | "sin_dato";
 export type Canal = "publico" | "interno";
 export type Tipo =
-  | "agua" | "corte" | "incidente" | "basura" | "cierre" | "escuela"
+  | "agua" | "corte" | "incidente" | "basura" | "cierre" | "escuela" | "alerta"
   | "noticia" | "parroquia" | "esquela"
   | "vacante" | "clasificado" | "paisanos"
   | "aviso_interno" | "dependencia";
@@ -187,6 +187,17 @@ export async function publicacionesDeTipo(tipo: Tipo, n = 20, colonia?: string):
   return snap.docs.map((d) => ({ ...d.data(), id: d.id } as Publicacion));
 }
 
+/** Todo lo publicado (público o interno) en un rango de fechas, para el informe mensual */
+export async function publicacionesEntre(desde: Date, hasta: Date, max = 1000): Promise<Publicacion[]> {
+  if (!firebaseListo || !db) {
+    return demo.pubs.filter((p) => +f(p.creadoEn) >= +desde && +f(p.creadoEn) < +hasta).sort(porFecha);
+  }
+  const snap = await getDocs(query(coleccion("publicaciones"),
+    where("creadoEn", ">=", Timestamp.fromDate(desde)), where("creadoEn", "<", Timestamp.fromDate(hasta)),
+    orderBy("creadoEn", "desc"), limit(max)));
+  return snap.docs.map((d) => ({ ...d.data(), id: d.id } as Publicacion));
+}
+
 /** Lo que la app está mostrando hoy en la tarjeta de agua: municipios/{id}/agua/{hoy} */
 export async function aguaDeHoy(): Promise<(Partial<DetalleAgua> & { estado?: string; colonias?: Record<string, { estado: string }> }) | null> {
   if (!firebaseListo || !db) return { horario: "6:00 – 14:00 hrs", presion: 1.8, calidad: "Potable", cobertura: "Parcial" };
@@ -235,7 +246,7 @@ export interface OpcionesPublicar {
 
 /** Lo que la cuenta de prueba manda al teléfono: los cuatro servicios y la comunidad */
 const TIPOS_ESPEJO = new Set<Tipo>([
-  "agua", "corte", "incidente", "basura", "cierre", "escuela",
+  "agua", "corte", "incidente", "basura", "cierre", "escuela", "alerta",
   "noticia", "parroquia", "esquela", "vacante", "clasificado", "paisanos",
 ]);
 
