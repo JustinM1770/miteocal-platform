@@ -11,6 +11,7 @@ import '../datos/repositorio.dart';
 import '../datos/sesion.dart';
 import '../datos/simulador_camion.dart';
 import '../nucleo/servicios/notificaciones.dart';
+import '../nucleo/servicios/widgets_inicio.dart';
 import '../pantallas/avisos/aviso_pagina.dart';
 
 import '../nucleo/tema/tema.dart';
@@ -74,8 +75,14 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
     final colonias = await repo.colonias().catchError((_) => <Colonia>[]);
     if (!mounted || coloniaId != _coloniaEscuchada) return;
     final suya = colonias.where((c) => c.id == coloniaId).firstOrNull;
+    // Una sola consulta de avisos para las notificaciones y los widgets
+    final avisos = repo.avisos().asBroadcastStream(
+      // Sin nadie escuchando se detiene la consulta periódica
+      onCancel: (s) => s.cancel(),
+    );
+    unawaited(WidgetsInicio.instancia.escuchar(repo, avisos, suya));
     await Notificaciones.instancia.escuchar(
-      repo.avisos(),
+      avisos,
       suya?.nombre,
       pozo: suya?.pozo.isEmpty ?? true ? null : suya!.pozo,
     );
@@ -123,6 +130,7 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
     _toques?.cancel();
     _camion?.cancel();
     Notificaciones.instancia.detener();
+    WidgetsInicio.instancia.detener();
     super.dispose();
   }
 

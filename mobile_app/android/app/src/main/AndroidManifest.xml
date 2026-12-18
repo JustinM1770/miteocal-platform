@@ -33,6 +33,40 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Widgets de la pantalla de inicio (android/…/widgets/Widgets.kt) -->
+        <receiver
+            android:name=".widgets.HoyWidget"
+            android:exported="false"
+            android:label="@string/widget_hoy">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_hoy" />
+        </receiver>
+        <receiver
+            android:name=".widgets.BasuraWidget"
+            android:exported="false"
+            android:label="@string/widget_basura">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_basura" />
+        </receiver>
+        <receiver
+            android:name=".widgets.AlertaWidget"
+            android:exported="false"
+            android:label="@string/widget_alerta">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_alerta" />
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

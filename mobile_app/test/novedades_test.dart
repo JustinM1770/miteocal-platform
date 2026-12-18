@@ -4,6 +4,7 @@ import 'package:miteocal/datos/modelos/aviso.dart';
 import 'package:miteocal/datos/modelos/contenido.dart';
 import 'package:miteocal/datos/modelos/encuesta.dart';
 import 'package:miteocal/datos/repositorio_demo.dart';
+import 'package:miteocal/nucleo/servicios/widgets_inicio.dart';
 
 void main() {
   test('una alerta del panel llega como Protección Civil con sus datos', () {
@@ -94,5 +95,18 @@ void main() {
     await r.votarEncuesta(e.id, 1);
     expect(await r.miVotoEncuesta(e.id), 1);
     expect(() => r.votarEncuesta(e.id, 0), throwsStateError);
+  });
+
+  test('widgets: días y hora de la basura salen del texto de la colonia', () {
+    expect(diasDeTexto('Martes y viernes, 7:00 hrs'), [2, 5]);
+    expect(diasDeTexto('Lunes a sábado'), [1, 2, 3, 4, 5, 6]);
+    expect(diasDeTexto('Diario 6:30'), [1, 2, 3, 4, 5, 6, 7]);
+    expect(diasDeTexto('Miércoles'), [3]);
+    expect(horaDeTexto('Martes y viernes, 7:00 hrs'), '7:00');
+    final jueves = DateTime(2026, 12, 17); // jueves
+    expect(proximaPasada([4], jueves), 'Hoy');
+    expect(proximaPasada([5], jueves), 'Mañana');
+    expect(proximaPasada([2, 5], DateTime(2026, 12, 19)), 'El martes');
+    expect(proximaPasada(const [], jueves), isNull);
   });
 }

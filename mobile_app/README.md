@@ -126,3 +126,11 @@ El vecino manda una propuesta (`municipios/{id}/propuestas`), el municipio la re
 
 - Crashlytics se activa solo con `FUENTE=firebase` y fuera de modo depuración.
 - App Check va **apagado**. Para encenderlo: registrar la app en Firebase → App Check (App Attest / DeviceCheck en iPhone, Play Integrity en Android), compilar con `--dart-define=APP_CHECK=si` y, cuando las métricas muestren que todo pasa, activar la verificación obligatoria en la consola. App Attest requiere cuenta de Apple Developer de pago.
+
+## Widgets de la pantalla de inicio
+
+Tres widgets: **Hoy en mi colonia** (agua + basura, o la alerta si hay), **Basura** (qué día pasa el camión) y **Protección Civil**.
+
+- **iPhone** (`ios/NodexWidgets`, iOS 17+): el widget lee lo público de Firestore por su cuenta y se actualiza cada 15–30 min y a medianoche. La colonia se elige manteniendo presionado el widget → *Editar widget*. Con la cuenta gratuita de Apple no se pueden usar App Groups (compartir datos con la app); con la de pago, el widget podría tomar la colonia de la app automáticamente. El municipio y el proyecto de Firebase van en `ios/NodexWidgets/Info.plist` (`NodexMunicipio`, `NodexProyecto`). También hay versiones para la pantalla de bloqueo (Basura y Protección Civil).
+- **Android** (`android/.../widgets/Widgets.kt`): la app les deja un resumen (`lib/nucleo/servicios/widgets_inicio.dart`) y los redibuja cuando algo cambia. El día de la basura se recalcula solo.
+- **Firma en iPhone**: el widget es una extensión con su propio identificador (`mx.miteocal.app.NodexWidgets`). Xcode necesita tu cuenta de Apple en *Xcode → Settings → Accounts* para crear su perfil.

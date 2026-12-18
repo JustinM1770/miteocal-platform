@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_fondo">#FFFFFFFF</color>
+    <color name="widget_texto">#FF0E1116</color>
+    <color name="widget_secundario">#FF7D828B</color>
+    <color name="widget_verde">#FF49AB35</color>
+    <color name="widget_azul">#FF1C99D7</color>
+    <color name="widget_rojo">#FFE30913</color>
+    <color name="widget_naranja">#FFD98A1A</color>
+    <string name="widget_hoy">Hoy en mi colonia</string>
+    <string name="widget_hoy_desc">Agua, basura y alertas de tu colonia.</string>
+    <string name="widget_basura">Basura</string>
+    <string name="widget_basura_desc">Qué día pasa el camión por tu colonia.</string>
+    <string name="widget_alerta">Protección Civil</string>
+    <string name="widget_alerta_desc">Alertas de riesgo en tu colonia.</string>
+</resources>

@@ -1,0 +1,2 @@
+// Solo las variables de versión de Flutter; sin Pods (el widget no los usa)
+#include "../Flutter/Generated.xcconfig"
