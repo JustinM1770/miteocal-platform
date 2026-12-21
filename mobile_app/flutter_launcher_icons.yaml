@@ -1,11 +1,13 @@
 # Ícono de la app: el corazón del municipio (el mismo del splash), no la marca
-# Nodex. La gente busca su municipio en la pantalla de inicio, no a Nodex.
-# Para otro municipio basta con cambiar estas dos imágenes.
+# Nodex. Las imágenes salen de tool/iconos.py; para otro municipio:
+#   python3 tool/iconos.py assets/imagenes/<logo>.png && dart run flutter_launcher_icons
+# iOS va en false a propósito: tool/iconos.py escribe el catálogo con los modos
+# claro, oscuro y teñido, y esta herramienta lo borraría.
 flutter_launcher_icons:
   android: true
-  ios: true
+  ios: false
   image_path: "assets/imagenes/icono-app.png"
   adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/imagenes/icono-app-android.png"
+  adaptive_icon_monochrome: "assets/imagenes/icono-app-monocromo.png"
   min_sdk_android: 21
-  remove_alpha_ios: true
