@@ -115,6 +115,16 @@ Firebase: actualízalos siempre juntos (`flutter pub upgrade cloud_firestore fir
 El vecino manda una propuesta (`municipios/{id}/propuestas`), el municipio la revisa en el panel
 (Vecinos → Por publicar) y ahí se publica. Necesita las reglas de `backend/firestore.rules` desplegadas.
 
+## Primera vez: arranque, bienvenida, cuenta y permisos
+
+- **Arranque**: continúa el splash nativo; el logo respira, se acerca y la app aparece detrás (`nucleo/widgets/arranque_animado.dart`). Con «Reducir movimiento» no se anima.
+- **Bienvenida**: cuatro láminas que avanzan solas, como historias; los botones están siempre abajo. Ya no lleva el logo de la administración, solo Nodex y el nombre del municipio.
+- **Ya tengo cuenta**: teléfono → código → «Hola de nuevo». Por ahora las cuentas se guardan en el teléfono (`Sesion.buscarCuenta`) y sobreviven a «Cerrar sesión»; «Eliminar mi cuenta» las borra. Con `ACCESO=sms` el código llega de verdad.
+- **Permisos**: antes del aviso del sistema se explica para qué son las notificaciones y la ubicación. Si el vecino elige «Ahora no», la app no vuelve a preguntar sola.
+- **Sin conexión**: una pastilla sobre las pestañas avisa que se muestra lo último guardado. Los errores de carga ya no se ven como «no hay nada»: dicen que no se pudo y ofrecen reintentar.
+- **Acerca de** (Mi perfil): versión, municipio, aviso de privacidad y licencias. La versión debe coincidir con `pubspec.yaml` (lo revisa `test/arranque_test.dart`).
+- **Modo presentación**: siete toques a la versión en «Acerca de» cambian a los datos de ejemplo aunque la app esté conectada a Firebase. Mientras está prendido aparece en Mi perfil para apagarlo.
+
 ## Protección Civil, encuestas y ley seca
 
 - **Alertas de Protección Civil**: el panel publica el tipo `alerta` (Servicios → Protección Civil). En la app salen arriba de Inicio (naranja si es «Aviso», rojo si es «Alerta» o «Emergencia») y como notificación de máxima prioridad que el vecino no puede silenciar. En iPhone van como «sensibles al tiempo»; las alertas críticas que suenan en modo silencio requieren un permiso especial de Apple.

@@ -13,9 +13,12 @@ import 'navegacion/concha_principal.dart';
 import 'navegacion/pestanas.dart';
 import 'nucleo/firebase/arranque.dart';
 import 'nucleo/firebase/opciones_reales.dart';
+import 'nucleo/servicios/conexion.dart';
+import 'nucleo/servicios/modo_presentacion.dart';
 import 'nucleo/servicios/notificaciones.dart';
 import 'nucleo/tema/modo_tema.dart';
 import 'nucleo/tema/tema.dart';
+import 'nucleo/widgets/arranque_animado.dart';
 import 'pantallas/registro/flujo_registro.dart';
 
 /// De donde salen los datos:
@@ -45,8 +48,16 @@ Future<void> main() async {
   await sesion.cargar();
   final modoTema = ModoTema();
   await modoTema.cargar();
+  final presentacion = ModoPresentacion();
+  await presentacion.cargar();
 
   repositorio.cambiarMunicipio(municipioId);
+  // Los datos de ejemplo solo se crean si alguien prende el modo presentación
+  Repositorio? demo = repositorio is RepositorioDemo ? repositorio : null;
+  Repositorio crearDemo() =>
+      demo ??= RepositorioDemo()..cambiarMunicipio(municipioId);
+
+  Conexion.instancia.iniciar();
 
   runApp(
     LiquidGlassWidgets.wrap(
@@ -56,6 +67,9 @@ Future<void> main() async {
         repositorio: repositorio,
         sesion: sesion,
         modoTema: modoTema,
+        presentacion: presentacion,
+        demo: crearDemo,
+        conArranque: true,
       ),
     ),
   );
@@ -67,16 +81,42 @@ class AppMiTeocal extends StatelessWidget {
     required this.repositorio,
     required this.sesion,
     this.modoTema,
+    this.presentacion,
+    this.demo,
+    this.conArranque = false,
   });
 
   final Repositorio repositorio;
   final Sesion sesion;
+
+  /// Si está prendido se usan los datos de [demo] en vez de [repositorio].
+  final ModoPresentacion? presentacion;
+  final Repositorio Function()? demo;
+
+  /// Continúa el splash nativo con el logo animado (no en pruebas).
+  final bool conArranque;
 
   /// Apariencia ya cargada; en pruebas se crea una nueva (modo claro).
   final ModoTema? modoTema;
 
   @override
   Widget build(BuildContext context) {
+    final p = presentacion;
+    if (p == null || demo == null) return _app(repositorio);
+    return ChangeNotifierProvider<ModoPresentacion>.value(
+      value: p,
+      child: ListenableBuilder(
+        listenable: p,
+        builder: (_, _) {
+          final repo = p.activo ? demo!() : repositorio;
+          // Otra llave: todo se vuelve a armar con los datos nuevos
+          return KeyedSubtree(key: ObjectKey(repo), child: _app(repo));
+        },
+      ),
+    );
+  }
+
+  Widget _app(Repositorio repositorio) {
     return MultiProvider(
       providers: [
         Provider<Repositorio>.value(value: repositorio),
@@ -114,7 +154,7 @@ class AppMiTeocal extends StatelessWidget {
               value: Colores.oscuro
                   ? SystemUiOverlayStyle.light
                   : SystemUiOverlayStyle.dark,
-              child: hijo!,
+              child: ArranqueAnimado(activo: conArranque, child: hijo!),
             ),
             home: Consumer<Sesion>(
               builder: (context, s, _) {

@@ -173,8 +173,15 @@ class _CierresPaginaState extends State<CierresPagina> {
             ),
             if (s.connectionState != ConnectionState.done)
               const Lateral(child: ShimmerLista(cantidad: 3))
+            else if (s.hasError && todos.isEmpty)
+              const Vacio.error(
+                texto: 'No pudimos cargar los cierres. Revisa tu conexión.',
+              )
             else if (visibles.isEmpty)
-              const Vacio(texto: 'No hay cierres ni obras cerca de ti. 🎉')
+              const Vacio(
+                icono: LucideIcons.circleCheck,
+                texto: 'No hay cierres ni obras cerca de ti.',
+              )
             else
               Lateral(
                 child: Column(

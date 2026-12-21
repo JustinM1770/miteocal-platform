@@ -5,11 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../datos/modelos/colonia.dart';
 import '../datos/repositorio.dart';
+import '../datos/repositorio_demo.dart';
 import '../datos/sesion.dart';
 import '../datos/simulador_camion.dart';
+import '../nucleo/animacion/movimiento.dart';
+import '../nucleo/servicios/conexion.dart';
 import '../nucleo/servicios/notificaciones.dart';
 import '../nucleo/servicios/widgets_inicio.dart';
 import '../pantallas/avisos/aviso_pagina.dart';
@@ -93,7 +97,9 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
     final repo = context.read<Repositorio>();
     final n = Notificaciones.instancia;
     await n.iniciar();
-    await n.pedirPermiso();
+    // Si ya pasó por la pantalla de permisos, respeta lo que eligió ahí
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('permisos_vistos') != true) await n.pedirPermiso();
     if (!mounted) return;
     await _escucharAvisos();
     if (!mounted) return;
@@ -143,13 +149,83 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
       body: VeloSuperior(
         child: IndexedStack(index: pestanas.actual, children: _paginas),
       ),
-      bottomNavigationBar: _PildoraPestanas(
-        actual: pestanas.actual,
-        destinos: _destinos,
-        alElegir: pestanas.ir,
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const _SinConexion(),
+          _PildoraPestanas(
+            actual: pestanas.actual,
+            destinos: _destinos,
+            alElegir: pestanas.ir,
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Sin señal: una pastilla sobre las pestañas que entra y sale con resorte.
+/// La app sigue mostrando lo último que tenía guardado.
+class _SinConexion extends StatelessWidget {
+  const _SinConexion();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: Conexion.instancia.enLinea,
+    // Con los datos de ejemplo no hace falta internet
+    builder: (_, enLinea, _) => AnimatedSize(
+      duration: const Duration(milliseconds: 380),
+      curve: curvaResorte,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 260),
+        transitionBuilder: (hijo, a) => FadeTransition(
+          opacity: a,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, 0.4),
+              end: Offset.zero,
+            ).animate(a),
+            child: hijo,
+          ),
+        ),
+        child: enLinea || context.read<Repositorio>() is RepositorioDemo
+            ? const SizedBox(width: double.infinity)
+            : Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colores.fondoInverso,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          LucideIcons.wifiOff,
+                          size: 15,
+                          color: Colores.textoInverso,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Sin conexión · ves lo último guardado',
+                          style: Tipografia.subtitulo.copyWith(
+                            color: Colores.textoInverso,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+      ),
+    ),
+  );
 }
 
 /// Píldora flotante: la pestaña activa en sólido con su nombre; las demás,

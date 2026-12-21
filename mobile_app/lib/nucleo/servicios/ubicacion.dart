@@ -20,6 +20,31 @@ class Punto {
 class Ubicacion {
   const Ubicacion._();
 
+  /// Si la app ya puede leer el GPS, sin preguntar.
+  static Future<bool> permitida() async {
+    try {
+      final p = await Geolocator.checkPermission();
+      return p == LocationPermission.always ||
+          p == LocationPermission.whileInUse;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Muestra el aviso del sistema (si aún no se decidió).
+  static Future<bool> pedirPermiso() async {
+    try {
+      var p = await Geolocator.checkPermission();
+      if (p == LocationPermission.denied) {
+        p = await Geolocator.requestPermission();
+      }
+      return p == LocationPermission.always ||
+          p == LocationPermission.whileInUse;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<Punto?> actual() async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) return null;

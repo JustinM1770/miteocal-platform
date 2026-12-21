@@ -15,9 +15,17 @@ import 'flujo_registro.dart';
 /// En demo acepta cualquier código de 4 dígitos. Con ACCESO=sms manda uno
 /// real de 6 (ver nucleo/servicios/acceso.dart).
 class VerificacionPagina extends StatefulWidget {
-  const VerificacionPagina({super.key, required this.borrador});
+  const VerificacionPagina({
+    super.key,
+    required this.borrador,
+    this.alVerificar,
+  });
 
   final BorradorRegistro borrador;
+
+  /// Qué hacer con el teléfono ya verificado. Sin esto sigue el registro
+  /// (elegir colonia); «Ya tengo cuenta» lo usa para recuperar el perfil.
+  final void Function(BuildContext context)? alVerificar;
 
   static const digitos = accesoPorSms ? 6 : 4;
 
@@ -102,6 +110,8 @@ class _VerificacionPaginaState extends State<VerificacionPagina> {
   }
 
   void _seguir() {
+    final propio = widget.alVerificar;
+    if (propio != null) return propio(context);
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ColoniaPagina(borrador: widget.borrador),
@@ -117,8 +127,14 @@ class _VerificacionPaginaState extends State<VerificacionPagina> {
 
     return PantallaRegistro(
       contenido: [
-        const Row(
-          children: [BotonVolver(), SizedBox(width: 12), Progreso(paso: 2)],
+        Row(
+          children: [
+            const BotonVolver(),
+            if (widget.alVerificar == null) ...[
+              const SizedBox(width: 12),
+              const Progreso(paso: 2),
+            ],
+          ],
         ),
         const SizedBox(height: 28),
         Text('Verifica tu teléfono', style: Tipografia.tituloPantalla),

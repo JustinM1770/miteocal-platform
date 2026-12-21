@@ -15,6 +15,18 @@ class Sesion extends ChangeNotifier {
   static const _clave = 'perfil';
   static const _claveMunicipio = 'municipio_id';
 
+  /// Cuentas que ya se registraron en este teléfono (teléfono → perfil).
+  /// Sobreviven a «Cerrar sesión» para poder volver a entrar con el número.
+  static const _claveCuentas = 'cuentas';
+
+  /// Lo que es del teléfono y no del vecino: no se borra al cerrar sesión.
+  static const _delTelefono = {
+    'apariencia',
+    _claveCuentas,
+    'modo_presentacion',
+    'permisos_vistos',
+  };
+
   Perfil? _perfil;
   String? _municipioId;
   bool _cargada = false;
@@ -53,6 +65,28 @@ class Sesion extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_clave, jsonEncode(perfil.aMapa()));
+    final cuentas = _leerCuentas(prefs)..[perfil.telefono] = perfil.aMapa();
+    await prefs.setString(_claveCuentas, jsonEncode(cuentas));
+  }
+
+  /// Perfil que se registró antes con [telefono] en este teléfono.
+  Future<Perfil?> buscarCuenta(String telefono) async {
+    final prefs = await SharedPreferences.getInstance();
+    final mapa = _leerCuentas(prefs)[telefono];
+    if (mapa is! Map) return null;
+    try {
+      return Perfil.desdeMapa(Map<String, dynamic>.from(mapa));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Map<String, dynamic> _leerCuentas(SharedPreferences prefs) {
+    try {
+      final crudo = prefs.getString(_claveCuentas);
+      if (crudo != null) return jsonDecode(crudo) as Map<String, dynamic>;
+    } catch (_) {}
+    return {};
   }
 
   Future<void> cambiarColonia(String coloniaId) async {
@@ -69,14 +103,21 @@ class Sesion extends ChangeNotifier {
   }
 
   /// Olvida al vecino en este teléfono: perfil, colonia, pases, votos y
-  /// preferencias. Solo se queda la apariencia, que es del teléfono.
-  Future<void> cerrar() async {
+  /// preferencias. Se queda lo que es del teléfono (apariencia, permisos) y
+  /// la cuenta, para volver a entrar con el número; con [olvidarCuenta]
+  /// (al eliminarla) también se borra esa.
+  Future<void> cerrar({bool olvidarCuenta = false}) async {
+    final telefono = _perfil?.telefono;
     _perfil = null;
     _municipioId = null;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     for (final clave in prefs.getKeys()) {
-      if (clave != 'apariencia') await prefs.remove(clave);
+      if (!_delTelefono.contains(clave)) await prefs.remove(clave);
+    }
+    if (olvidarCuenta && telefono != null) {
+      final cuentas = _leerCuentas(prefs)..remove(telefono);
+      await prefs.setString(_claveCuentas, jsonEncode(cuentas));
     }
   }
 

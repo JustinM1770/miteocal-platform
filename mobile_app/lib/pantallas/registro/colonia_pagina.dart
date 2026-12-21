@@ -14,6 +14,7 @@ import '../../nucleo/widgets/campos.dart';
 import '../../nucleo/widgets/hoja_colonias.dart';
 import '../../nucleo/widgets/mapa.dart';
 import 'flujo_registro.dart';
+import 'permisos_pagina.dart';
 
 /// 12 · Colonia detectada
 ///
@@ -75,7 +76,8 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
     if (c == null) return;
     setState(() => _guardando = true);
     final b = widget.borrador;
-    await context.read<Sesion>().guardar(
+    await terminarRegistro(
+      context,
       Perfil(
         uid: Sesion.nuevoUid(),
         nombre: b.nombre,
@@ -85,6 +87,8 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
         aceptoAvisoEn: b.aceptoAvisoEn,
       ),
     );
+    // Si regresó desde los permisos, el botón vuelve a estar disponible
+    if (mounted) setState(() => _guardando = false);
   }
 
   @override

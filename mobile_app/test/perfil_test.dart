@@ -127,7 +127,7 @@ void main() {
     });
   });
 
-  test('cerrar olvida todo menos la apariencia', () async {
+  test('cerrar olvida todo menos la apariencia y la cuenta', () async {
     SharedPreferences.setMockInitialValues({
       'apariencia': 'oscuro',
       'pases_feria': ['x'],
@@ -137,7 +137,11 @@ void main() {
     await s.guardar(ana);
     await s.cerrar();
     expect(s.registrado, isFalse);
-    expect((await SharedPreferences.getInstance()).getKeys(), {'apariencia'});
+    // La cuenta se queda para volver a entrar con «Ya tengo cuenta»
+    expect((await SharedPreferences.getInstance()).getKeys(), {
+      'apariencia',
+      'cuentas',
+    });
   });
 
   testWidgets('editar mis datos los guarda', (t) async {

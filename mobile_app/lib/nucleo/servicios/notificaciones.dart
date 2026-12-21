@@ -137,18 +137,42 @@ class Notificaciones {
     }
   }
 
-  Future<void> pedirPermiso() async {
-    if (!_listo) return;
-    await _plugin
+  /// Muestra el aviso del sistema (si aún no se decidió). Devuelve si quedó
+  /// permitido.
+  Future<bool> pedirPermiso() async {
+    if (!_listo) return false;
+    final ios = await _plugin
         .resolvePlatformSpecificImplementation<
           IOSFlutterLocalNotificationsPlugin
         >()
         ?.requestPermissions(alert: true, badge: true, sound: true);
-    await _plugin
+    final android = await _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >()
         ?.requestNotificationsPermission();
+    return ios ?? android ?? false;
+  }
+
+  /// Si el vecino ya dio permiso, sin preguntarle.
+  Future<bool> permitidas() async {
+    if (!_listo) return false;
+    try {
+      final ios = await _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >()
+          ?.checkPermissions();
+      if (ios != null) return ios.isEnabled;
+      final android = await _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.areNotificationsEnabled();
+      return android ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Escucha los avisos y notifica los nuevos de la colonia del vecino. La

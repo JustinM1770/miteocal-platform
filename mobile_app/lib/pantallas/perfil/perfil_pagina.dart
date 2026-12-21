@@ -13,10 +13,10 @@ import '../../nucleo/servicios/favoritos.dart';
 import '../../nucleo/servicios/notificaciones.dart';
 import '../../nucleo/tema/modo_tema.dart';
 import '../../nucleo/tema/tema.dart';
-import '../../nucleo/widgets/aviso_privacidad.dart';
 import '../../nucleo/widgets/bento.dart';
 import '../../nucleo/widgets/hoja_confirmar.dart';
 import '../elegir_colonia_pagina.dart';
+import 'acerca_pagina.dart';
 import 'avatar.dart';
 import 'editar_datos_pagina.dart';
 import 'favoritos_pagina.dart';
@@ -47,13 +47,13 @@ class _PerfilPaginaState extends State<PerfilPagina> {
   ).push(MaterialPageRoute<void>(builder: (_) => pagina));
 
   /// Regresa a la raíz y olvida al vecino; la app muestra la bienvenida.
-  Future<void> _salir() async {
+  Future<void> _salir({bool olvidarCuenta = false}) async {
     final sesion = context.read<Sesion>();
     final pestanas = context.read<Pestanas>();
     Navigator.of(context).popUntil((r) => r.isFirst);
     pestanas.ir(Pestanas.inicio);
     // Primero la sesión: nada de las notificaciones debe poder frenarla
-    await sesion.cerrar();
+    await sesion.cerrar(olvidarCuenta: olvidarCuenta);
     Favoritos.instancia.olvidar();
     await Notificaciones.instancia.olvidar();
   }
@@ -104,13 +104,14 @@ class _PerfilPaginaState extends State<PerfilPagina> {
         }
       },
     );
-    if (ok && mounted) await _salir();
+    if (ok && mounted) await _salir(olvidarCuenta: true);
   }
 
   @override
   Widget build(BuildContext context) {
     final perfil = context.watch<Sesion>().perfil;
     final modo = context.watch<ModoTema>();
+    final presentacion = leerPresentacion(context);
     if (perfil == null) return const SizedBox.shrink();
 
     return PantallaBento(
@@ -137,15 +138,15 @@ class _PerfilPaginaState extends State<PerfilPagina> {
           alTocar: () => _abrir(const MisReportesPagina()),
         ),
         const SizedBox(height: 10),
-        _Grupo([
-          _Fila(
+        GrupoAjustes([
+          FilaAjuste(
             LucideIcons.user,
             'Mis datos',
             alTocar: () => _abrir(const EditarDatosPagina()),
           ),
           FutureBuilder<List<Colonia>>(
             future: _colonias,
-            builder: (context, s) => _Fila(
+            builder: (context, s) => FilaAjuste(
               LucideIcons.mapPin,
               'Mi colonia',
               valor: (s.data ?? const <Colonia>[])
@@ -155,35 +156,47 @@ class _PerfilPaginaState extends State<PerfilPagina> {
               alTocar: () => _abrir(const ElegirColoniaPagina()),
             ),
           ),
-          _Fila(
+          FilaAjuste(
             LucideIcons.heart,
             'Mis favoritos',
             alTocar: () => _abrir(const FavoritosPagina()),
           ),
-          _Fila(
+          FilaAjuste(
             LucideIcons.megaphone,
             'Mis publicaciones',
             alTocar: () => _abrir(const MisPublicacionesPagina()),
           ),
-          _Fila(
+          FilaAjuste(
             LucideIcons.bell,
             'Notificaciones',
             alTocar: () => _abrir(const PreferenciasAvisosPagina()),
           ),
           Builder(
-            builder: (fila) => _Fila(
+            builder: (fila) => FilaAjuste(
               Colores.oscuro ? LucideIcons.moon : LucideIcons.sun,
               'Apariencia',
               valor: modo.apariencia.etiqueta,
               alTocar: () => elegirApariencia(fila),
             ),
           ),
-          _Fila(
-            LucideIcons.shieldCheck,
-            'Aviso de privacidad',
-            alTocar: () => mostrarAvisoPrivacidad(context),
+          FilaAjuste(
+            LucideIcons.info,
+            'Acerca de Nodex',
+            valor: 'Privacidad y versión',
+            alTocar: () => _abrir(const AcercaPagina()),
           ),
         ]),
+        if (presentacion != null && presentacion.activo) ...[
+          const SizedBox(height: 12),
+          GrupoAjustes([
+            FilaAjuste(
+              LucideIcons.presentation,
+              'Modo presentación',
+              valor: 'Apagar',
+              alTocar: () => presentacion.cambiar(false),
+            ),
+          ]),
+        ],
         const SizedBox(height: 18),
         _Salida('Cerrar sesión', Colores.textoPrimario, _cerrarSesion),
         _Salida('Eliminar mi cuenta', Colores.peligro, _eliminar),
@@ -285,8 +298,8 @@ class _Salida extends StatelessWidget {
   );
 }
 
-class _Grupo extends StatelessWidget {
-  const _Grupo(this.filas);
+class GrupoAjustes extends StatelessWidget {
+  const GrupoAjustes(this.filas, {super.key});
   final List<Widget> filas;
 
   @override
@@ -296,8 +309,14 @@ class _Grupo extends StatelessWidget {
   );
 }
 
-class _Fila extends StatelessWidget {
-  const _Fila(this.icono, this.titulo, {required this.alTocar, this.valor});
+class FilaAjuste extends StatelessWidget {
+  const FilaAjuste(
+    this.icono,
+    this.titulo, {
+    super.key,
+    required this.alTocar,
+    this.valor,
+  });
 
   final IconData icono;
   final String titulo;

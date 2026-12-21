@@ -426,21 +426,54 @@ class BotonWhatsApp extends StatelessWidget {
   }
 }
 
-/// Estado vacio honesto para listas sin datos todavia.
+/// Estado vacío honesto para listas sin datos todavía. Con [Vacio.error]
+/// dice que no se pudo cargar (en vez de fingir que no hay nada) y ofrece
+/// reintentar.
 class Vacio extends StatelessWidget {
-  const Vacio({super.key, required this.texto});
+  const Vacio({super.key, required this.texto, this.icono})
+    : alReintentar = null;
+
+  const Vacio.error({
+    super.key,
+    this.texto = 'No pudimos cargar esto. Revisa tu conexión.',
+    this.alReintentar,
+  }) : icono = LucideIcons.cloudOff;
+
   final String texto;
+  final IconData? icono;
+  final VoidCallback? alReintentar;
 
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
     return Lateral(
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         decoration: BoxDecoration(
           color: Colores.fondoSutil,
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Text(texto, style: Tipografia.leyenda),
+        child: Row(
+          children: [
+            if (icono != null) ...[
+              Icon(icono, size: 18, color: Colores.textoSecundario),
+              const SizedBox(width: 10),
+            ],
+            Expanded(child: Text(texto, style: Tipografia.leyenda)),
+            if (alReintentar != null)
+              TextButton(
+                onPressed: alReintentar,
+                style: TextButton.styleFrom(
+                  foregroundColor: primary,
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: Text(
+                  'Reintentar',
+                  style: Tipografia.subtitulo.copyWith(color: primary),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -464,7 +497,7 @@ class Cargar<T> extends StatefulWidget {
 }
 
 class _CargarState<T> extends State<Cargar<T>> {
-  late final Future<T> _f = widget.futuro();
+  late Future<T> _f = widget.futuro();
 
   @override
   Widget build(BuildContext context) => FutureBuilder<T>(
@@ -473,6 +506,12 @@ class _CargarState<T> extends State<Cargar<T>> {
       if (s.connectionState == ConnectionState.waiting && !s.hasData) {
         return widget.placeholder ??
             const Lateral(child: ShimmerLista(cantidad: 2));
+      }
+      // Un error no es lo mismo que «no hay nada»
+      if (s.hasError && !s.hasData) {
+        return Vacio.error(
+          alReintentar: () => setState(() => _f = widget.futuro()),
+        );
       }
       return widget.builder(context, s.data);
     },
