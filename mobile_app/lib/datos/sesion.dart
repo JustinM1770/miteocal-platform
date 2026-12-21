@@ -107,7 +107,8 @@ class Sesion extends ChangeNotifier {
   /// la cuenta, para volver a entrar con el número; con [olvidarCuenta]
   /// (al eliminarla) también se borra esa.
   Future<void> cerrar({bool olvidarCuenta = false}) async {
-    final telefono = _perfil?.telefono;
+    final perfil = _perfil;
+    final telefono = perfil?.telefono;
     _perfil = null;
     _municipioId = null;
     notifyListeners();
@@ -115,8 +116,12 @@ class Sesion extends ChangeNotifier {
     for (final clave in prefs.getKeys()) {
       if (!_delTelefono.contains(clave)) await prefs.remove(clave);
     }
-    if (olvidarCuenta && telefono != null) {
-      final cuentas = _leerCuentas(prefs)..remove(telefono);
+    if (perfil != null && telefono != null) {
+      // Perfiles de antes de que existieran las cuentas: se guardan al salir
+      final cuentas = _leerCuentas(prefs);
+      olvidarCuenta
+          ? cuentas.remove(telefono)
+          : cuentas[telefono] = perfil.aMapa();
       await prefs.setString(_claveCuentas, jsonEncode(cuentas));
     }
   }

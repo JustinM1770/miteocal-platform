@@ -46,6 +46,18 @@ void main() {
       expect(prefs.getBool('mayor_de_edad'), isNull);
     });
 
+    test('un perfil de antes de las cuentas se guarda al salir', () async {
+      SharedPreferences.setMockInitialValues({
+        'perfil':
+            '{"uid":"u1","nombre":"Ana Martínez López",'
+            '"telefono":"3461234567","direccion":"","colonia":"x"}',
+      });
+      final s = Sesion();
+      await s.cargar();
+      await s.cerrar();
+      expect((await s.buscarCuenta('3461234567'))?.uid, 'u1');
+    });
+
     test('eliminar la cuenta la olvida también', () async {
       final s = Sesion();
       await s.guardar(ana);
