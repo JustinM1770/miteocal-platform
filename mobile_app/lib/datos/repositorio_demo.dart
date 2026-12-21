@@ -13,11 +13,13 @@ import 'modelos/contenido.dart';
 import 'modelos/encuesta.dart';
 import 'modelos/municipio.dart';
 import 'modelos/noticia.dart';
+import 'modelos/pedido.dart';
 import 'modelos/perfil.dart';
 import 'modelos/propuesta.dart';
 import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
 import 'repositorio.dart';
+import 'catalogo_tiendas.dart';
 import 'simulador_camion.dart';
 
 /// Datos de ejemplo de Teocaltiche para correr la app sin Firebase.
@@ -681,6 +683,9 @@ class RepositorioDemo implements Repositorio {
       lugar: 'Parroquia de San Miguel Arcángel',
     ),
   ]);
+
+  @override
+  Future<List<Tienda>> tiendasEnLinea() => _tras(tiendasDeEjemplo);
 
   @override
   Future<List<Regalo>> regalos() => _tras(regalosDeEjemplo);

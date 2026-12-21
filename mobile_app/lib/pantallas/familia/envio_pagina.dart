@@ -153,6 +153,10 @@ class _EnvioPaginaState extends State<EnvioPagina> {
           const SizedBox(height: 10),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 300),
+            layoutBuilder: (actual, previos) => Stack(
+              alignment: Alignment.topLeft,
+              children: [...previos, ?actual],
+            ),
             child: Text(
               _titulo,
               key: ValueKey(_paso),

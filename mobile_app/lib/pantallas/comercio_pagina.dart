@@ -15,6 +15,7 @@ import 'comercio/anuncio_pagina.dart';
 import 'comercio/destacados.dart';
 import 'comercio/negocio_pagina.dart';
 import 'inicio/widgets/carrusel_noticias.dart' show haceCuanto;
+import 'pedidos/pide_a_domicilio.dart';
 import 'publicar/publicar_pagina.dart';
 
 /// 03 · Comercio y Empleo
@@ -167,6 +168,11 @@ class _ComercioPaginaState extends State<ComercioPagina> {
                     ),
                   ),
                 ),
+              ],
+              // Pedir en línea: lo primero para quien abre sin buscar
+              if (q.isEmpty && _filtro == 'Todos') ...[
+                const SizedBox(height: 20),
+                PideADomicilio(key: ValueKey('pedidos-$_vuelta')),
               ],
               // Quien busca o filtra quiere resultados, no anuncios
               if (destacados.isNotEmpty && q.isEmpty && _filtro == 'Todos') ...[

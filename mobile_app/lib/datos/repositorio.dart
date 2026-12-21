@@ -6,6 +6,7 @@ import 'modelos/contenido.dart';
 import 'modelos/encuesta.dart';
 import 'modelos/municipio.dart';
 import 'modelos/noticia.dart';
+import 'modelos/pedido.dart';
 import 'modelos/perfil.dart';
 import 'modelos/propuesta.dart';
 import 'modelos/regalo.dart';
@@ -80,6 +81,9 @@ abstract class Repositorio {
 
   // ── 03 · Comercio y empleo (06 usa los que envian al extranjero)
   Future<List<Comercio>> comercios();
+
+  /// Negocios que reciben pedidos desde la app (los opera qboard.mx).
+  Future<List<Tienda>> tiendasEnLinea();
 
   /// Solo los que pagan por aparecer primero.
   Future<List<Comercio>> destacados();

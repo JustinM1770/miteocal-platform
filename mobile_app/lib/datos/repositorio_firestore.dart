@@ -17,11 +17,13 @@ import 'modelos/contenido.dart';
 import 'modelos/encuesta.dart';
 import 'modelos/municipio.dart';
 import 'modelos/noticia.dart';
+import 'modelos/pedido.dart';
 import 'modelos/perfil.dart';
 import 'modelos/propuesta.dart';
 import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
 import 'repositorio.dart';
+import 'catalogo_tiendas.dart';
 import 'repositorio_demo.dart';
 import 'simulador_camion.dart';
 
@@ -497,6 +499,11 @@ class RepositorioFirestore implements Repositorio {
     final q = await _raiz.collection(nombre).limit(max).get();
     return q.docs.map((d) => crear(d.id, d.data())).toList();
   }
+
+  /// TODO(qboard): el catálogo real sale de la API de qboard.mx; mientras,
+  /// los negocios de ejemplo (todos los de qboard son simulados hoy).
+  @override
+  Future<List<Tienda>> tiendasEnLinea() async => tiendasDeEjemplo;
 
   /// Mientras el municipio no carga regalos propios (o las reglas aún no
   /// abren la colección), se muestra el catálogo de ejemplo: el pago es
