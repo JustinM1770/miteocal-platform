@@ -15,6 +15,7 @@ import 'modelos/municipio.dart';
 import 'modelos/noticia.dart';
 import 'modelos/perfil.dart';
 import 'modelos/propuesta.dart';
+import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
 import 'repositorio.dart';
 import 'simulador_camion.dart';
@@ -680,6 +681,91 @@ class RepositorioDemo implements Repositorio {
       lugar: 'Parroquia de San Miguel Arcángel',
     ),
   ]);
+
+  @override
+  Future<List<Regalo>> regalos() => _tras(_regalos);
+
+  // Negocios de ejemplo para la demo
+  static const _regalos = [
+    Regalo(
+      id: 'r1',
+      nombre: 'Ramo de 24 rosas',
+      negocio: 'Florería Primavera',
+      detalle: 'Con follaje y moño · plaza principal',
+      mxn: 690,
+      categoria: 'Flores',
+      color: 0xFFDE5D6F,
+      opciones: {
+        'Color': ['Rojas', 'Rosas', 'Blancas'],
+      },
+      festivo: true,
+    ),
+    Regalo(
+      id: 'r2',
+      nombre: 'Pastel tres leches',
+      negocio: 'Pastelería La Esperanza',
+      detalle: '20 personas · calle Hidalgo',
+      mxn: 525,
+      categoria: 'Pasteles',
+      color: 0xFFECB87E,
+      opciones: {
+        'Sabor': ['Fresa', 'Durazno', 'Chocolate'],
+      },
+      festivo: true,
+    ),
+    Regalo(
+      id: 'r3',
+      nombre: 'Despensa completa',
+      negocio: 'Abarrotes Don Chuy',
+      detalle: 'Arroz, frijol, aceite, azúcar, café y 13 cosas más',
+      mxn: 995,
+      categoria: 'Despensa',
+      color: 0xFF72A867,
+      dedicatoria: false,
+    ),
+    Regalo(
+      id: 'r4',
+      nombre: 'Birria para 6',
+      negocio: 'Birriería El Güero',
+      detalle: '1.5 kg con consomé y tortillas',
+      mxn: 760,
+      categoria: 'Comida',
+      color: 0xFFB25B3A,
+      opciones: {
+        'Carne': ['Res', 'Chivo'],
+      },
+    ),
+    Regalo(
+      id: 'r5',
+      nombre: 'Girasoles en jarrón',
+      negocio: 'Florería Primavera',
+      detalle: '12 girasoles · el jarrón se queda',
+      mxn: 450,
+      categoria: 'Flores',
+      color: 0xFFE9B949,
+      festivo: true,
+    ),
+    Regalo(
+      id: 'r6',
+      nombre: 'Pastel de chocolate',
+      negocio: 'Pastelería La Esperanza',
+      detalle: '15 personas · calle Hidalgo',
+      mxn: 480,
+      categoria: 'Pasteles',
+      color: 0xFF7B4B3A,
+      festivo: true,
+    ),
+    Regalo(
+      id: 'r7',
+      nombre: 'Pozole para 4',
+      negocio: 'Cocina Doña Mary',
+      detalle: 'Rojo, con tostadas · solo fines de semana',
+      mxn: 380,
+      categoria: 'Comida',
+      color: 0xFFC2452D,
+      disponible: false,
+    ),
+  ];
 
   static const _comercios = [
     Comercio(

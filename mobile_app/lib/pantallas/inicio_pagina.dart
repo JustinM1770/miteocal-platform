@@ -26,6 +26,7 @@ import 'inicio/widgets/banner_alerta.dart';
 import 'inicio/widgets/hero_agua.dart';
 import 'inicio/widgets/tarjeta_encuesta.dart';
 import 'inicio/widgets/tarjetas_hoy.dart';
+import 'familia/tarjeta_familia.dart';
 import 'perfil/avatar.dart';
 import 'perfil/perfil_pagina.dart';
 
@@ -330,6 +331,13 @@ class _InicioPaginaState extends State<InicioPagina> {
                       if (a.esAlerta) a,
                   ],
                 ),
+
+                // ── Paisano: mandarle algo a la familia
+                if ((perfil?.vivoFuera ?? false) && activo(Modulo.paisanos))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: TarjetaFamilia(municipio: municipio?.nombre ?? ''),
+                  ),
 
                 // ── Agua
                 if (activo(Modulo.agua))

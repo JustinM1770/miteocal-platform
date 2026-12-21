@@ -8,6 +8,7 @@ import 'modelos/municipio.dart';
 import 'modelos/noticia.dart';
 import 'modelos/perfil.dart';
 import 'modelos/propuesta.dart';
+import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
 
 /// Cual municipio atiende este build. Es el unico valor de arranque que la
@@ -127,6 +128,10 @@ abstract class Repositorio {
   Future<Transmision?> transmisionEnVivo();
   Future<ComunidadPaisana?> comunidadPaisana();
   Future<List<TramitePaisano>> tramitesPaisanos();
+
+  /// «Mándale a tu familia»: lo que los negocios del pueblo venden para
+  /// entregar a la familia del paisano. El pago es simulado.
+  Future<List<Regalo>> regalos();
 
   // ── 13 · Agua (detalle del dia y cortes)
   /// Qué ha pasado hoy con el agua de esa colonia (su pozo o todo el municipio).

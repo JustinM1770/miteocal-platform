@@ -19,6 +19,7 @@ import 'modelos/municipio.dart';
 import 'modelos/noticia.dart';
 import 'modelos/perfil.dart';
 import 'modelos/propuesta.dart';
+import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
 import 'repositorio.dart';
 import 'simulador_camion.dart';
@@ -494,6 +495,15 @@ class RepositorioFirestore implements Repositorio {
   }) async {
     final q = await _raiz.collection(nombre).limit(max).get();
     return q.docs.map((d) => crear(d.id, d.data())).toList();
+  }
+
+  @override
+  Future<List<Regalo>> regalos() async {
+    final q = await _raiz.collection('regalos').limit(200).get();
+    return [
+      for (final d in q.docs)
+        if (d.data()['activo'] != false) Regalo.desdeMapa(d.id, d.data()),
+    ];
   }
 
   @override

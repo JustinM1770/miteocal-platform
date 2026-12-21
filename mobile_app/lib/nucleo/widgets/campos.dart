@@ -42,7 +42,11 @@ class Entrada extends StatelessWidget {
     this.alCambiar,
     this.autocompletar,
     this.enfocar = false,
+    this.sobreFondo = false,
   });
+
+  /// Sobre el fondo gris de la pantalla (no en una tarjeta): campo blanco.
+  final bool sobreFondo;
 
   final TextEditingController controlador;
   final String? pista;
@@ -90,7 +94,7 @@ class Entrada extends StatelessWidget {
           color: Colores.textoSecundario,
         ),
         filled: true,
-        fillColor: Colores.fondoSutil,
+        fillColor: sobreFondo ? Colores.fondoTarjeta : Colores.fondoSutil,
         contentPadding: const EdgeInsets.all(14),
         prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
         prefixIcon: icono != null

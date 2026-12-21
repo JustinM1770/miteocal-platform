@@ -7,6 +7,7 @@ import '../../datos/modelos/contenido.dart';
 import '../../datos/repositorio.dart';
 import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/comunes.dart';
+import '../familia/tienda_familia_pagina.dart';
 
 /// 06 · Paisanos (Hijos Ausentes): transmision en vivo, tramites a
 /// distancia y negocios que envian a la familia.
@@ -111,16 +112,12 @@ class _PaisanosPaginaState extends State<PaisanosPagina> {
               children: [
                 const TituloSeccion(titulo: 'Envía a tu familia'),
                 const SizedBox(height: 14),
-                if (envian.isEmpty)
-                  const Vacio(
-                    texto:
-                        'Pronto verás aquí negocios que entregan a tu familia.',
-                  )
-                else
-                  for (final c in envian) ...[
-                    Lateral(child: _NegocioEnvio(comercio: c)),
-                    const SizedBox(height: 10),
-                  ],
+                Lateral(child: _AbrirTienda(municipio: m)),
+                const SizedBox(height: 10),
+                for (final c in envian) ...[
+                  Lateral(child: _NegocioEnvio(comercio: c)),
+                  const SizedBox(height: 10),
+                ],
               ],
             );
           },
@@ -375,6 +372,58 @@ class _NegocioEnvio extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Entrada a «Mándale algo»: regalos con pago y foto de entrega.
+class _AbrirTienda extends StatelessWidget {
+  const _AbrirTienda({required this.municipio});
+
+  final String municipio;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return TarjetaBorde(
+      relleno: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      alTocar: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => TiendaFamiliaPagina(municipio: municipio),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: primary,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(LucideIcons.gift, size: 20, color: Colors.white),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Mándale algo', style: Tipografia.cuerpo),
+                const SizedBox(height: 2),
+                Text(
+                  'Flores, pasteles y despensa, con foto de entrega.',
+                  style: Tipografia.micro,
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            LucideIcons.chevronRight,
+            size: 18,
+            color: Colores.textoSecundario,
+          ),
         ],
       ),
     );
