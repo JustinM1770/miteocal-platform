@@ -374,7 +374,7 @@ class _HojaProductoState extends State<_HojaProducto> {
                   etiqueta: 'Nota para el negocio (opcional)',
                   child: Entrada(
                     controlador: _nota,
-                    pista: 'Sin cebolla, bien dorada…',
+                    pista: pistaDeNota(widget.producto),
                     capitalizacion: TextCapitalization.sentences,
                   ),
                 ),
@@ -483,4 +483,23 @@ class Contador extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ejemplo de nota que tenga sentido para lo que se está pidiendo: a un agua
+/// no se le pide «sin cebolla».
+String pistaDeNota(Producto p) {
+  final s = '${p.seccion} ${p.nombre}'.toLowerCase();
+  const pistas = {
+    'Con poco hielo, sin popote…': ['agua', 'bebida', 'refresco', 'horchata'],
+    'Sin azúcar, bien caliente…': ['café', 'cafe', 'frapp', 'latte'],
+    'De las recién hechas…': ['pan', 'concha', 'pastel'],
+    'Bien dorada, cortada en cuadritos…': ['pizza'],
+    'Sin cebolla, salsa aparte…': ['taco', 'quesadilla', 'birria'],
+    'Salsa aparte…': ['acompañar', 'alitas', 'papas'],
+    'Si no hay, me lo cambian por…': ['básicos', 'basicos', 'abarrote'],
+  };
+  for (final e in pistas.entries) {
+    if (e.value.any(s.contains)) return e.key;
+  }
+  return 'Algo que deba saber el negocio…';
 }

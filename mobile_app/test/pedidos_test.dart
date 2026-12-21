@@ -66,6 +66,21 @@ void main() {
       );
     });
 
+    test('el agua fresca se elige por sabor y tamaño', () {
+      final agua = tienda('t-tacos').producto('tc5')!;
+      expect(agua.eleccionInicial, {
+        'Sabor': 'Jamaica',
+        'Tamaño': 'Medio litro',
+      });
+      expect(agua.precioCon(agua.eleccionInicial), 20);
+      expect(
+        agua.precioCon({'Sabor': 'Horchata', 'Tamaño': 'Litro y medio'}),
+        40,
+      );
+      expect(pistaDeNota(agua), isNot(contains('cebolla')));
+      expect(pistaDeNota(pepperoni), contains('dorada'));
+    });
+
     test('lo mismo con lo mismo elegido se junta en un renglón', () {
       final c = Carrito.instancia;
       final grande = Linea(

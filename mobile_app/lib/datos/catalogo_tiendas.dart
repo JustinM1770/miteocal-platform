@@ -82,9 +82,11 @@ const tiendasDeEjemplo = [
       ),
       Producto(
         id: 'pz8',
-        nombre: 'Agua de horchata 1 L',
-        mxn: 35,
+        nombre: 'Agua fresca',
+        mxn: 22,
+        descripcion: 'Hecha en la casa, del día.',
         seccion: 'Bebidas',
+        grupos: [_saborAgua, _tamanoAgua],
       ),
     ],
   ),
@@ -129,9 +131,11 @@ const tiendasDeEjemplo = [
       ),
       Producto(
         id: 'tc5',
-        nombre: 'Agua de jamaica 1 L',
-        mxn: 30,
+        nombre: 'Agua fresca',
+        mxn: 20,
+        descripcion: 'Hecha en la casa, del día.',
         seccion: 'Bebidas',
+        grupos: [_saborAgua, _tamanoAgua],
       ),
     ],
   ),
@@ -241,6 +245,18 @@ const _orilla = GrupoOpciones('Orilla', [
 const _tortilla = GrupoOpciones('Tortilla', [
   Opcion('Maíz'),
   Opcion('Harina', 10),
+]);
+
+const _saborAgua = GrupoOpciones('Sabor', [
+  Opcion('Jamaica'),
+  Opcion('Horchata'),
+  Opcion('Limón con chía'),
+]);
+
+const _tamanoAgua = GrupoOpciones('Tamaño', [
+  Opcion('Medio litro'),
+  Opcion('1 litro', 10),
+  Opcion('Litro y medio', 20),
 ]);
 
 const _tamanoCafe = GrupoOpciones('Tamaño', [
