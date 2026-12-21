@@ -6,10 +6,9 @@ import '../../datos/modelos/municipio.dart';
 import '../../datos/repositorio.dart';
 import '../../nucleo/animacion/movimiento.dart';
 import '../../nucleo/tema/tema.dart';
+import '../../nucleo/widgets/arranque_animado.dart';
 import '../../nucleo/widgets/botones.dart';
-import 'datos_pagina.dart';
-import 'entrar_pagina.dart';
-import 'flujo_registro.dart';
+import 'registro_pasos.dart';
 
 /// 09 · Bienvenida: cuatro láminas que avanzan solas, como historias.
 ///
@@ -42,13 +41,24 @@ class _BienvenidaPaginaState extends State<BienvenidaPagina>
     super.didChangeDependencies();
     // Con «Reducir movimiento» no avanza sola
     final quieto = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (!quieto && !_reloj.isAnimating && _actual < _total - 1) {
+    if (quieto) return;
+    // Mientras el logo del splash viene volando, las láminas esperan
+    if (DestinoLogo.enVuelo.value) {
+      DestinoLogo.enVuelo.addListener(_alAterrizar);
+    } else if (!_reloj.isAnimating && _actual < _total - 1) {
       _reloj.forward(from: 0);
     }
   }
 
+  void _alAterrizar() {
+    if (DestinoLogo.enVuelo.value) return;
+    DestinoLogo.enVuelo.removeListener(_alAterrizar);
+    if (mounted && _actual == 0) _reloj.forward(from: 0);
+  }
+
   @override
   void dispose() {
+    DestinoLogo.enVuelo.removeListener(_alAterrizar);
     _reloj.dispose();
     _paginas.dispose();
     super.dispose();
@@ -81,52 +91,33 @@ class _BienvenidaPaginaState extends State<BienvenidaPagina>
   /// Pausa las láminas mientras está en otra pantalla y sigue al volver.
   Future<void> _abrir(Widget pagina) async {
     _reloj.stop();
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => pagina));
+    await Navigator.of(context).push(rutaRegistro<void>(pagina));
     if (mounted && _actual < _total - 1) _reloj.forward();
   }
 
-  void _crear() => _abrir(DatosPagina(borrador: BorradorRegistro()));
+  void _crear() => _abrir(const PasosRegistro());
 
-  void _entrar() => _abrir(const EntrarPagina());
+  void _entrar() => _abrir(const PasosRegistro(entrar: true));
 
   @override
   Widget build(BuildContext context) {
-    final nombre = StreamBuilder<Municipio?>(
-      stream: context.read<Repositorio>().municipio(),
-      builder: (_, s) => Text(
-        s.data?.nombre ?? '',
-        style: Tipografia.cuerpo.copyWith(color: Colores.textoSecundario),
-      ),
-    );
-
     final laminas = <Widget>[
-      _Lamina(
-        controlador: _paginas,
-        indice: 0,
-        ilustracion: const _Marca(),
-        titulo: 'Lo que pasa en tu colonia, antes de que te afecte.',
-        encabezado: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Nodex', style: Tipografia.display),
-            const SizedBox(height: 2),
-            nombre,
-          ],
+      StreamBuilder<Municipio?>(
+        stream: context.read<Repositorio>().municipio(),
+        builder: (_, s) => _LaminaMunicipio(
+          controlador: _paginas,
+          nombre: s.data?.nombre ?? '',
+          estado: s.data?.estado ?? '',
         ),
       ),
       _Lamina(
         controlador: _paginas,
         indice: 1,
-        ilustracion: const _Fichas([
-          (LucideIcons.droplet, 'Agua', 'Vuelve hoy a las 14:00', null),
-          (LucideIcons.truck, 'Basura', 'Pasa mañana a las 7:00', null),
-        ]),
-        titulo: 'Agua y basura, a la hora',
+        ilustracion: const _Resumen(),
+        titulo: 'Agua, basura y avisos, a la hora',
         detalle:
-            'Sabe cuándo vuelve el agua y a qué hora pasa el camión por '
-            'tu calle.',
+            'Sabe cuándo vuelve el agua, por dónde va el camión y qué pasa '
+            'en tu calle.',
       ),
       _Lamina(
         controlador: _paginas,
@@ -252,7 +243,6 @@ class _Lamina extends StatelessWidget {
     required this.ilustracion,
     required this.titulo,
     this.detalle,
-    this.encabezado,
   });
 
   final PageController controlador;
@@ -260,7 +250,6 @@ class _Lamina extends StatelessWidget {
   final Widget ilustracion;
   final String titulo;
   final String? detalle;
-  final Widget? encabezado;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -287,16 +276,7 @@ class _Lamina extends StatelessWidget {
                 ),
               ),
             ),
-            if (encabezado != null) ...[
-              encabezado!,
-              const SizedBox(height: 14),
-            ],
-            Text(
-              titulo,
-              style: encabezado != null
-                  ? Tipografia.titulo.copyWith(color: Colores.textoSecundario)
-                  : Tipografia.tituloPantalla,
-            ),
+            Text(titulo, style: Tipografia.tituloPantalla),
             if (detalle != null) ...[
               const SizedBox(height: 10),
               Text(
@@ -314,69 +294,470 @@ class _Lamina extends StatelessWidget {
   );
 }
 
-/// El ícono de la app: aparece con resorte y respira despacio.
-class _Marca extends StatefulWidget {
-  const _Marca();
+/// Primera lámina: el logo del municipio, su nombre y para qué sirve.
+///
+/// El logo es el destino del splash: aquí se registra su lugar en pantalla
+/// y se esconde mientras el del splash viene volando (ver ArranqueAnimado).
+/// Los textos entran cuando el logo aterriza.
+class _LaminaMunicipio extends StatefulWidget {
+  const _LaminaMunicipio({
+    required this.controlador,
+    required this.nombre,
+    required this.estado,
+  });
+
+  final PageController controlador;
+  final String nombre;
+  final String estado;
+
+  static const tamLogo = 104.0;
 
   @override
-  State<_Marca> createState() => _MarcaState();
+  State<_LaminaMunicipio> createState() => _LaminaMunicipioState();
 }
 
-class _MarcaState extends State<_Marca> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 3200),
-  );
+class _LaminaMunicipioState extends State<_LaminaMunicipio> {
+  final _llave = GlobalKey();
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final quieto = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (!quieto && !_c.isAnimating) _c.repeat(reverse: true);
+  void initState() {
+    super.initState();
+    if (DestinoLogo.enVuelo.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _registrar());
+    }
+  }
+
+  void _registrar() {
+    final caja = _llave.currentContext?.findRenderObject() as RenderBox?;
+    if (!mounted || caja == null || !caja.hasSize) return;
+    DestinoLogo.rect.value = caja.localToGlobal(Offset.zero) & caja.size;
   }
 
   @override
   void dispose() {
-    _c.dispose();
+    DestinoLogo.rect.value = null;
     super.dispose();
   }
 
   @override
+  Widget build(BuildContext context) {
+    final lugar = [
+      if (widget.estado.isNotEmpty) widget.estado,
+      'con Nodex',
+    ].join(' · ');
+    return ValueListenableBuilder<bool>(
+      valueListenable: DestinoLogo.enVuelo,
+      builder: (context, volando, _) => AnimatedBuilder(
+        animation: widget.controlador,
+        builder: (context, _) {
+          final c = widget.controlador;
+          final pagina = c.hasClients && c.position.haveDimensions
+              ? c.page ?? 0
+              : 0.0;
+          final d = pagina.clamp(-1.0, 1.0);
+          final ancho = MediaQuery.sizeOf(context).width;
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Transform.translate(
+                    offset: Offset(d * ancho * 0.5, 0),
+                    child: Opacity(
+                      opacity: (1 - d.abs() * 1.2).clamp(0, 1),
+                      child: Center(
+                        child: Opacity(
+                          // El del splash está encima hasta que aterriza
+                          opacity: volando ? 0 : 1,
+                          child: KeyedSubtree(
+                            key: _llave,
+                            child: const LogoMunicipio(
+                              tam: _LaminaMunicipio.tamLogo,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                _Entrar(
+                  listo: !volando,
+                  indice: 0,
+                  child: Text(widget.nombre, style: Tipografia.display),
+                ),
+                const SizedBox(height: 2),
+                _Entrar(
+                  listo: !volando,
+                  indice: 1,
+                  child: Text(
+                    lugar,
+                    style: Tipografia.cuerpo.copyWith(
+                      color: Colores.textoSecundario,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _Entrar(
+                  listo: !volando,
+                  indice: 2,
+                  child: Text(
+                    'Lo que pasa en tu colonia, antes de que te afecte.',
+                    style: Tipografia.titulo.copyWith(
+                      color: Colores.textoSecundario,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Sube y aparece cuando [listo], escalonado por [indice].
+class _Entrar extends StatelessWidget {
+  const _Entrar({
+    required this.listo,
+    required this.indice,
+    required this.child,
+  });
+
+  final bool listo;
+  final int indice;
+  final Widget child;
+
+  @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: const Duration(milliseconds: 800),
-    curve: curvaResorte,
+    tween: Tween(end: listo ? 1 : 0),
+    duration: Duration(milliseconds: 460 + 70 * indice),
+    curve: Interval(
+      0.14 * indice / (1 + 0.15 * indice),
+      1,
+      curve: const Cubic(0.16, 1, 0.3, 1),
+    ),
     builder: (_, t, hijo) => Opacity(
       opacity: t.clamp(0, 1),
-      child: Transform.scale(scale: 0.7 + 0.3 * t, child: hijo),
+      child: Transform.translate(offset: Offset(0, 14 * (1 - t)), child: hijo),
     ),
-    child: AnimatedBuilder(
-      animation: _c,
-      builder: (_, hijo) => Transform.scale(
-        scale: 1 + 0.03 * Curves.easeInOut.transform(_c.value),
-        child: hijo,
-      ),
-      child: Container(
-        width: 132,
-        height: 132,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(30),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 40,
-              offset: const Offset(0, 18),
+    child: child,
+  );
+}
+
+/// Segunda lámina: un vistazo a Inicio. Una notificación cae de arriba,
+/// luego el agua, basura y alerta, y el camión avanzando por las calles.
+class _Resumen extends StatelessWidget {
+  const _Resumen();
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return SizedBox(
+      width: 300,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // La notificación, como llega al teléfono
+          Aparecer(
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colores.fondoTarjeta,
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      color: Colores.fondoSutil,
+                      padding: const EdgeInsets.all(4),
+                      child: const LogoMunicipio(tam: 24),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Ya hay agua en tu colonia',
+                          style: Tipografia.subtitulo,
+                        ),
+                        Text(
+                          'Volvió a las 14:00 · ahora',
+                          style: Tipografia.micro,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Image.asset(
-          'assets/imagenes/nodex-icono.png',
-          semanticLabel: 'Nodex',
-        ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Aparecer(
+                  indice: 2,
+                  child: Container(
+                    height: 132,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: primary,
+                      borderRadius: BorderRadius.circular(Medidas.radioTarjeta),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          LucideIcons.droplet,
+                          size: 18,
+                          color: Colores.textoInverso,
+                        ),
+                        const Spacer(),
+                        Text(
+                          'AGUA',
+                          style: Tipografia.etiqueta.copyWith(
+                            color: Colores.textoInverso.withValues(alpha: 0.75),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Hoy, 14:00',
+                          style: Tipografia.titulo.copyWith(
+                            color: Colores.textoInverso,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  children: [
+                    Aparecer(
+                      indice: 3,
+                      child: _Mini(
+                        icono: LucideIcons.truck,
+                        kicker: 'Basura',
+                        texto: 'Mañana 7:00',
+                        color: primary,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Aparecer(
+                      indice: 4,
+                      child: _Mini(
+                        icono: LucideIcons.siren,
+                        kicker: 'Alerta',
+                        texto: 'Calor 38 °C',
+                        color: Colores.aviso,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Aparecer(indice: 5, child: _CamionEnVivo()),
+        ],
       ),
+    );
+  }
+}
+
+class _Mini extends StatelessWidget {
+  const _Mini({
+    required this.icono,
+    required this.kicker,
+    required this.texto,
+    required this.color,
+  });
+
+  final IconData icono;
+  final String kicker;
+  final String texto;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 61,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    decoration: BoxDecoration(
+      color: Colores.fondoSutil,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Row(
+      children: [
+        Icon(icono, size: 17, color: color),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                kicker.toUpperCase(),
+                style: Tipografia.etiqueta.copyWith(color: color),
+              ),
+              Text(
+                texto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Tipografia.subtitulo,
+              ),
+            ],
+          ),
+        ),
+      ],
     ),
   );
+}
+
+/// El camión de la basura avanzando por las calles hasta la tuya.
+class _CamionEnVivo extends StatelessWidget {
+  const _CamionEnVivo();
+
+  static const _calles = ['Juárez', 'Hidalgo', 'Morelos', 'Tu calle'];
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: BoxDecoration(
+        color: Colores.fondoSutil,
+        borderRadius: BorderRadius.circular(Medidas.radioTarjeta),
+      ),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 3400),
+        curve: Curves.easeInOutCubic,
+        builder: (context, t, _) {
+          final minutos = (12 - 8 * t).round();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: Colores.exito,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'CAMIÓN EN VIVO',
+                    style: Tipografia.etiqueta.copyWith(color: primary),
+                  ),
+                  const Spacer(),
+                  Text('$minutos min', style: Tipografia.subtitulo),
+                ],
+              ),
+              const SizedBox(height: 12),
+              LayoutBuilder(
+                builder: (context, c) {
+                  final ancho = c.maxWidth;
+                  return SizedBox(
+                    height: 34,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned(
+                          left: 4,
+                          right: 4,
+                          top: 9,
+                          child: Container(height: 3, color: Colores.borde),
+                        ),
+                        Positioned(
+                          left: 4,
+                          top: 9,
+                          child: Container(
+                            height: 3,
+                            width: (ancho - 8) * (0.08 + 0.6 * t),
+                            color: primary,
+                          ),
+                        ),
+                        for (var i = 0; i < _calles.length; i++)
+                          Positioned(
+                            left:
+                                (ancho - 8) * i / (_calles.length - 1) -
+                                (i == 0
+                                    ? 0
+                                    : i == _calles.length - 1
+                                    ? 46
+                                    : 22),
+                            top: 18,
+                            child: SizedBox(
+                              width: 52,
+                              child: Text(
+                                _calles[i],
+                                textAlign: i == 0
+                                    ? TextAlign.left
+                                    : i == _calles.length - 1
+                                    ? TextAlign.right
+                                    : TextAlign.center,
+                                style: Tipografia.micro.copyWith(
+                                  color: i == _calles.length - 1
+                                      ? Colores.textoPrimario
+                                      : null,
+                                ),
+                              ),
+                            ),
+                          ),
+                        Positioned(
+                          left: (ancho - 8) * (0.08 + 0.6 * t) - 6,
+                          top: 0,
+                          child: Container(
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: primary,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colores.fondoTarjeta,
+                                width: 2,
+                              ),
+                            ),
+                            child: const Icon(
+                              LucideIcons.truck,
+                              size: 10,
+                              color: Colores.textoInverso,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 /// Fichas de ejemplo, como se ven en Inicio. Entran escalonadas.

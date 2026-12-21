@@ -10,16 +10,21 @@ import '../../datos/sesion.dart';
 import '../../nucleo/servicios/ubicacion.dart';
 import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/botones.dart';
+import '../../nucleo/animacion/movimiento.dart';
 import '../../nucleo/widgets/campos.dart';
 import '../../nucleo/widgets/hoja_colonias.dart';
 import '../../nucleo/widgets/mapa.dart';
 import 'flujo_registro.dart';
 import 'permisos_pagina.dart';
+import 'registro_pasos.dart';
+import 'ubicacion_pagina.dart';
 
-/// 12 · Colonia detectada
+/// E8 · Tu colonia: el mapa ocupa toda la pantalla y abajo una hoja con la
+/// colonia, la dirección (opcional) y «Es mi colonia».
 ///
-/// Con GPS dentro del municipio propone la colonia mas cercana. Si el vecino
-/// no dio ubicacion (o esta fuera, por ejemplo un paisano), se la pide.
+/// Si el teléfono ya dio permiso de ubicación se detecta sola; si no, se
+/// ofrece «Usar mi ubicación» (abre el ajuste del pin, E8b) o elegirla de la
+/// lista. Un paisano fuera del municipio también la elige de la lista.
 class ColoniaPagina extends StatefulWidget {
   const ColoniaPagina({super.key, required this.borrador});
 
@@ -35,6 +40,9 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
   bool _detectada = false;
   bool _cargando = true;
   bool _guardando = false;
+  late final _direccion = TextEditingController(
+    text: widget.borrador.direccion,
+  );
 
   @override
   void initState() {
@@ -42,9 +50,24 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
     _cargar();
   }
 
+  @override
+  void dispose() {
+    _direccion.dispose();
+    super.dispose();
+  }
+
   Future<void> _cargar() async {
     final colonias = await context.read<Repositorio>().colonias();
-    final punto = widget.borrador.punto;
+    var punto = widget.borrador.punto;
+    // Con permiso ya dado, se busca sin preguntar nada
+    final permitida = await Ubicacion.permitida().timeout(
+      const Duration(milliseconds: 1500),
+      onTimeout: () => false,
+    );
+    if (punto == null && permitida) {
+      punto = await Ubicacion.actual();
+      widget.borrador.punto = punto;
+    }
     final cercana = punto == null
         ? null
         : Ubicacion.coloniaCercana(punto, colonias);
@@ -55,6 +78,30 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
       _detectada = cercana != null;
       _cargando = false;
     });
+    if (punto != null && _direccion.text.isEmpty) {
+      final d = await direccionDe(LatLng(punto.lat, punto.lng));
+      if (mounted && d != null && _direccion.text.isEmpty) {
+        setState(() => _direccion.text = d);
+      }
+    }
+  }
+
+  Future<void> _ajustar() async {
+    final r = await Navigator.of(context).push<UbicacionElegida>(
+      rutaRegistro(
+        UbicacionPagina(inicio: widget.borrador.punto, colonias: _colonias),
+      ),
+    );
+    if (r == null || !mounted) return;
+    widget.borrador.punto = r.punto;
+    setState(() {
+      if (r.direccion != null) _direccion.text = r.direccion!;
+      if (r.colonia != null) {
+        _colonia = r.colonia;
+        _detectada = true;
+      }
+    });
+    if (r.colonia == null) await _cambiar();
   }
 
   Future<void> _cambiar() async {
@@ -74,8 +121,9 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
   Future<void> _entrar() async {
     final c = _colonia;
     if (c == null) return;
+    FocusScope.of(context).unfocus();
     setState(() => _guardando = true);
-    final b = widget.borrador;
+    final b = widget.borrador..direccion = _direccion.text.trim();
     await terminarRegistro(
       context,
       Perfil(
@@ -93,105 +141,276 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
 
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
     final c = _colonia;
-    final direccion = widget.borrador.direccion;
+    final p = widget.borrador.punto;
+    final centro = c != null && c.tieneCentro
+        ? LatLng(c.lat!, c.lng!)
+        : p != null
+        ? LatLng(p.lat, p.lng)
+        : centroMunicipio;
+    final arriba = MediaQuery.paddingOf(context).top;
+    final alto = MediaQuery.sizeOf(context).height;
 
-    final String titulo;
-    final String detalle;
-    if (_cargando) {
-      titulo = 'Buscando tu colonia…';
-      detalle = '';
-    } else if (c == null) {
-      titulo = '¿En qué colonia vives?';
-      detalle = 'Así te avisamos solo de lo que pasa en tu zona.';
-    } else {
-      titulo = 'Tu colonia es ${c.nombre}';
-      detalle = _detectada
-          ? (direccion.isNotEmpty
-                ? 'Detectamos tu domicilio en $direccion.'
-                : 'La detectamos con tu ubicación.')
-          : (direccion.isNotEmpty
-                ? 'Tu domicilio: $direccion.'
-                : 'Puedes cambiarla cuando quieras.');
-    }
-
-    return PantallaRegistro(
-      contenido: [
-        const Align(alignment: Alignment.centerLeft, child: Progreso(paso: 3)),
-        const SizedBox(height: 24),
-        Builder(
-          builder: (context) {
-            final p = widget.borrador.punto;
-            final col = _colonia;
-            final centro = col != null && col.tieneCentro
-                ? LatLng(col.lat!, col.lng!)
-                : p != null
-                ? LatLng(p.lat, p.lng)
-                : centroMunicipio;
-            return MapaMunicipio(
-              // La clave fuerza a recentrar cuando cambia la colonia.
-              key: ValueKey(centro),
-              centro: centro,
-              zoom: 15.5,
-              alto: 178,
-              marcadores: [
-                Marker(
-                  point: centro,
-                  width: 58,
-                  height: 58,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: 0.18),
-                    ),
-                    alignment: Alignment.center,
-                    child: PuntoMapa(
-                      color: Theme.of(context).colorScheme.primary,
+    return Scaffold(
+      backgroundColor: Colores.fondoSutil,
+      body: Column(
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Llega más abajo que la hoja para que no se vea el corte
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: alto,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 500),
+                    child: MapaMunicipio(
+                      // La clave fuerza a recentrar cuando cambia la colonia
+                      key: ValueKey(centro),
+                      centro: centro,
+                      zoom: c != null ? 15.8 : 14.2,
+                      alto: alto,
+                      marcadores: [
+                        if (c != null || p != null)
+                          Marker(
+                            point: centro,
+                            width: 96,
+                            height: 96,
+                            child: _Zona(color: primary),
+                          ),
+                      ],
+                      respaldo: _MiniMapa(alto: alto),
                     ),
                   ),
                 ),
+                Positioned(
+                  top: arriba + 8,
+                  left: 16,
+                  right: 16,
+                  child: Row(
+                    children: [
+                      const BotonVolver(),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 3, end: c != null ? 4 : 3.5),
+                          duration: const Duration(milliseconds: 620),
+                          curve: const Cubic(0.2, 0.8, 0.2, 1),
+                          builder: (_, v, _) => BarraAvance(
+                            valor: v,
+                            total: PasosRegistro.totalPasos,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Presionable(
+                        alTocar: _cargando ? null : _ajustar,
+                        child: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: Colores.fondoTarjeta,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            LucideIcons.locateFixed,
+                            size: 19,
+                            color: primary,
+                            semanticLabel: 'Ajustar mi ubicación',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
-              respaldo: const _MiniMapa(),
-            );
-          },
-        ),
-        const SizedBox(height: 24),
-        Text(
-          titulo,
-          textAlign: TextAlign.center,
-          style: Tipografia.tituloPantalla,
-        ),
-        if (detalle.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(detalle, textAlign: TextAlign.center, style: Tipografia.leyenda),
+            ),
+          ),
+          _Hoja(
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 380),
+              curve: curvaResorte,
+              alignment: Alignment.bottomCenter,
+              child: _cargando
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 36),
+                      child: Center(
+                        child: Text(
+                          'Buscando tu colonia…',
+                          style: Tipografia.leyenda,
+                        ),
+                      ),
+                    )
+                  : c == null
+                  ? _sinColonia(primary)
+                  : _conColonia(c, primary),
+            ),
+          ),
         ],
-        if (c != null) ...[const SizedBox(height: 24), _Resumen(colonia: c)],
-      ],
-      acciones: c == null
-          ? [
-              BotonPrimario(
-                texto: 'Elegir mi colonia',
-                alPresionar: _cargando ? null : _cambiar,
-              ),
-            ]
-          : [
-              BotonPrimario(
-                texto: 'Entrar a Nodex',
-                cargando: _guardando,
-                alPresionar: _entrar,
-              ),
-              const SizedBox(height: 6),
-              BotonTexto(
-                texto: _detectada
-                    ? 'No es correcto, cambiar colonia'
-                    : 'Cambiar colonia',
-                alPresionar: _cambiar,
-              ),
-            ],
+      ),
     );
   }
+
+  Widget _sinColonia(Color primary) => Column(
+    key: const ValueKey('sin'),
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('TU COLONIA', style: Tipografia.etiqueta.copyWith(color: primary)),
+      const SizedBox(height: 6),
+      Text('¿Dónde vives?', style: Tipografia.tituloPantalla),
+      const SizedBox(height: 6),
+      Text(
+        'Así te avisamos solo de lo que pasa en tu zona.',
+        style: Tipografia.leyenda,
+      ),
+      const SizedBox(height: 22),
+      BotonPrimario(texto: 'Usar mi ubicación', alPresionar: _ajustar),
+      const SizedBox(height: 6),
+      BotonTexto(texto: 'Elegir de la lista', alPresionar: _cambiar),
+    ],
+  );
+
+  Widget _conColonia(Colonia c, Color primary) => Column(
+    key: const ValueKey('con'),
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        _detectada ? 'TU COLONIA · DETECTADA' : 'TU COLONIA',
+        style: Tipografia.etiqueta.copyWith(color: primary),
+      ),
+      const SizedBox(height: 6),
+      AnimatedSwitcher(
+        duration: const Duration(milliseconds: 260),
+        layoutBuilder: (actual, previos) => Stack(
+          alignment: Alignment.centerLeft,
+          children: [...previos, ?actual],
+        ),
+        child: Text(
+          c.nombre,
+          key: ValueKey(c.id),
+          style: Tipografia.tituloPantalla,
+        ),
+      ),
+      const SizedBox(height: 14),
+      _Resumen(colonia: c),
+      const SizedBox(height: 14),
+      Entrada(
+        controlador: _direccion,
+        pista: 'Calle y número (opcional)',
+        icono: LucideIcons.mapPin,
+        capitalizacion: TextCapitalization.sentences,
+        autocompletar: const [AutofillHints.streetAddressLine1],
+      ),
+      const SizedBox(height: 18),
+      BotonPrimario(
+        texto: 'Es mi colonia',
+        cargando: _guardando,
+        alPresionar: _entrar,
+      ),
+      const SizedBox(height: 6),
+      BotonTexto(texto: 'Elegir otra', alPresionar: _cambiar),
+    ],
+  );
+}
+
+/// Hoja blanca pegada abajo; sube al entrar.
+class _Hoja extends StatelessWidget {
+  const _Hoja({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: const Duration(milliseconds: 620),
+    curve: const Cubic(0.16, 1, 0.3, 1),
+    builder: (_, t, hijo) =>
+        FractionalTranslation(translation: Offset(0, 1 - t), child: hijo),
+    child: Container(
+      decoration: BoxDecoration(
+        color: Colores.fondoTarjeta,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 24,
+            offset: Offset(0, -4),
+          ),
+        ],
+      ),
+      padding: EdgeInsets.fromLTRB(
+        24,
+        24,
+        24,
+        16 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: child,
+    ),
+  );
+}
+
+/// La zona de la colonia: un halo que late despacio alrededor del punto.
+class _Zona extends StatefulWidget {
+  const _Zona({required this.color});
+  final Color color;
+
+  @override
+  State<_Zona> createState() => _ZonaState();
+}
+
+class _ZonaState extends State<_Zona> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final quieto = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (!quieto && !_c.isAnimating) _c.repeat();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    builder: (_, _) {
+      final t = Curves.easeOut.transform(_c.value);
+      return Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(
+            width: 40 + 56 * t,
+            height: 40 + 56 * t,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: widget.color.withValues(alpha: 0.22 * (1 - t)),
+            ),
+          ),
+          Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: widget.color.withValues(alpha: 0.16),
+            ),
+          ),
+          PuntoMapa(color: widget.color),
+        ],
+      );
+    },
+  );
 }
 
 class _Resumen extends StatelessWidget {
@@ -250,7 +469,9 @@ class _Resumen extends StatelessWidget {
 
 /// Ilustracion de calles del Figma (no es un mapa real).
 class _MiniMapa extends StatelessWidget {
-  const _MiniMapa();
+  const _MiniMapa({this.alto = 178});
+
+  final double alto;
 
   @override
   Widget build(BuildContext context) {
@@ -270,7 +491,7 @@ class _MiniMapa extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        height: 178,
+        height: alto,
         color: Colores.oscuro
             ? const Color(0xFF1B1E23)
             : const Color(0xFFEDEFF3),
@@ -324,7 +545,7 @@ class _MiniMapa extends StatelessWidget {
               alignment: Alignment.center,
               child: SizedBox(
                 width: 12,
-                height: 178,
+                height: alto,
                 child: ColoredBox(color: calle),
               ),
             ),

@@ -174,16 +174,7 @@ class _LienzoState extends State<_Lienzo> {
         ),
       ),
       children: [
-        if (hayMapbox)
-          TileLayer(
-            urlTemplate:
-                'https://api.mapbox.com/styles/v1/mapbox/${Colores.oscuro ? 'dark-v11' : 'light-v11'}/tiles/512/{z}/{x}/{y}@2x?access_token={token}',
-            additionalOptions: const {'token': mapboxToken},
-            tileDimension: 512,
-            zoomOffset: -1,
-            maxZoom: 20,
-            userAgentPackageName: 'mx.miteocal.app',
-          ),
+        if (hayMapbox) capaMapbox(),
         if (m.trazos.isNotEmpty) PolylineLayer(polylines: m.trazos),
         if (m.marcadores.isNotEmpty) MarkerLayer(markers: m.marcadores),
         // Mapbox exige mostrar la atribucion.
@@ -265,6 +256,17 @@ class _BotonMapa extends StatelessWidget {
     child: Icon(icono, size: tam * 0.44, color: Colores.textoPrimario),
   );
 }
+
+/// Calles de Mapbox para un FlutterMap (claro u oscuro según el tema).
+TileLayer capaMapbox() => TileLayer(
+  urlTemplate:
+      'https://api.mapbox.com/styles/v1/mapbox/${Colores.oscuro ? 'dark-v11' : 'light-v11'}/tiles/512/{z}/{x}/{y}@2x?access_token={token}',
+  additionalOptions: const {'token': mapboxToken},
+  tileDimension: 512,
+  zoomOffset: -1,
+  maxZoom: 20,
+  userAgentPackageName: 'mx.miteocal.app',
+);
 
 /// Punto redondo con borde blanco (tu casa, el camion, un cierre).
 class PuntoMapa extends StatelessWidget {
@@ -377,5 +379,27 @@ Future<List<LatLng>> trazarPorCalles(List<LatLng> puntos) async {
     ];
   } catch (_) {
     return puntos;
+  }
+}
+
+/// Calle y número más cercanos a [punto] («Hidalgo 12»), con la geocodificación
+/// inversa de Mapbox. null sin token, sin red o si no hay una dirección cerca.
+Future<String?> direccionDe(LatLng punto) async {
+  if (!hayMapbox) return null;
+  final url = Uri.parse(
+    'https://api.mapbox.com/search/geocode/v6/reverse'
+    '?longitude=${punto.longitude}&latitude=${punto.latitude}'
+    '&types=address&language=es&limit=1&access_token=$mapboxToken',
+  );
+  try {
+    final r = await http.get(url).timeout(const Duration(seconds: 6));
+    if (r.statusCode != 200) return null;
+    final lugares =
+        (jsonDecode(r.body) as Map<String, dynamic>)['features'] as List?;
+    final props = (lugares?.firstOrNull as Map?)?['properties'] as Map?;
+    final nombre = props?['name'] as String?;
+    return nombre == null || nombre.trim().isEmpty ? null : nombre.trim();
+  } catch (_) {
+    return null;
   }
 }

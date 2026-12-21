@@ -2,11 +2,15 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:miteocal/datos/modelos/perfil.dart';
+import 'package:miteocal/datos/repositorio.dart';
 import 'package:miteocal/datos/repositorio_demo.dart';
 import 'package:miteocal/datos/sesion.dart';
 import 'package:miteocal/main.dart';
 import 'package:miteocal/pantallas/perfil/acerca_pagina.dart';
+import 'package:miteocal/pantallas/registro/listo_pagina.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const ana = Perfil(
@@ -96,22 +100,24 @@ void main() {
       return sesion;
     }
 
-    testWidgets('sin el logo de la administración', (t) async {
+    testWidgets('el corazón del municipio, sin la administración', (t) async {
       await abrir(t);
-      expect(find.text('Nodex'), findsOneWidget);
+      expect(find.text('Teocaltiche'), findsOneWidget);
+      expect(find.text('Jalisco · con Nodex'), findsOneWidget);
       expect(find.text('Crear mi cuenta'), findsOneWidget);
       final imagenes = t
           .widgetList<Image>(find.byType(Image))
           .map((i) => i.image.toString());
+      expect(imagenes.any((i) => i.contains('municipio-logo')), isTrue);
       expect(imagenes.any((i) => i.contains('teocaltiche-admin')), isFalse);
       await t.pumpWidget(const SizedBox());
     });
 
     testWidgets('las láminas avanzan solas', (t) async {
       await abrir(t);
-      expect(find.text('Agua y basura, a la hora'), findsNothing);
+      expect(find.text('Agua, basura y avisos, a la hora'), findsNothing);
       await avanzar(t, 55);
-      expect(find.text('Agua y basura, a la hora'), findsOneWidget);
+      expect(find.text('Agua, basura y avisos, a la hora'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
     });
 
@@ -129,7 +135,7 @@ void main() {
       );
       await t.tap(find.text('Crear mi cuenta'));
       await avanzar(t, 6);
-      expect(find.text('¿Cómo te llamas y dónde vives?'), findsOneWidget);
+      expect(find.text('¿Cómo te llamas?'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
     });
 
@@ -147,7 +153,11 @@ void main() {
       await t.pump();
       await t.tap(find.text('Continuar'));
       await avanzar(t);
-      expect(find.text('Verifica tu teléfono'), findsOneWidget);
+      expect(find.text('Escribe el código'), findsOneWidget);
+      expect(
+        find.text('Lo enviamos por SMS al +52 346 123 4567'),
+        findsOneWidget,
+      );
       await t.enterText(find.byType(TextField), '1234');
       await avanzar(t);
       expect(find.text('Hola de nuevo, Ana'), findsOneWidget);
@@ -158,5 +168,74 @@ void main() {
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 5));
     });
+
+    testWidgets('crear: una pregunta por pantalla hasta la colonia', (t) async {
+      await abrir(t);
+      await t.tap(find.text('Crear mi cuenta'));
+      await avanzar(t);
+      expect(find.text('¿Cómo te llamas?'), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'Ana Martínez');
+      await t.pump();
+      await t.tap(find.text('Continuar'));
+      await avanzar(t);
+      expect(find.text('Tu número de celular'), findsOneWidget);
+      await t.enterText(find.byType(TextField), '3461234567');
+      await t.pump();
+      // Se acomoda en grupos mientras se escribe
+      expect(
+        t.widget<TextField>(find.byType(TextField)).controller?.text,
+        '346 123 4567',
+      );
+      await t.tap(find.text('Continuar'));
+      await avanzar(t);
+      expect(find.text('Escribe el código'), findsOneWidget);
+      // Sin botón: con el último dígito sigue solo
+      await t.enterText(find.byType(TextField), '1234');
+      await avanzar(t, 26);
+      expect(find.text('¿Dónde vives?'), findsOneWidget);
+      expect(find.text('Usar mi ubicación'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('regresar en un paso vuelve al anterior', (t) async {
+      await abrir(t);
+      await t.tap(find.text('Crear mi cuenta'));
+      await avanzar(t);
+      await t.enterText(find.byType(TextField), 'Ana');
+      await t.pump();
+      await t.tap(find.text('Continuar'));
+      await avanzar(t);
+      await t.tap(find.byIcon(LucideIcons.chevronLeft));
+      await avanzar(t);
+      expect(find.text('¿Cómo te llamas?'), findsOneWidget);
+      // Lo escrito sigue ahí
+      expect(
+        t.widget<TextField>(find.byType(TextField)).controller?.text,
+        'Ana',
+      );
+      await t.pumpWidget(const SizedBox());
+    });
+  });
+
+  testWidgets('«Listo» guarda la sesión al terminar', (t) async {
+    final sesion = Sesion();
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<Repositorio>.value(
+            value: RepositorioDemo(latencia: Duration.zero),
+          ),
+          ChangeNotifierProvider<Sesion>.value(value: sesion),
+        ],
+        child: const MaterialApp(home: ListoPagina(perfil: ana)),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 900));
+    expect(find.text('Listo, Ana'), findsOneWidget);
+    expect(sesion.registrado, isFalse);
+    await t.pump(ListoPagina.duracion);
+    await t.pump();
+    expect(sesion.registrado, isTrue);
   });
 }

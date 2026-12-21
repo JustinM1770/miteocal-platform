@@ -1,8 +1,12 @@
+# El splash nativo muestra el logo del municipio sobre el fondo oscuro.
+# Lo continúa nucleo/widgets/arranque_animado.dart (mismo tamaño y lugar).
+# Al cambiar de municipio: reemplaza las imágenes y corre
+#   dart run flutter_native_splash:create
 flutter_native_splash:
   color: "#0E1116"
-  image: "assets/imagenes/nodex-marca.png"
+  image: "assets/imagenes/splash-municipio.png"
   android: true
   ios: true
   android_12:
     color: "#0E1116"
-    image: "assets/imagenes/nodex-marca.png"
+    image: "assets/imagenes/splash-municipio-android12.png"

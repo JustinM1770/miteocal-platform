@@ -13,31 +13,43 @@ import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/botones.dart';
 import '../../nucleo/widgets/campos.dart';
 import 'flujo_registro.dart';
+import 'listo_pagina.dart';
+import 'registro_pasos.dart';
 
 const _clave = 'permisos_vistos';
 
 /// Último paso del registro (y de «Ya tengo cuenta»): si en este teléfono
-/// todavía no se explicaron los permisos, pasa por [PermisosPagina]; si no,
-/// entra directo.
-Future<void> terminarRegistro(BuildContext context, Perfil perfil) async {
+/// todavía no se explicaron los permisos, pasa por [PermisosPagina]. Una
+/// cuenta nueva termina en «Listo» ([ListoPagina]); al volver a entrar ya
+/// hubo «Hola de nuevo», así que entra directo.
+Future<void> terminarRegistro(
+  BuildContext context,
+  Perfil perfil, {
+  bool nueva = true,
+}) async {
   final sesion = context.read<Sesion>();
   final navegador = Navigator.of(context);
   final prefs = await SharedPreferences.getInstance();
   if (prefs.getBool(_clave) == true) {
-    await sesion.guardar(perfil);
+    if (nueva) {
+      await navegador.push(rutaRegistro<void>(ListoPagina(perfil: perfil)));
+    } else {
+      await sesion.guardar(perfil);
+    }
     return;
   }
   await navegador.push(
-    MaterialPageRoute<void>(builder: (_) => PermisosPagina(perfil: perfil)),
+    rutaRegistro<void>(PermisosPagina(perfil: perfil, nueva: nueva)),
   );
 }
 
 /// Explica para qué sirve cada permiso antes de que el sistema pregunte.
 /// Así el «Permitir» del sistema llega cuando el vecino ya sabe por qué.
 class PermisosPagina extends StatefulWidget {
-  const PermisosPagina({super.key, required this.perfil});
+  const PermisosPagina({super.key, required this.perfil, this.nueva = true});
 
   final Perfil perfil;
+  final bool nueva;
 
   @override
   State<PermisosPagina> createState() => _PermisosPaginaState();
@@ -93,9 +105,17 @@ class _PermisosPaginaState extends State<PermisosPagina> {
     if (_guardando) return;
     setState(() => _guardando = true);
     final sesion = context.read<Sesion>();
+    final navegador = Navigator.of(context);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_clave, true);
-    await sesion.guardar(widget.perfil);
+    if (widget.nueva) {
+      await navegador.push(
+        rutaRegistro<void>(ListoPagina(perfil: widget.perfil)),
+      );
+      if (mounted) setState(() => _guardando = false);
+    } else {
+      await sesion.guardar(widget.perfil);
+    }
   }
 
   @override
@@ -118,29 +138,39 @@ class _PermisosPaginaState extends State<PermisosPagina> {
         const SizedBox(height: 28),
         Aparecer(
           indice: 2,
-          child: _Permiso(
-            icono: LucideIcons.bellRing,
-            titulo: 'Notificaciones',
-            detalle:
-                'Cortes de agua, el camión de basura y alertas de '
-                'Protección Civil de tu colonia.',
-            concedido: _avisos,
-            negado: _avisosNegados,
-            alPedir: _pedirAvisos,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Aparecer(
-          indice: 3,
-          child: _Permiso(
-            icono: LucideIcons.mapPin,
-            titulo: 'Ubicación',
-            detalle:
-                'Solo mientras usas la app, para marcar dónde está el bache '
-                'o la fuga que reportas.',
-            concedido: _ubicacion,
-            negado: _ubicacionNegada,
-            alPedir: _pedirUbicacion,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colores.fondoSutil,
+              borderRadius: BorderRadius.circular(Medidas.radioTarjeta),
+            ),
+            child: Column(
+              children: [
+                _Permiso(
+                  icono: LucideIcons.bellRing,
+                  titulo: 'Notificaciones',
+                  detalle:
+                      'Cortes de agua, el camión de basura y alertas de '
+                      'Protección Civil de tu colonia.',
+                  concedido: _avisos,
+                  negado: _avisosNegados,
+                  alPedir: _pedirAvisos,
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 69),
+                  child: Divider(height: 1, color: Colores.borde),
+                ),
+                _Permiso(
+                  icono: LucideIcons.mapPin,
+                  titulo: 'Ubicación',
+                  detalle:
+                      'Solo mientras usas la app, para marcar dónde está el '
+                      'bache o la fuga que reportas.',
+                  concedido: _ubicacion,
+                  negado: _ubicacionNegada,
+                  alPedir: _pedirUbicacion,
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -159,6 +189,9 @@ class _PermisosPaginaState extends State<PermisosPagina> {
   }
 }
 
+/// Una fila con interruptor. Prenderlo muestra el aviso del sistema; si el
+/// vecino dice que no, se apaga solo y explica dónde activarlo. Un permiso
+/// ya dado no se puede quitar desde aquí (eso vive en Ajustes).
 class _Permiso extends StatelessWidget {
   const _Permiso({
     required this.icono,
@@ -182,87 +215,56 @@ class _Permiso extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     final listo = concedido == true;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colores.fondoSutil,
-        borderRadius: BorderRadius.circular(Medidas.radioTarjeta),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CuadroIcono(icono: icono, fondo: Colores.fondoTarjeta),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(titulo, style: Tipografia.subtitulo),
-                const SizedBox(height: 3),
-                Text(detalle, style: Tipografia.micro),
-                const SizedBox(height: 12),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 260),
-                  switchInCurve: curvaResorte,
-                  transitionBuilder: (hijo, a) => FadeTransition(
-                    opacity: a,
-                    child: ScaleTransition(scale: a, child: hijo),
-                  ),
-                  child: concedido == null
-                      ? const SizedBox(height: 32, key: ValueKey('espera'))
-                      : negado
-                      ? Text(
-                          'Desactivado. Puedes activarlo en Ajustes.',
-                          key: const ValueKey('negado'),
-                          style: Tipografia.micro.copyWith(
-                            color: Colores.textoPrimario,
-                          ),
-                        )
-                      : listo
-                      ? Row(
-                          key: const ValueKey('listo'),
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              LucideIcons.circleCheck,
-                              size: 17,
-                              color: Colores.exito,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Permitido',
-                              style: Tipografia.subtitulo.copyWith(
-                                color: Colores.exito,
-                              ),
-                            ),
-                          ],
-                        )
-                      : Material(
-                          key: const ValueKey('pedir'),
-                          color: primary,
-                          borderRadius: BorderRadius.circular(99),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(99),
-                            onTap: alPedir,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 7,
-                              ),
-                              child: Text(
-                                'Permitir',
-                                style: Tipografia.subtitulo.copyWith(
-                                  color: Colores.textoInverso,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                ),
-              ],
+    return InkWell(
+      onTap: concedido == false && !negado ? alPedir : null,
+      borderRadius: BorderRadius.circular(Medidas.radioTarjeta),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CuadroIcono(
+              icono: icono,
+              fondo: listo ? primary : Colores.fondoTarjeta,
+              color: listo ? Colores.textoInverso : null,
             ),
-          ),
-        ],
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(titulo, style: Tipografia.subtitulo),
+                  const SizedBox(height: 3),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    child: Text(
+                      negado
+                          ? 'Desactivado. Puedes activarlo en Ajustes del '
+                                'teléfono.'
+                          : detalle,
+                      key: ValueKey(negado),
+                      style: Tipografia.micro.copyWith(
+                        color: negado ? Colores.textoPrimario : null,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Semantics(
+              label: titulo,
+              child: Switch.adaptive(
+                value: listo,
+                activeTrackColor: primary,
+                // Ya dado se queda prendido (y con color): quitarlo es en Ajustes
+                onChanged: concedido == null || negado
+                    ? null
+                    : (_) => listo ? null : alPedir(),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

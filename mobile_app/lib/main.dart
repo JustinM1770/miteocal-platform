@@ -154,7 +154,11 @@ class AppMiTeocal extends StatelessWidget {
               value: Colores.oscuro
                   ? SystemUiOverlayStyle.light
                   : SystemUiOverlayStyle.dark,
-              child: ArranqueAnimado(activo: conArranque, child: hijo!),
+              child: ArranqueAnimado(
+                activo: conArranque,
+                nombre: m?.nombre ?? '',
+                child: hijo!,
+              ),
             ),
             home: Consumer<Sesion>(
               builder: (context, s, _) {
