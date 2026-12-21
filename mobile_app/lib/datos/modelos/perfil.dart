@@ -1,3 +1,5 @@
+import '../../nucleo/servicios/paises.dart' as paises_;
+
 /// Lo que el vecino captura al registrarse. Se guarda en el telefono y,
 /// con Firebase, en usuarios/{uid} (sin `rol` ni `municipioId`: esos los
 /// pone el servidor, ver firestore.rules).
@@ -9,6 +11,7 @@ class Perfil {
     required this.coloniaId,
     this.direccion = '',
     this.aceptoAvisoEn,
+    this.vivoFuera = false,
   });
 
   final String uid;
@@ -20,6 +23,9 @@ class Perfil {
   /// Cuándo aceptó el aviso de privacidad (null en registros anteriores).
   final DateTime? aceptoAvisoEn;
 
+  /// Paisano: vive fuera del municipio y sigue la colonia de su familia.
+  final bool vivoFuera;
+
   /// "AM" de "Ana Martínez López"
   String get iniciales => nombre
       .trim()
@@ -29,8 +35,10 @@ class Perfil {
       .map((p) => String.fromCharCode(p.runes.first).toUpperCase())
       .join();
 
-  /// "346 123 4567"
-  String get telefonoBonito => telefono.length != 10
+  /// "346 123 4567"; de otro país con su lada: "+1 323 555 1234"
+  String get telefonoBonito => telefono.startsWith('+')
+      ? paises_.telefonoBonito(telefono)
+      : telefono.length != 10
       ? telefono
       : '${telefono.substring(0, 3)} ${telefono.substring(3, 6)} ${telefono.substring(6)}';
 
@@ -49,6 +57,7 @@ class Perfil {
     direccion: direccion ?? this.direccion,
     coloniaId: coloniaId ?? this.coloniaId,
     aceptoAvisoEn: aceptoAvisoEn,
+    vivoFuera: vivoFuera,
   );
 
   Map<String, dynamic> aMapa() => {
@@ -59,6 +68,7 @@ class Perfil {
     'colonia': coloniaId,
     if (aceptoAvisoEn != null)
       'aceptoAvisoEn': aceptoAvisoEn!.toIso8601String(),
+    if (vivoFuera) 'vivoFuera': true,
   };
 
   factory Perfil.desdeMapa(Map<String, dynamic> m) => Perfil(
@@ -68,5 +78,6 @@ class Perfil {
     direccion: (m['direccion'] as String?) ?? '',
     coloniaId: (m['colonia'] as String?) ?? '',
     aceptoAvisoEn: DateTime.tryParse((m['aceptoAvisoEn'] as String?) ?? ''),
+    vivoFuera: m['vivoFuera'] == true,
   );
 }

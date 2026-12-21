@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 
+import 'paises.dart';
+
 /// Cómo entra el vecino:
 ///
 ///   (nada)                       → demo: cualquier código de 4 dígitos
@@ -23,13 +25,13 @@ class AccesoSms {
   String? _verificacion;
   int? _reenvio;
 
-  /// Manda el código a [telefono] (10 dígitos). En Android a veces se
+  /// Manda el código a [telefono] (10 dígitos de México, o «+lada…»). En Android a veces se
   /// verifica solo: entonces regresa true y ya no hay que escribirlo.
   Future<bool> enviar(String telefono) {
     final listo = Completer<bool>();
     FirebaseAuth.instance
         .verifyPhoneNumber(
-          phoneNumber: '+52$telefono',
+          phoneNumber: telefonoInternacional(telefono),
           forceResendingToken: _reenvio,
           verificationCompleted: (credencial) async {
             try {

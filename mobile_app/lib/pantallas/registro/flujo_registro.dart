@@ -11,6 +11,10 @@ class BorradorRegistro {
   String telefono = '';
   Punto? punto;
   DateTime? aceptoAvisoEn;
+
+  /// Celular de otro país o eligió «Vivo fuera»: sigue la colonia de su
+  /// familia sin GPS.
+  bool vivoFuera = false;
 }
 
 /// Registro con su propio Navigator: al terminar, la app cambia la raiz a la

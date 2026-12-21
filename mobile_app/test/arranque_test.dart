@@ -8,6 +8,7 @@ import 'package:miteocal/datos/repositorio.dart';
 import 'package:miteocal/datos/repositorio_demo.dart';
 import 'package:miteocal/datos/sesion.dart';
 import 'package:miteocal/main.dart';
+import 'package:miteocal/nucleo/servicios/paises.dart';
 import 'package:miteocal/pantallas/perfil/acerca_pagina.dart';
 import 'package:miteocal/pantallas/registro/listo_pagina.dart';
 import 'package:provider/provider.dart';
@@ -215,6 +216,83 @@ void main() {
         'Ana',
       );
       await t.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('Paisanos y celulares de otro país', () {
+    test('México se guarda como antes; otro país con su lada', () {
+      expect(mexico.guardar('3461234567'), '3461234567');
+      final eu = paises.firstWhere((p) => p.iso == 'US');
+      expect(eu.guardar('3235551234'), '+13235551234');
+      expect(telefonoInternacional('3461234567'), '+523461234567');
+      expect(telefonoInternacional('+13235551234'), '+13235551234');
+      expect(telefonoBonito('+13235551234'), '+1 323 555 1234');
+      final gt = paises.firstWhere((p) => p.iso == 'GT');
+      expect(gt.valido('5512345'), isFalse);
+      expect(gt.valido('55123456'), isTrue);
+      expect(separarTelefono('+50255123456').$1.iso, 'GT');
+    });
+
+    test('el perfil recuerda que vive fuera', () {
+      const p = Perfil(
+        uid: 'u2',
+        nombre: 'Beto',
+        telefono: '+13235551234',
+        coloniaId: 'teocaltiche-centro',
+        vivoFuera: true,
+      );
+      final de = Perfil.desdeMapa(p.aMapa());
+      expect(de.vivoFuera, isTrue);
+      expect(de.telefonoBonito, '+1 323 555 1234');
+      expect(Perfil.desdeMapa(ana.aMapa()).vivoFuera, isFalse);
+    });
+
+    testWidgets('con celular de EE. UU. sigue la colonia de su familia', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(1179, 2556);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        AppMiTeocal(
+          repositorio: RepositorioDemo(latencia: Duration.zero),
+          sesion: Sesion(),
+        ),
+      );
+      Future<void> avanzar([int veces = 10]) async {
+        for (var i = 0; i < veces; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      await avanzar();
+      await t.tap(find.text('Crear mi cuenta'));
+      await avanzar();
+      // Dos letras bastan
+      await t.enterText(find.byType(TextField), 'Li');
+      await t.pump();
+      await t.tap(find.text('Continuar'));
+      await avanzar();
+      await t.tap(find.textContaining('+52'));
+      await avanzar();
+      expect(find.text('¿De qué país es tu celular?'), findsOneWidget);
+      await t.tap(find.text('Estados Unidos'));
+      await avanzar();
+      expect(find.textContaining('+1'), findsWidgets);
+      expect(find.textContaining('Desde Estados Unidos'), findsOneWidget);
+      await t.enterText(find.byType(TextField), '3235551234');
+      await t.pump();
+      await t.tap(find.text('Continuar'));
+      await avanzar();
+      expect(
+        find.text('Lo enviamos por SMS al +1 323 555 1234'),
+        findsOneWidget,
+      );
+      await t.enterText(find.byType(TextField), '1234');
+      await avanzar(14);
+      expect(find.text('¿De qué colonia es tu familia?'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 5));
     });
   });
 

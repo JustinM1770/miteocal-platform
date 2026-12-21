@@ -10,6 +10,7 @@ import '../../datos/sesion.dart';
 import '../../nucleo/animacion/movimiento.dart';
 import '../../nucleo/servicios/acceso.dart';
 import '../../nucleo/servicios/hapticos.dart';
+import '../../nucleo/servicios/paises.dart';
 import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/aviso_privacidad.dart';
 import '../../nucleo/widgets/botones.dart';
@@ -74,8 +75,9 @@ class _PasosRegistroState extends State<PasosRegistro> {
   bool _adelante = true;
 
   final _nombre = TextEditingController();
+  late Pais _pais = separarTelefono(widget.telefono).$1;
   late final _telefono = TextEditingController(
-    text: _formatear(widget.telefono),
+    text: _pais.formatear(separarTelefono(widget.telefono).$2),
   );
   final _codigo = TextEditingController();
   final _focos = {for (final p in _Paso.values) p: FocusNode()};
@@ -115,14 +117,32 @@ class _PasosRegistroState extends State<PasosRegistro> {
 
   String get _digitos => _telefono.text.replaceAll(RegExp(r'\D'), '');
 
-  static String _formatear(String t) {
-    final d = t.replaceAll(RegExp(r'\D'), '');
-    if (d.length <= 3) return d;
-    if (d.length <= 6) return '${d.substring(0, 3)} ${d.substring(3)}';
-    return '${d.substring(0, 3)} ${d.substring(3, 6)} ${d.substring(6)}';
-  }
+  /// Como se guarda: 10 dígitos en México, «+lada…» en otro país.
+  String get _guardado => _pais.guardar(_digitos);
 
-  String get _telefonoBonito => '+52 ${_formatear(_digitos)}';
+  String get _telefonoBonito => '+${_pais.lada} ${_pais.formatear(_digitos)}';
+
+  Future<void> _elegirPais() async {
+    final elegido = await showModalBottomSheet<Pais>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colores.fondoTarjeta,
+      builder: (_) => _HojaPaises(actual: _pais),
+    );
+    if (!mounted) return;
+    if (elegido != null && elegido != _pais) {
+      final digitos = _digitos;
+      setState(() {
+        _pais = elegido;
+        _sinCuenta = false;
+        final d = digitos.length > elegido.maximo
+            ? digitos.substring(0, elegido.maximo)
+            : digitos;
+        _telefono.text = elegido.formatear(d);
+      });
+    }
+    _focos[_Paso.telefono]!.requestFocus();
+  }
 
   /// Lugar en la barra de avance (0 a 4); se anima de corrido.
   double get _avance => switch (_paso) {
@@ -158,8 +178,8 @@ class _PasosRegistroState extends State<PasosRegistro> {
   }
 
   bool get _puedeSeguir => switch (_paso) {
-    _Paso.nombre => _nombre.text.trim().length >= 3,
-    _Paso.telefono => _digitos.length == 10 && !_buscando,
+    _Paso.nombre => _nombre.text.trim().length >= 2,
+    _Paso.telefono => _pais.valido(_digitos) && !_buscando,
     _Paso.codigo => false,
   };
 
@@ -171,7 +191,7 @@ class _PasosRegistroState extends State<PasosRegistro> {
       case _Paso.telefono:
         if (!widget.entrar) return _ir(_Paso.codigo);
         setState(() => _buscando = true);
-        final perfil = await context.read<Sesion>().buscarCuenta(_digitos);
+        final perfil = await context.read<Sesion>().buscarCuenta(_guardado);
         if (!mounted) return;
         setState(() {
           _buscando = false;
@@ -191,7 +211,7 @@ class _PasosRegistroState extends State<PasosRegistro> {
     if (!accesoPorSms) return;
     setState(() => _error = null);
     try {
-      if (await _sms.enviar(_digitos) && mounted) _verificado();
+      if (await _sms.enviar(_guardado) && mounted) _verificado();
     } on ErrorAcceso catch (e) {
       if (mounted) setState(() => _error = e.mensaje);
     }
@@ -248,7 +268,8 @@ class _PasosRegistroState extends State<PasosRegistro> {
     } else {
       final b = BorradorRegistro()
         ..nombre = _nombre.text.trim()
-        ..telefono = _digitos
+        ..telefono = _guardado
+        ..vivoFuera = !_pais.esMexico
         ..aceptoAvisoEn = DateTime.now();
       await navegador.push(rutaRegistro<void>(ColoniaPagina(borrador: b)));
     }
@@ -262,7 +283,7 @@ class _PasosRegistroState extends State<PasosRegistro> {
 
   void _crearEnVez() => Navigator.of(
     context,
-  ).pushReplacement(rutaRegistro<void>(PasosRegistro(telefono: _digitos)));
+  ).pushReplacement(rutaRegistro<void>(PasosRegistro(telefono: _guardado)));
 
   // ── Vista ─────────────────────────────────────────────────
 
@@ -400,13 +421,14 @@ class _PasosRegistroState extends State<PasosRegistro> {
           CampoGrande(
             controlador: _telefono,
             foco: _focos[_Paso.telefono]!,
-            pista: '346 123 4567',
-            prefijo: '+52',
+            pista: _pais.pista,
+            prefijo: '${_pais.bandera} +${_pais.lada}',
+            alTocarPrefijo: _elegirPais,
             teclado: TextInputType.phone,
             formatos: [
               FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(10),
-              _FormatoTelefono(),
+              LengthLimitingTextInputFormatter(_pais.maximo),
+              _FormatoTelefono(_pais),
             ],
             autocompletar: const [AutofillHints.telephoneNumberNational],
             alCambiar: (_) => setState(() => _sinCuenta = false),
@@ -456,6 +478,32 @@ class _PasosRegistroState extends State<PasosRegistro> {
                           ),
                         ],
                       ),
+                    ),
+                  ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 320),
+            curve: curvaResorte,
+            alignment: Alignment.topCenter,
+            child: _pais.esMexico || widget.entrar
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(top: 20),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(LucideIcons.plane, size: 17, color: primary),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Desde ${_pais.nombre} también se puede: sigues '
+                            'la colonia de tu familia y te llegan sus avisos.',
+                            style: Tipografia.micro.copyWith(
+                              color: Colores.textoPrimario,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
           ),
@@ -735,6 +783,7 @@ class CampoGrande extends StatelessWidget {
     required this.foco,
     this.pista,
     this.prefijo,
+    this.alTocarPrefijo,
     this.teclado,
     this.formatos,
     this.capitalizacion = TextCapitalization.none,
@@ -747,6 +796,9 @@ class CampoGrande extends StatelessWidget {
   final FocusNode foco;
   final String? pista;
   final String? prefijo;
+
+  /// Con esto el prefijo se puede tocar (para cambiar de país).
+  final VoidCallback? alTocarPrefijo;
   final TextInputType? teclado;
   final List<TextInputFormatter>? formatos;
   final TextCapitalization capitalizacion;
@@ -770,9 +822,10 @@ class CampoGrande extends StatelessWidget {
               textBaseline: TextBaseline.alphabetic,
               children: [
                 if (prefijo != null) ...[
-                  Text(
-                    prefijo!,
-                    style: estilo.copyWith(color: Colores.textoSecundario),
+                  _Prefijo(
+                    texto: prefijo!,
+                    estilo: estilo,
+                    alTocar: alTocarPrefijo,
                   ),
                   const SizedBox(width: 10),
                 ],
@@ -823,14 +876,118 @@ class CampoGrande extends StatelessWidget {
   }
 }
 
+/// «🇲🇽 +52 ⌄»: se toca para elegir otro país.
+class _Prefijo extends StatelessWidget {
+  const _Prefijo({required this.texto, required this.estilo, this.alTocar});
+
+  final String texto;
+  final TextStyle estilo;
+  final VoidCallback? alTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    final etiqueta = Text(
+      texto,
+      style: estilo.copyWith(color: Colores.textoSecundario),
+    );
+    if (alTocar == null) return etiqueta;
+    return Semantics(
+      button: true,
+      label: 'Cambiar país, ahora $texto',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: alTocar,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            etiqueta,
+            const SizedBox(width: 2),
+            Icon(
+              LucideIcons.chevronDown,
+              size: 18,
+              color: Colores.textoSecundario,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lista de países; México y Estados Unidos primero.
+class _HojaPaises extends StatelessWidget {
+  const _HojaPaises({required this.actual});
+
+  final Pais actual;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+              child: Text(
+                '¿De qué país es tu celular?',
+                style: Tipografia.titulo,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+              child: Text(
+                'Si vives fuera, igual puedes seguir lo que pasa en tu '
+                'colonia.',
+                style: Tipografia.leyenda,
+              ),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final p in paises)
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                      ),
+                      leading: Text(
+                        p.bandera,
+                        style: const TextStyle(fontSize: 24),
+                      ),
+                      title: Text(p.nombre, style: Tipografia.cuerpo),
+                      trailing: p == actual
+                          ? Icon(LucideIcons.check, size: 20, color: primary)
+                          : Text('+${p.lada}', style: Tipografia.leyenda),
+                      onTap: () => Navigator.of(context).pop(p),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// «3461234567» → «346 123 4567» mientras se escribe.
 class _FormatoTelefono extends TextInputFormatter {
+  _FormatoTelefono(this.pais);
+  final Pais pais;
+
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue anterior,
     TextEditingValue nuevo,
   ) {
-    final texto = _PasosRegistroState._formatear(nuevo.text);
+    final texto = pais.formatear(nuevo.text);
     return TextEditingValue(
       text: texto,
       selection: TextSelection.collapsed(offset: texto.length),

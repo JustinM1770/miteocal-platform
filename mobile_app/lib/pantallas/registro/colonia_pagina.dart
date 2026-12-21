@@ -40,6 +40,12 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
   bool _detectada = false;
   bool _cargando = true;
   bool _guardando = false;
+
+  /// Paisano: sigue la colonia de su familia; sin GPS ni dirección.
+  late bool _fuera = widget.borrador.vivoFuera;
+
+  /// Tiene GPS pero cayó lejos de todas las colonias.
+  bool _lejos = false;
   late final _direccion = TextEditingController(
     text: widget.borrador.direccion,
   );
@@ -59,11 +65,13 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
   Future<void> _cargar() async {
     final colonias = await context.read<Repositorio>().colonias();
     var punto = widget.borrador.punto;
-    // Con permiso ya dado, se busca sin preguntar nada
-    final permitida = await Ubicacion.permitida().timeout(
-      const Duration(milliseconds: 1500),
-      onTimeout: () => false,
-    );
+    // Con permiso ya dado, se busca sin preguntar nada (no a un paisano)
+    final permitida =
+        !_fuera &&
+        await Ubicacion.permitida().timeout(
+          const Duration(milliseconds: 1500),
+          onTimeout: () => false,
+        );
     if (punto == null && permitida) {
       punto = await Ubicacion.actual();
       widget.borrador.punto = punto;
@@ -76,9 +84,10 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
       _colonias = colonias;
       _colonia = cercana;
       _detectada = cercana != null;
+      _lejos = punto != null && cercana == null;
       _cargando = false;
     });
-    if (punto != null && _direccion.text.isEmpty) {
+    if (punto != null && cercana != null && _direccion.text.isEmpty) {
       final d = await direccionDe(LatLng(punto.lat, punto.lng));
       if (mounted && d != null && _direccion.text.isEmpty) {
         setState(() => _direccion.text = d);
@@ -123,7 +132,9 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
     if (c == null) return;
     FocusScope.of(context).unfocus();
     setState(() => _guardando = true);
-    final b = widget.borrador..direccion = _direccion.text.trim();
+    final b = widget.borrador
+      ..direccion = _fuera ? '' : _direccion.text.trim()
+      ..vivoFuera = _fuera;
     await terminarRegistro(
       context,
       Perfil(
@@ -133,6 +144,7 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
         direccion: b.direccion,
         coloniaId: c.id,
         aceptoAvisoEn: b.aceptoAvisoEn,
+        vivoFuera: b.vivoFuera,
       ),
     );
     // Si regresó desde los permisos, el botón vuelve a estar disponible
@@ -255,25 +267,70 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
     );
   }
 
-  Widget _sinColonia(Color primary) => Column(
-    key: const ValueKey('sin'),
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text('TU COLONIA', style: Tipografia.etiqueta.copyWith(color: primary)),
-      const SizedBox(height: 6),
-      Text('¿Dónde vives?', style: Tipografia.tituloPantalla),
-      const SizedBox(height: 6),
-      Text(
-        'Así te avisamos solo de lo que pasa en tu zona.',
-        style: Tipografia.leyenda,
-      ),
-      const SizedBox(height: 22),
-      BotonPrimario(texto: 'Usar mi ubicación', alPresionar: _ajustar),
-      const SizedBox(height: 6),
-      BotonTexto(texto: 'Elegir de la lista', alPresionar: _cambiar),
-    ],
-  );
+  void _cambiarModo(bool fuera) => setState(() {
+    _fuera = fuera;
+    if (fuera) _detectada = false;
+  });
+
+  Widget _sinColonia(Color primary) => _fuera
+      ? Column(
+          key: const ValueKey('fuera'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'DESDE FUERA',
+              style: Tipografia.etiqueta.copyWith(color: primary),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '¿De qué colonia es tu familia?',
+              style: Tipografia.tituloPantalla,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Te avisamos de lo que pase allá: el agua, los cierres, las '
+              'alertas y las fiestas.',
+              style: Tipografia.leyenda,
+            ),
+            const SizedBox(height: 22),
+            BotonPrimario(texto: 'Elegir la colonia', alPresionar: _cambiar),
+            const SizedBox(height: 6),
+            BotonTexto(
+              texto: 'Sí vivo en el municipio',
+              alPresionar: () => _cambiarModo(false),
+            ),
+          ],
+        )
+      : Column(
+          key: const ValueKey('sin'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'TU COLONIA',
+              style: Tipografia.etiqueta.copyWith(color: primary),
+            ),
+            const SizedBox(height: 6),
+            Text('¿Dónde vives?', style: Tipografia.tituloPantalla),
+            const SizedBox(height: 6),
+            Text(
+              _lejos
+                  ? 'Parece que no estás en el municipio. Si vives fuera, '
+                        'sigue la colonia de tu familia.'
+                  : 'Así te avisamos solo de lo que pasa en tu zona.',
+              style: Tipografia.leyenda,
+            ),
+            const SizedBox(height: 22),
+            BotonPrimario(texto: 'Usar mi ubicación', alPresionar: _ajustar),
+            const SizedBox(height: 6),
+            BotonTexto(texto: 'Elegir de la lista', alPresionar: _cambiar),
+            BotonTexto(
+              texto: 'Vivo fuera del municipio',
+              alPresionar: () => _cambiarModo(true),
+            ),
+          ],
+        );
 
   Widget _conColonia(Colonia c, Color primary) => Column(
     key: const ValueKey('con'),
@@ -281,7 +338,11 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(
-        _detectada ? 'TU COLONIA · DETECTADA' : 'TU COLONIA',
+        _fuera
+            ? 'LA COLONIA DE TU FAMILIA'
+            : _detectada
+            ? 'TU COLONIA · DETECTADA'
+            : 'TU COLONIA',
         style: Tipografia.etiqueta.copyWith(color: primary),
       ),
       const SizedBox(height: 6),
@@ -298,18 +359,20 @@ class _ColoniaPaginaState extends State<ColoniaPagina> {
         ),
       ),
       const SizedBox(height: 14),
-      _Resumen(colonia: c),
-      const SizedBox(height: 14),
-      Entrada(
-        controlador: _direccion,
-        pista: 'Calle y número (opcional)',
-        icono: LucideIcons.mapPin,
-        capitalizacion: TextCapitalization.sentences,
-        autocompletar: const [AutofillHints.streetAddressLine1],
-      ),
+      _Resumen(colonia: c, fuera: _fuera),
+      if (!_fuera) ...[
+        const SizedBox(height: 14),
+        Entrada(
+          controlador: _direccion,
+          pista: 'Calle y número (opcional)',
+          icono: LucideIcons.mapPin,
+          capitalizacion: TextCapitalization.sentences,
+          autocompletar: const [AutofillHints.streetAddressLine1],
+        ),
+      ],
       const SizedBox(height: 18),
       BotonPrimario(
-        texto: 'Es mi colonia',
+        texto: _fuera ? 'Seguir esta colonia' : 'Es mi colonia',
         cargando: _guardando,
         alPresionar: _entrar,
       ),
@@ -414,9 +477,10 @@ class _ZonaState extends State<_Zona> with SingleTickerProviderStateMixin {
 }
 
 class _Resumen extends StatelessWidget {
-  const _Resumen({required this.colonia});
+  const _Resumen({required this.colonia, this.fuera = false});
 
   final Colonia colonia;
+  final bool fuera;
 
   @override
   Widget build(BuildContext context) {
@@ -429,8 +493,9 @@ class _Resumen extends StatelessWidget {
         (
           LucideIcons.graduationCap,
           colonia.escuelas == 1
-              ? '1 escuela cerca de tu domicilio'
-              : '${colonia.escuelas} escuelas cerca de tu domicilio',
+              ? '1 escuela ${fuera ? 'en la colonia' : 'cerca de tu domicilio'}'
+              : '${colonia.escuelas} escuelas '
+                    '${fuera ? 'en la colonia' : 'cerca de tu domicilio'}',
         ),
     ];
     if (datos.isEmpty) return const SizedBox.shrink();
