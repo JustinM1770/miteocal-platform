@@ -49,6 +49,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Servicios'), findsWidgets);
-    expect(find.text('Reporte de fallas'), findsOneWidget);
+    expect(find.text('Cierres y obras'), findsOneWidget);
   });
 }

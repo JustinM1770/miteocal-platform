@@ -517,8 +517,8 @@ class RepositorioDemo implements Repositorio {
           tipo: 'agua',
           titulo: 'Sin servicio de agua',
           mensaje:
-              'Falla en la bomba del pozo El Salitre. Cuadrilla en sitio desde las 11:40.',
-          colonia: 'Teocaltiche Centro',
+              'Falla en la bomba del pozo Los Órganos. Cuadrilla en sitio desde las 11:40.',
+          colonia: 'CTM (Los Órganos)',
           estado: 'sin_servicio',
           horaEstimada: '16:00',
           publicadoEn: ahora.subtract(const Duration(minutes: 12)),
@@ -572,12 +572,13 @@ class RepositorioDemo implements Repositorio {
           id: 'a5',
           servicio: Servicio.agua,
           tipo: 'corte',
-          titulo: 'Corte programado · martes 18',
+          // Misma fecha que el primer corte de cortesProgramados().
+          titulo: 'Corte programado · ${_diaCorto(_ahora.add(const Duration(days: 4)))}',
           mensaje:
               'De 8:00 a 16:00 hrs por cambio de tubería en calle Zaragoza. Junta agua desde un día antes.',
           colonia: 'Teocaltiche Centro',
           publicadoEn: ahora.subtract(const Duration(days: 1)),
-          caducaEn: ahora.add(const Duration(days: 6)),
+          caducaEn: _ahora.add(const Duration(days: 5)),
         ),
       ],
     );
@@ -591,21 +592,20 @@ class RepositorioDemo implements Repositorio {
         Noticia(
           id: 'n1',
           categoria: 'Cultura',
-          fuente: 'Comité de Feria',
-          titulo:
-              'Feria de Teocaltiche 2026: del 30 de octubre al 12 de noviembre',
+          fuente: 'Casa de la Cultura',
+          titulo: 'Abren inscripciones a los talleres de música, danza y pintura',
           cuerpo:
-              'Inaugura el 30 de octubre con el certamen Srita. Teocaltiche y Mario Bautista en la plaza. '
-              'Consulta la cartelera completa, vota por tu reina y guarda tus boletos desde la sección Feria.',
+              'Para niños desde 6 años, jóvenes y adultos. Las clases son por la tarde y no tienen costo. '
+              'Inscríbete en la Casa de la Cultura con una copia de tu CURP.',
           publicadaEn: ahora.subtract(const Duration(hours: 1)),
         ),
         Noticia(
           id: 'n2',
           categoria: 'Obras',
           fuente: 'Obras Públicas',
-          titulo: 'Rehabilitación de calle Zaragoza inicia el lunes',
+          titulo: 'Calle Zaragoza lleva 40 % de avance en su rehabilitación',
           cuerpo:
-              'Los trabajos durarán tres semanas. La calle permanecerá cerrada entre Juárez e Hidalgo; '
+              'Faltan dos semanas de trabajo. La calle sigue cerrada entre Juárez e Hidalgo; '
               'consulta la ruta alterna en Cierres y obras.',
           publicadaEn: ahora.subtract(const Duration(hours: 3)),
         ),
@@ -669,15 +669,15 @@ class RepositorioDemo implements Repositorio {
       detalle: 'Parroquia de San Miguel Arcángel',
     ),
     AvisoParroquial(
-      titulo: 'Rosario por la feria · 19:00 hrs',
-      detalle: 'Santuario de Guadalupe, todos los días de la feria',
+      titulo: 'Rosario · 19:00 hrs',
+      detalle: 'Santuario de Guadalupe, de lunes a sábado',
     ),
   ]);
 
   @override
   Future<List<Esquela>> esquelas() => _tras([
     Esquela(
-      nombre: 'Familia Ejemplo (demo)',
+      nombre: 'Sr. Juan Pérez Ramírez',
       fallecio: _ahora.subtract(const Duration(days: 1)),
       misa: 'Misa de cuerpo presente · Hoy 18:00 hrs',
       lugar: 'Parroquia de San Miguel Arcángel',
@@ -788,13 +788,12 @@ class RepositorioDemo implements Repositorio {
       nombre: 'Tacos El Portal',
       categoria: 'Restaurantes',
       direccion: 'Morelos 8, El Tanque',
-      abierto: false,
       calificacion: 4.9,
       resenas: 212,
     ),
     Comercio(
       id: 'c3',
-      nombre: 'Abarrotes La Esperanza',
+      nombre: 'Abarrotes Don Chuy',
       categoria: 'Tiendas',
       direccion: 'Juárez 30, San Miguel Norte',
       calificacion: 4.5,
@@ -847,7 +846,7 @@ class RepositorioDemo implements Repositorio {
   Future<List<Vacante>> vacantes() => _tras(const [
     Vacante(
       puesto: 'Cajero/a de tienda',
-      empresa: 'Abarrotes La Esperanza',
+      empresa: 'Abarrotes Don Chuy',
       jornada: 'Tiempo completo',
       sueldo: '\$6,500 / mes',
       requisitos: 'Experiencia en caja y trato amable. De lunes a sábado.',
@@ -1073,13 +1072,22 @@ class RepositorioDemo implements Repositorio {
       _tras(votos[certamen]);
 
   @override
-  Future<Transmision?> transmisionEnVivo() => _tras(
-    const Transmision(
-      titulo: 'Quema del castillo · Parroquia de San Miguel',
-      lugar: 'Transmisión desde Teocaltiche',
-      espectadores: 412,
-    ),
-  );
+  Future<Transmision?> transmisionEnVivo() {
+    // Al aire solo los domingos de 18 a 21 hrs; el resto de la semana se
+    // anuncia la próxima. Antes decía «en vivo» siempre.
+    final a = _ahora;
+    final alAire = a.weekday == DateTime.sunday && a.hour >= 18 && a.hour < 21;
+    return _tras(
+      Transmision(
+        titulo: 'Serenata dominical · Plaza principal',
+        lugar: alAire
+            ? 'Transmisión desde Teocaltiche'
+            : 'Cada domingo a las 18:00 hrs',
+        espectadores: 412,
+        enVivo: alAire,
+      ),
+    );
+  }
 
   @override
   Future<ComunidadPaisana?> comunidadPaisana() => _tras(
@@ -1099,7 +1107,7 @@ class RepositorioDemo implements Repositorio {
     PasoBitacora(
       hora: '09:30',
       titulo: 'Presión estable',
-      detalle: 'Lectura de 4.2 bar en el tanque elevado.',
+      detalle: 'Lectura de 2.4 bar en la red.',
     ),
     PasoBitacora(
       hora: '14:00',
@@ -1146,6 +1154,17 @@ class RepositorioDemo implements Repositorio {
     );
   }
 
+  /// «viernes 25»
+  static String _diaCorto(DateTime d) => '${const [
+    'lunes',
+    'martes',
+    'miércoles',
+    'jueves',
+    'viernes',
+    'sábado',
+    'domingo',
+  ][d.weekday - 1]} ${d.day}';
+
   /// "Martes y viernes, 7:00 hrs" → [2, 5]
   static List<int> _diasDeBasura(String texto) {
     const nombres = {
@@ -1166,35 +1185,36 @@ class RepositorioDemo implements Repositorio {
 
   @override
   Future<List<Cierre>> cierres() => _tras([
-    const Cierre(
+    Cierre(
       id: 'o1',
       tipo: TipoCierre.total,
       calle: 'Calle Zaragoza',
       detalle: 'Entre Juárez e Hidalgo, por rehabilitación de pavimento.',
-      vigencia: 'Hasta el 7 de noviembre',
+      vigencia: 'Hasta el ${fechaLarga(_ahora.add(const Duration(days: 14)))}',
       distanciaM: 350,
       rutaAlterna: 'Toma Morelos y regresa por Hidalgo.',
-      trazo: [LatLng(21.4277, -102.5790), LatLng(21.4277, -102.5764)],
+      trazo: const [LatLng(21.4277, -102.5790), LatLng(21.4277, -102.5764)],
     ),
-    const Cierre(
+    Cierre(
       id: 'o2',
       tipo: TipoCierre.obra,
       calle: 'Av. Juárez',
       detalle: 'Un carril cerrado en dirección norte, de 8:00 a 18:00 hrs.',
-      vigencia: 'Hasta el 20 de noviembre',
+      vigencia: 'Hasta el ${fechaLarga(_ahora.add(const Duration(days: 23)))}',
       distanciaM: 700,
       rutaAlterna: 'Usa el carril sur con precaución.',
-      trazo: [LatLng(21.4300, -102.5752), LatLng(21.4300, -102.5722)],
+      trazo: const [LatLng(21.4300, -102.5752), LatLng(21.4300, -102.5722)],
     ),
-    const Cierre(
+    Cierre(
       id: 'o3',
       tipo: TipoCierre.temporal,
       calle: 'Calles del centro',
-      detalle: 'Cierre por el desfile de Hijos Ausentes.',
-      vigencia: '8 de noviembre, 10:00 a 14:00',
+      detalle: 'Cierre por evento cultural en la plaza principal.',
+      vigencia:
+          '${_diaCorto(_ahora.add(const Duration(days: 3)))}, 10:00 a 14:00',
       distanciaM: 900,
       rutaAlterna: 'Circula por el libramiento.',
-      trazo: [LatLng(21.4262, -102.5771), LatLng(21.4249, -102.5771)],
+      trazo: const [LatLng(21.4262, -102.5771), LatLng(21.4249, -102.5771)],
     ),
   ]);
 

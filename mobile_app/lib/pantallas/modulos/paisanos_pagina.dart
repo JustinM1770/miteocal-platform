@@ -302,7 +302,9 @@ class _EnVivo extends StatelessWidget {
                 Text(t.titulo, style: Tipografia.cuerpo),
                 const SizedBox(height: 4),
                 Text(
-                  '${t.espectadores} personas viendo · ${t.lugar}',
+                  t.enVivo
+                      ? '${t.espectadores} personas viendo · ${t.lugar}'
+                      : t.lugar,
                   style: Tipografia.micro,
                 ),
               ],

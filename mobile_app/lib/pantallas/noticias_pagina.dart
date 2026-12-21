@@ -160,18 +160,18 @@ class _Nota extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            height: 148,
-            width: double.infinity,
-            color: fondo,
-            child: noticia.imagen.startsWith('http')
-                ? Image.network(
-                    noticia.imagen,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox(),
-                  )
-                : null,
-          ),
+          // Sin foto no se deja el hueco: parecía que algo no había cargado.
+          if (noticia.imagen.startsWith('http'))
+            Container(
+              height: 148,
+              width: double.infinity,
+              color: fondo,
+              child: Image.network(
+                noticia.imagen,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox(),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
             child: Column(
@@ -219,18 +219,21 @@ class DetalleNoticia extends StatelessWidget {
         if (noticia.fuente.isNotEmpty) noticia.fuente,
       ].join(' · '),
       hijos: [
-        Lateral(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              height: 190,
-              color: fondo,
-              child: noticia.imagen.startsWith('http')
-                  ? Image.network(noticia.imagen, fit: BoxFit.cover)
-                  : null,
+        if (noticia.imagen.startsWith('http'))
+          Lateral(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                height: 190,
+                color: fondo,
+                child: Image.network(
+                  noticia.imagen,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox(),
+                ),
+              ),
             ),
           ),
-        ),
         Lateral(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -371,11 +371,20 @@ class CajaFecha extends StatelessWidget {
 
 /// Boton verde "Contactar por WhatsApp".
 class BotonWhatsApp extends StatelessWidget {
-  const BotonWhatsApp({super.key, required this.numero, this.mensaje = ''});
+  const BotonWhatsApp({
+    super.key,
+    required this.numero,
+    this.mensaje = '',
+    this.compacto = false,
+  });
 
   /// 10 digitos. null en el demo: avisa en vez de abrir un chat a un numero falso.
   final String? numero;
   final String mensaje;
+
+  /// Solo el círculo verde con el ícono, para listas: seis botones verdes
+  /// anchos seguidos hacían ver el directorio como un muro de WhatsApp.
+  final bool compacto;
 
   Future<void> _abrir(BuildContext context) async {
     final n = numero;
@@ -397,6 +406,29 @@ class BotonWhatsApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (compacto) {
+      return Semantics(
+        button: true,
+        label: 'Contactar por WhatsApp',
+        child: Material(
+          color: Colores.whatsapp,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => _abrir(context),
+            child: const SizedBox(
+              width: 42,
+              height: 42,
+              child: Icon(
+                LucideIcons.messageCircle,
+                size: 19,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Material(
       color: Colores.whatsapp,
       borderRadius: BorderRadius.circular(12),

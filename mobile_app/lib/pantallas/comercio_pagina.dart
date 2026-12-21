@@ -344,8 +344,12 @@ class TarjetaComercio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = comercio;
+    final detalle = [
+      c.direccion,
+      c.categoria,
+    ].where((x) => x.isNotEmpty).join(' · ');
     return TarjetaBorde(
-      relleno: EdgeInsets.zero,
+      relleno: const EdgeInsets.all(14),
       radio: Medidas.radioModulo,
       alTocar: enlazada
           ? () => Navigator.of(
@@ -353,97 +357,108 @@ class TarjetaComercio extends StatelessWidget {
             ).push(MaterialPageRoute<void>(builder: (_) => NegocioPagina(c)))
           : null,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Stack(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                height: 132,
-                width: double.infinity,
-                color: fondoCategoria(c.categoria),
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: fondoCategoria(c.categoria),
+                  borderRadius: BorderRadius.circular(16),
+                ),
                 child: Icon(
                   iconoCategoria(c.categoria),
-                  size: 34,
-                  color: Colores.textoSecundario.withValues(alpha: 0.35),
+                  size: 24,
+                  color: Colores.textoSecundario.withValues(alpha: 0.6),
                 ),
               ),
-              Positioned(
-                top: 10,
-                right: 10,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Colores.fondoTarjeta,
-                    shape: BoxShape.circle,
-                  ),
-                  child: BotonFavorito(TipoFavorito.negocio, c.id),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      c.nombre,
+                      style: Tipografia.cuerpo,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Text(
+                          c.abierto ? 'Abierto' : 'Cerrado',
+                          style: Tipografia.micro.copyWith(
+                            color: c.abierto
+                                ? Colores.exito
+                                : Colores.textoSecundario,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (c.calificacion > 0) ...[
+                          Text('  ·  ', style: Tipografia.micro),
+                          const Icon(
+                            Icons.star_rounded,
+                            size: 15,
+                            color: Color(0xFFF5A524),
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            c.calificacion.toStringAsFixed(1),
+                            style: Tipografia.micro.copyWith(
+                              color: Colores.textoPrimario,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Flexible(
+                            child: Text(
+                              ' (${c.resenas})',
+                              style: Tipografia.micro,
+                              maxLines: 1,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (detalle.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        detalle,
+                        style: Tipografia.micro,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
                 ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                children: [
+                  BotonFavorito(TipoFavorito.negocio, c.id),
+                  if (enlazada) ...[
+                    const SizedBox(height: 2),
+                    BotonWhatsApp(
+                      numero: c.whatsapp,
+                      mensaje: 'Hola, te encontré en Nodex.',
+                      compacto: true,
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: Text(c.nombre, style: Tipografia.titulo)),
-                    c.abierto
-                        ? Pastilla(
-                            texto: 'Abierto',
-                            fondo: Colores.exitoSuave,
-                            color: Colores.exito,
-                          )
-                        : Pastilla(
-                            texto: 'Cerrado',
-                            fondo: Colores.fondoSutil,
-                            color: Colores.textoSecundario,
-                          ),
-                  ],
-                ),
-                if (c.calificacion > 0) ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      for (var i = 0; i < 5; i++)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 2),
-                          child: Icon(
-                            LucideIcons.star,
-                            size: 12,
-                            color: i < c.calificacion.round()
-                                ? const Color(0xFFF5A524)
-                                : Colores.borde,
-                          ),
-                        ),
-                      const SizedBox(width: 5),
-                      Text(
-                        c.calificacion.toStringAsFixed(1),
-                        style: Tipografia.subtitulo,
-                      ),
-                      Text(
-                        '  ·  ${c.resenas} reseñas',
-                        style: Tipografia.micro,
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 10),
-                Text(
-                  [
-                    c.direccion,
-                    c.categoria,
-                  ].where((x) => x.isNotEmpty).join(' · '),
-                  style: Tipografia.micro,
-                ),
-                const SizedBox(height: 10),
-                BotonWhatsApp(
-                  numero: c.whatsapp,
-                  mensaje: 'Hola, te encontré en Nodex.',
-                ),
-              ],
+          // En la página del negocio sí va el botón grande: ahí es la acción principal.
+          if (!enlazada) ...[
+            const SizedBox(height: 14),
+            BotonWhatsApp(
+              numero: c.whatsapp,
+              mensaje: 'Hola, te encontré en Nodex.',
             ),
-          ),
+          ],
         ],
       ),
     );

@@ -291,11 +291,17 @@ class _InicioPaginaState extends State<InicioPagina> {
                                         if (perfil?.direccion.isNotEmpty ??
                                             false)
                                           perfil!.direccion,
-                                        if (colonia != null)
-                                          colonia.nombre.replaceFirst(
-                                            'Teocaltiche ',
-                                            '',
-                                          ),
+                                        // «Zaragoza 45, Centro · Centro»: no se
+                                        // repite la colonia si ya va en la dirección.
+                                        if (colonia != null &&
+                                            !(perfil?.direccion ?? '')
+                                                .toLowerCase()
+                                                .contains(
+                                                  _coloniaCorta(
+                                                    colonia,
+                                                  ).toLowerCase(),
+                                                ))
+                                          _coloniaCorta(colonia),
                                       ].join(' · '),
                                       style: Tipografia.leyenda,
                                       maxLines: 1,
@@ -740,7 +746,11 @@ class _ModulosState extends State<_Modulos> {
             );
           }
           final prox = eventos.where((e) => e.fecha.isAfter(hoy));
-          if (prox.isEmpty) return ('Ver programa', false);
+          if (prox.isEmpty) {
+            if (eventos.isEmpty) return ('Ver programa', false);
+            final fin = eventos.last.fecha;
+            return ('Terminó el ${fin.day} ${_meses[fin.month - 1]}', false);
+          }
           final f = prox.first.fecha;
           return ('Inicia ${f.day} ${_meses[f.month - 1]}', false);
         case Modulo.paisanos:
@@ -893,3 +903,5 @@ Color _colorDe(Modulo m) => switch (m) {
   Modulo.feria => Colores.marcaRojo,
   Modulo.paisanos => Colores.marcaLima,
 };
+
+String _coloniaCorta(Colonia c) => c.nombre.replaceFirst('Teocaltiche ', '');

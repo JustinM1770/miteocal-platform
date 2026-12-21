@@ -139,11 +139,18 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
                           );
                         },
                       ),
+                      // «Reporte de fallas» y «Alumbrado público» llevaban
+                      // al formulario que está justo abajo: se repetían.
                       _Servicio(
-                        icono: LucideIcons.triangleAlert,
-                        titulo: 'Reporte de fallas',
-                        detalle: 'Baches, fugas, drenaje',
-                        alTocar: () => _irAReporte(),
+                        icono: LucideIcons.construction,
+                        titulo: 'Cierres y obras',
+                        detalle: 'Calles cerradas y rutas',
+                        alTocar: () => abrirModulo(
+                          context,
+                          Modulo.cierres,
+                          municipio: municipio,
+                          perfil: context.read<Sesion>().perfil,
+                        ),
                       ),
                       _Servicio(
                         icono: LucideIcons.trash2,
@@ -167,10 +174,15 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
                         },
                       ),
                       _Servicio(
-                        icono: LucideIcons.lightbulb,
-                        titulo: 'Alumbrado público',
-                        detalle: 'Reporta una luminaria',
-                        alTocar: () => _irAReporte(TipoReporte.luminaria),
+                        icono: LucideIcons.graduationCap,
+                        titulo: 'Escuelas',
+                        detalle: 'Avisos y suspensiones',
+                        alTocar: () => abrirModulo(
+                          context,
+                          Modulo.escuelas,
+                          municipio: municipio,
+                          perfil: context.read<Sesion>().perfil,
+                        ),
                       ),
                     ],
                   ),
@@ -259,6 +271,16 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
                         const SizedBox(height: 3),
                         Text('Un toque para marcar', style: Tipografia.micro),
                         const SizedBox(height: 14),
+                        _Llamar911(
+                          alTocar: () => _llamar(
+                            const ContactoEmergencia(
+                              id: 'emergencias',
+                              nombre: 'Emergencias',
+                              telefono: '911',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                         _Cuadricula(
                           hijos: [
                             for (final (i, c) in directorio.indexed)
@@ -277,6 +299,61 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// 911 siempre visible y primero: es el único número que sirve en cualquier
+/// municipio, aunque el ayuntamiento todavía no confirme los suyos.
+class _Llamar911 extends StatelessWidget {
+  const _Llamar911({required this.alTocar});
+
+  final VoidCallback alTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Llamar al 911',
+      child: Material(
+        color: Colores.peligro,
+        borderRadius: BorderRadius.circular(Medidas.radioTarjeta),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Medidas.radioTarjeta),
+          onTap: alTocar,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                const Icon(LucideIcons.phone, size: 20, color: Colors.white),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Emergencias · 911',
+                        style: Tipografia.cuerpo.copyWith(color: Colors.white),
+                      ),
+                      Text(
+                        'Policía, ambulancia y bomberos',
+                        style: Tipografia.micro.copyWith(
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  LucideIcons.chevronRight,
+                  size: 18,
+                  color: Colors.white,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

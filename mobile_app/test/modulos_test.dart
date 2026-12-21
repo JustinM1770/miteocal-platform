@@ -60,7 +60,7 @@ void main() {
     await tester.tap(find.text('Obras').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('vacunación'), findsNothing);
-    expect(find.textContaining('calle Zaragoza'), findsOneWidget);
+    expect(find.textContaining('Calle Zaragoza'), findsOneWidget);
   });
 
   testWidgets('Comercio busca negocios', (tester) async {
