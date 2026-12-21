@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 import '../../datos/modelos/regalo.dart';
+import '../../datos/sesion.dart';
 import '../../nucleo/tema/tema.dart';
 
 /// La foto del regalo. Mientras el negocio no sube la suya, un bloque de
@@ -62,7 +64,11 @@ class FotoRegalo extends StatelessWidget {
   }
 }
 
-/// «$29 USD ≈ $525»
+/// Pesos si el celular es de México; dólares si es de otro país.
+Moneda monedaDe(BuildContext context) =>
+    Moneda.de(context.read<Sesion>().perfil?.telefono ?? '');
+
+/// «$525», o desde fuera de México «$29 USD ≈ $525»
 class PrecioRegalo extends StatelessWidget {
   const PrecioRegalo({super.key, required this.regalo, this.grande = false});
 
@@ -71,6 +77,12 @@ class PrecioRegalo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (monedaDe(context) == Moneda.mxn) {
+      return Text(
+        pesos(regalo.mxn),
+        style: grande ? Tipografia.titulo : Tipografia.cuerpo,
+      );
+    }
     if (grande) {
       return Column(
         mainAxisSize: MainAxisSize.min,

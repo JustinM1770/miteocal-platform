@@ -52,6 +52,7 @@ class EnviosFamilia {
     required String cuando,
     Map<String, String> eleccion = const {},
     String dedicatoria = '',
+    Moneda moneda = Moneda.mxn,
   }) async {
     await Future<void>.delayed(esperaPago);
     final envio = Envio(
@@ -62,6 +63,7 @@ class EnviosFamilia {
       pagadoEn: DateTime.now(),
       eleccion: eleccion,
       dedicatoria: dedicatoria.trim(),
+      moneda: moneda,
     );
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_claveEnvios, [

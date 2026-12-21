@@ -45,9 +45,9 @@ class _ParaQuienPaginaState extends State<ParaQuienPagina> {
   late final _fecha = FechaEspecial.proxima(_hoy);
   late final _manana = _hoy.add(const Duration(days: 1));
 
-  /// La fecha especial solo se ofrece si viene pronto y no es hoy.
+  /// La fecha especial se puede apartar desde dos meses antes.
   late final bool _ofrecerFecha =
-      _fecha.diasDesde(_hoy) > 1 && _fecha.diasDesde(_hoy) <= 30;
+      _fecha.diasDesde(_hoy) > 1 && _fecha.diasDesde(_hoy) <= 60;
   late DateTime _dia = _ofrecerFecha ? _fecha.fecha : _manana;
   bool _otra = false;
 
@@ -80,7 +80,7 @@ class _ParaQuienPaginaState extends State<ParaQuienPagina> {
       context: context,
       initialDate: _dia,
       firstDate: _manana,
-      lastDate: _hoy.add(const Duration(days: 90)),
+      lastDate: _hoy.add(const Duration(days: 120)),
       helpText: '¿Qué día se lo llevamos?',
     );
     if (d != null && mounted) {
@@ -101,6 +101,7 @@ class _ParaQuienPaginaState extends State<ParaQuienPagina> {
       cuando: _cuando,
       eleccion: widget.eleccion,
       dedicatoria: widget.dedicatoria,
+      moneda: monedaDe(context),
     );
     Hapticos.exito();
     if (!mounted) return;
@@ -115,7 +116,8 @@ class _ParaQuienPaginaState extends State<ParaQuienPagina> {
 
   @override
   Widget build(BuildContext context) {
-    final total = r.usd + envioUsd;
+    final moneda = monedaDe(context);
+    final total = r.precioEn(moneda) + moneda.envio;
     final opciones = [
       'Mañana',
       if (_ofrecerFecha) _fecha.nombre,
@@ -136,7 +138,9 @@ class _ParaQuienPaginaState extends State<ParaQuienPagina> {
           mainAxisSize: MainAxisSize.min,
           children: [
             BotonPrimario(
-              texto: _para == null ? 'Elegir a quién' : 'Pagar \$$total USD',
+              texto: _para == null
+                  ? 'Elegir a quién'
+                  : 'Pagar ${moneda.texto(total)}',
               cargando: _pagando,
               alPresionar: _cargando ? null : _pagar,
             ),
@@ -192,10 +196,12 @@ class _ParaQuienPaginaState extends State<ParaQuienPagina> {
           _Fila(
             icono: LucideIcons.creditCard,
             titulo: 'Tarjeta de prueba •••• 4242',
-            detalle: 'Modo demo · se cobraría en dólares',
+            detalle: moneda == Moneda.usd
+                ? 'Modo demo · se cobraría en dólares'
+                : 'Modo demo · se cobraría en pesos',
           ),
           const SizedBox(height: 10),
-          _Resumen(regalo: r, municipio: widget.municipio),
+          _Resumen(regalo: r, municipio: widget.municipio, moneda: moneda),
         ],
       ),
     );
@@ -347,14 +353,22 @@ class _Fila extends StatelessWidget {
 }
 
 class _Resumen extends StatelessWidget {
-  const _Resumen({required this.regalo, required this.municipio});
+  const _Resumen({
+    required this.regalo,
+    required this.municipio,
+    required this.moneda,
+  });
 
   final Regalo regalo;
   final String municipio;
+  final Moneda moneda;
 
   @override
   Widget build(BuildContext context) {
-    final total = regalo.usd + envioUsd;
+    final usd = moneda == Moneda.usd;
+    final precio = regalo.precioEn(moneda);
+    final total = precio + moneda.envio;
+    String cifra(int n) => usd ? '\$$n.00' : pesos(n);
     Widget linea(String a, String b, {bool fuerte = false}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -382,19 +396,25 @@ class _Resumen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          linea(regalo.nombre, '\$${regalo.usd}.00'),
+          linea(regalo.nombre, cifra(precio)),
           linea(
             'Entrega en ${municipio.isEmpty ? 'el pueblo' : municipio}',
-            '\$$envioUsd.00',
+            cifra(moneda.envio),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Divider(height: 1, color: Colores.borde),
           ),
-          linea('Total', '\$$total.00 USD', fuerte: true),
+          linea(
+            'Total',
+            usd ? '${cifra(total)} USD' : '${pesos(total)} MXN',
+            fuerte: true,
+          ),
           const SizedBox(height: 2),
           Text(
-            '≈ ${pesos((total * tipoCambioDemo).round())} MXN · ${regalo.negocio} recibe su precio completo',
+            usd
+                ? '≈ ${pesos((total * tipoCambioDemo).round())} MXN · ${regalo.negocio} recibe su precio completo'
+                : '${regalo.negocio} recibe su precio completo',
             style: Tipografia.micro,
           ),
         ],

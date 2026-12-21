@@ -22,6 +22,7 @@ import 'modelos/propuesta.dart';
 import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
 import 'repositorio.dart';
+import 'repositorio_demo.dart';
 import 'simulador_camion.dart';
 
 /// Toda consulta parte de municipios/{municipioId}. Una consulta sin
@@ -497,13 +498,26 @@ class RepositorioFirestore implements Repositorio {
     return q.docs.map((d) => crear(d.id, d.data())).toList();
   }
 
+  /// Mientras el municipio no carga regalos propios (o las reglas aún no
+  /// abren la colección), se muestra el catálogo de ejemplo: el pago es
+  /// simulado y los negocios también.
   @override
   Future<List<Regalo>> regalos() async {
-    final q = await _raiz.collection('regalos').limit(200).get();
-    return [
-      for (final d in q.docs)
-        if (d.data()['activo'] != false) Regalo.desdeMapa(d.id, d.data()),
-    ];
+    try {
+      final q = await _raiz
+          .collection('regalos')
+          .limit(200)
+          .get()
+          .timeout(const Duration(seconds: 8));
+      final propios = [
+        for (final d in q.docs)
+          if (d.data()['activo'] != false) Regalo.desdeMapa(d.id, d.data()),
+      ];
+      if (propios.isNotEmpty) return propios;
+    } catch (_) {
+      // Sin permiso o sin red: el de ejemplo
+    }
+    return RepositorioDemo.regalosDeEjemplo;
   }
 
   @override

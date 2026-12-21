@@ -232,7 +232,7 @@ class _Pasos extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = envio;
     String texto(PasoEnvio p) => switch (p) {
-      PasoEnvio.pagado => 'Pagaste \$${e.totalUsd} USD',
+      PasoEnvio.pagado => 'Pagaste ${e.moneda.texto(e.total)}',
       PasoEnvio.preparado => '${e.regalo.negocio} lo preparó',
       PasoEnvio.enCamino => 'Va en camino a ${e.para.direccion}',
       PasoEnvio.entregado => 'Entregado a ${e.para.nombreCorto}',

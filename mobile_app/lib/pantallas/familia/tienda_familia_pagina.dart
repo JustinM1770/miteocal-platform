@@ -208,7 +208,8 @@ class _Tarjeta extends StatelessWidget {
     }
     return Semantics(
       button: true,
-      label: '${r.nombre}, ${r.negocio}, ${r.usd} dólares',
+      label:
+          '${r.nombre}, ${r.negocio}, ${monedaDe(context).texto(r.precioEn(monedaDe(context)))}',
       excludeSemantics: true,
       child: Presionable(
         radio: Medidas.radioTarjeta,

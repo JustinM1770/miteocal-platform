@@ -58,7 +58,9 @@ class _TarjetaFamiliaState extends State<TarjetaFamilia> {
     final hoy = DateTime.now();
     final f = FechaEspecial.proxima(hoy);
     final dias = f.diasDesde(hoy);
+    final lejos = dias > 45;
     final cuando = switch (dias) {
+      _ when lejos => 'Mándale algo a tu familia hoy',
       0 => 'Hoy es ${f.nombre}',
       1 => 'Mañana es ${f.nombre}',
       _ when f.nombre == '10 de mayo' => 'Faltan $dias días para el 10 de mayo',
@@ -101,7 +103,11 @@ class _TarjetaFamiliaState extends State<TarjetaFamilia> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  f.paraQuien,
+                  lejos
+                      ? 'Flores, pasteles o despensa de aquí, entregados en su casa con foto.'
+                      : dias > 7
+                      ? '${f.paraQuien} Apártalo desde hoy.'
+                      : f.paraQuien,
                   style: Tipografia.cuerpoNormal.copyWith(
                     color: Colors.white.withValues(alpha: 0.88),
                   ),

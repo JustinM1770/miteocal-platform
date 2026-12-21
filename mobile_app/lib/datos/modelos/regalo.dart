@@ -7,8 +7,24 @@ library;
 /// precio que manda es el del negocio, en pesos.
 const double tipoCambioDemo = 18.15;
 
-/// Costo de entrega dentro del municipio, en dólares.
-const int envioUsd = 4;
+/// En qué moneda ve los precios quien manda: con celular de México, pesos;
+/// de otro país, dólares (con su equivalente en pesos).
+enum Moneda {
+  mxn(envio: 70),
+  usd(envio: 4);
+
+  const Moneda({required this.envio});
+
+  /// Entrega dentro del municipio.
+  final int envio;
+
+  /// Por el celular guardado: 10 dígitos o «+52…» es México.
+  static Moneda de(String telefono) =>
+      telefono.startsWith('+') && !telefono.startsWith('+52') ? usd : mxn;
+
+  /// «$525» o «$29 USD»
+  String texto(int n) => this == usd ? '\$$n USD' : pesos(n);
+}
 
 /// Algo que un negocio del pueblo vende para mandar: un ramo, un pastel,
 /// una despensa. El negocio pone el precio en pesos.
@@ -59,6 +75,8 @@ class Regalo {
 
   /// En dólares, redondeado hacia arriba: el paisano nunca paga de menos.
   int get usd => (mxn / tipoCambioDemo).ceil();
+
+  int precioEn(Moneda m) => m == Moneda.usd ? usd : mxn;
 
   factory Regalo.desdeMapa(String id, Map<String, dynamic> m) => Regalo(
     id: id,
@@ -156,6 +174,7 @@ class Envio {
     required this.pagadoEn,
     this.eleccion = const {},
     this.dedicatoria = '',
+    this.moneda = Moneda.mxn,
   });
 
   /// Cuánto tarda cada paso en la demo (en pruebas, cero).
@@ -173,7 +192,10 @@ class Envio {
   final Map<String, String> eleccion;
   final String dedicatoria;
 
-  int get totalUsd => regalo.usd + envioUsd;
+  /// En la que pagó.
+  final Moneda moneda;
+
+  int get total => regalo.precioEn(moneda) + moneda.envio;
 
   /// Cuándo pasó (o pasará) cada paso.
   DateTime horaDe(PasoEnvio p) => pagadoEn.add(pasoDemo * p.index);
@@ -194,6 +216,7 @@ class Envio {
     'pagadoEn': pagadoEn.millisecondsSinceEpoch,
     'eleccion': eleccion,
     'dedicatoria': dedicatoria,
+    'moneda': moneda.name,
   };
 
   /// null si el regalo ya no está en el catálogo.
@@ -213,6 +236,7 @@ class Envio {
           for (final x in e.entries) '${x.key}': '${x.value}',
       },
       dedicatoria: '${m['dedicatoria'] ?? ''}',
+      moneda: m['moneda'] == 'usd' ? Moneda.usd : Moneda.mxn,
     );
   }
 }

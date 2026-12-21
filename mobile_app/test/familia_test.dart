@@ -19,9 +19,13 @@ const beto = Perfil(
   vivoFuera: true,
 );
 
-Future<void> montar(WidgetTester tester, Widget home) async {
+Future<void> montar(
+  WidgetTester tester,
+  Widget home, {
+  Perfil perfil = beto,
+}) async {
   final sesion = Sesion();
-  await sesion.guardar(beto);
+  await sesion.guardar(perfil);
   await tester.binding.setSurfaceSize(const Size(390, 1400));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
@@ -111,9 +115,45 @@ void main() {
       expect(e.pasoEn(pagado.add(paso)), PasoEnvio.preparado);
       expect(e.pasoEn(pagado.add(paso * 2)), PasoEnvio.enCamino);
       expect(e.pasoEn(pagado.add(paso * 10)), PasoEnvio.entregado);
-      expect(e.totalUsd, 33);
+      expect(e.total, 595);
+      expect(e.moneda.texto(e.total), '\$595');
       expect(e.para.comoLeDices, 'tu mamá');
     });
+  });
+
+  test('la moneda sale del país del celular', () {
+    expect(Moneda.de('4491234567'), Moneda.mxn); // Aguascalientes
+    expect(Moneda.de('+524491234567'), Moneda.mxn);
+    expect(Moneda.de('+13235551234'), Moneda.usd);
+    expect(Moneda.de('+34600123456'), Moneda.usd);
+  });
+
+  testWidgets('desde Aguascalientes todo es en pesos', (tester) async {
+    await montar(
+      tester,
+      const TiendaFamiliaPagina(municipio: 'Teocaltiche'),
+      perfil: const Perfil(
+        uid: 'u8',
+        nombre: 'Lupita Díaz',
+        telefono: '4491234567',
+        coloniaId: 'teocaltiche-centro',
+        vivoFuera: true,
+      ),
+    );
+    expect(find.textContaining('USD'), findsNothing);
+    expect(find.text('\$525'), findsOneWidget);
+    await tocar(tester, find.text('Pastel tres leches'));
+    await tocar(tester, find.text('Elegir a quién'));
+    await tocar(tester, find.text('Agregar a quién'));
+    final campos = find.byType(TextField);
+    await tester.enterText(campos.at(0), 'María López');
+    await tester.enterText(campos.at(1), 'Zaragoza 45, Centro');
+    await tester.enterText(campos.at(2), '3461234567');
+    await tester.pumpAndSettle();
+    await tocar(tester, find.text('Guardar'));
+    expect(find.text('\$595 MXN'), findsOneWidget);
+    expect(find.text('Pagar \$595'), findsOneWidget);
+    expect(find.textContaining('USD'), findsNothing);
   });
 
   testWidgets('lo agotado hoy no se puede comprar', (tester) async {

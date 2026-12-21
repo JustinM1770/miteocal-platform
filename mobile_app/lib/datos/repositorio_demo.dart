@@ -683,10 +683,11 @@ class RepositorioDemo implements Repositorio {
   ]);
 
   @override
-  Future<List<Regalo>> regalos() => _tras(_regalos);
+  Future<List<Regalo>> regalos() => _tras(regalosDeEjemplo);
 
-  // Negocios de ejemplo para la demo
-  static const _regalos = [
+  /// Negocios de ejemplo para la demo (también los usa Firebase mientras el
+  /// municipio no cargue los suyos).
+  static const regalosDeEjemplo = [
     Regalo(
       id: 'r1',
       nombre: 'Ramo de 24 rosas',
