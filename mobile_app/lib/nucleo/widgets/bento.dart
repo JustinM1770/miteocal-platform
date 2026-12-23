@@ -61,7 +61,7 @@ class Burbuja extends StatelessWidget {
     width: tam,
     height: tam,
     decoration: BoxDecoration(
-      color: (fondo ?? Colores.fondoSutil),
+      color: fondo ?? Colores.fondoSutil,
       shape: BoxShape.circle,
     ),
     child: Icon(
@@ -163,6 +163,7 @@ class BotonCirculo extends StatelessWidget {
             onPressed: alTocar,
             size: tam,
             useOwnLayer: true,
+            settings: ajustesBotonVidrio,
           )
         else
           Presionable(
@@ -172,7 +173,8 @@ class BotonCirculo extends StatelessWidget {
               width: tam,
               height: tam,
               decoration: BoxDecoration(
-                color: Colores.fondoTarjeta,
+                // Gris claro: sobre el fondo blanco un círculo blanco no se ve
+                color: Colores.fondoSutil,
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -207,6 +209,7 @@ class PantallaBento extends StatelessWidget {
   final String titulo;
   final String? subtitulo;
   final List<Widget> hijos;
+
   final String? viajeTitulo;
 
   /// Botón fijo abajo (por ejemplo "Guardar colonia")

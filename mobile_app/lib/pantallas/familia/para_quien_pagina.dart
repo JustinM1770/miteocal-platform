@@ -12,6 +12,7 @@ import '../../nucleo/widgets/campos.dart';
 import '../../nucleo/widgets/pantalla_fija.dart';
 import 'comun.dart';
 import 'envio_pagina.dart';
+import '../../nucleo/widgets/vidrio.dart';
 
 /// M4 · A quién se lo llevamos, cuándo, y el pago (SIMULADO).
 class ParaQuienPagina extends StatefulWidget {
@@ -434,7 +435,7 @@ Future<Destinatario?> _hojaDestinatario(
   isScrollControlled: true,
   backgroundColor: Colors.transparent,
   elevation: 0,
-  barrierColor: const Color(0x590A0D12),
+  barrierColor: barreraVidrio,
   builder: (_) => _HojaDestinatario(actual: actual),
 );
 
@@ -475,9 +476,7 @@ class _HojaDestinatarioState extends State<_HojaDestinatario> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         minimum: const EdgeInsets.all(12),
-        child: Material(
-          color: Colores.fondoTarjeta,
-          borderRadius: BorderRadius.circular(28),
+        child: SuperficieVidrio(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
             child: Column(

@@ -20,6 +20,7 @@ import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
 import 'repositorio.dart';
 import 'catalogo_tiendas.dart';
+import 'qboard.dart';
 import 'simulador_camion.dart';
 
 /// Datos de ejemplo de Teocaltiche para correr la app sin Firebase.
@@ -573,7 +574,8 @@ class RepositorioDemo implements Repositorio {
           servicio: Servicio.agua,
           tipo: 'corte',
           // Misma fecha que el primer corte de cortesProgramados().
-          titulo: 'Corte programado · ${_diaCorto(_ahora.add(const Duration(days: 4)))}',
+          titulo:
+              'Corte programado · ${_diaCorto(_ahora.add(const Duration(days: 4)))}',
           mensaje:
               'De 8:00 a 16:00 hrs por cambio de tubería en calle Zaragoza. Junta agua desde un día antes.',
           colonia: 'Teocaltiche Centro',
@@ -593,7 +595,8 @@ class RepositorioDemo implements Repositorio {
           id: 'n1',
           categoria: 'Cultura',
           fuente: 'Casa de la Cultura',
-          titulo: 'Abren inscripciones a los talleres de música, danza y pintura',
+          titulo:
+              'Abren inscripciones a los talleres de música, danza y pintura',
           cuerpo:
               'Para niños desde 6 años, jóvenes y adultos. Las clases son por la tarde y no tienen costo. '
               'Inscríbete en la Casa de la Cultura con una copia de tu CURP.',
@@ -685,7 +688,11 @@ class RepositorioDemo implements Repositorio {
   ]);
 
   @override
-  Future<List<Tienda>> tiendasEnLinea() => _tras(tiendasDeEjemplo);
+  Future<List<Tienda>> tiendasEnLinea() async => [
+    // Los reales de qboard primero; si no hay red, solo los de ejemplo
+    ...await tiendasQboard(),
+    ...await _tras(tiendasDeEjemplo),
+  ];
 
   @override
   Future<List<Regalo>> regalos() => _tras(regalosDeEjemplo);
@@ -1155,15 +1162,8 @@ class RepositorioDemo implements Repositorio {
   }
 
   /// «viernes 25»
-  static String _diaCorto(DateTime d) => '${const [
-    'lunes',
-    'martes',
-    'miércoles',
-    'jueves',
-    'viernes',
-    'sábado',
-    'domingo',
-  ][d.weekday - 1]} ${d.day}';
+  static String _diaCorto(DateTime d) =>
+      '${const ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][d.weekday - 1]} ${d.day}';
 
   /// "Martes y viernes, 7:00 hrs" → [2, 5]
   static List<int> _diasDeBasura(String texto) {

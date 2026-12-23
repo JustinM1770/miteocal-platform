@@ -58,8 +58,8 @@ class Carrito extends ChangeNotifier {
   }
 }
 
-/// Los pedidos del vecino, guardados en su teléfono. El pago y el negocio
-/// son SIMULADOS: no se cobra ni se avisa a nadie todavía.
+/// Los pedidos del vecino, guardados en su teléfono. Los de negocios de
+/// ejemplo son SIMULADOS; los reales (qboard) guardan su token de seguimiento.
 class MisPedidos {
   MisPedidos._();
   static final instancia = MisPedidos._();
@@ -95,11 +95,25 @@ class MisPedidos {
       creadoEn: DateTime.now(),
       direccion: entrega == Entrega.domicilio ? direccion.trim() : '',
     );
+    await guardar(pedido);
+    return pedido;
+  }
+
+  /// Lo quita de «Mis pedidos» (solo en este teléfono).
+  Future<void> quitar(String id) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_clave, [
+      for (final x in prefs.getStringList(_clave) ?? const <String>[])
+        if ((jsonDecode(x) as Map)['id'] != id) x,
+    ]);
+  }
+
+  /// Guarda un pedido (también los reales, con su token de seguimiento).
+  Future<void> guardar(Pedido pedido) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_clave, [
       jsonEncode(pedido.aMapa()),
       ...?prefs.getStringList(_clave),
     ]);
-    return pedido;
   }
 }

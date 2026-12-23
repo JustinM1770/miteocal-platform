@@ -10,11 +10,13 @@ import '../../datos/modelos/colonia.dart';
 import '../../nucleo/widgets/comunes.dart';
 import '../../nucleo/widgets/mapa.dart';
 import '../../nucleo/widgets/shimmer_placeholders.dart';
+import '../../nucleo/widgets/vidrio.dart';
 
 /// 15 · Cierres y obras
 ///
-/// TODO(Mapbox): el mapa es la ilustracion del Figma. Con datos reales se
-/// dibujan los trazos que el panel guarda en obras/{id}.geo.
+/// Mapa real (Mapbox) con los tramos que el panel guarda en obras/{id}.geo,
+/// ajustados a las calles. Sin token de Mapbox se ve la ilustración.
+/// Solo los cierres vigentes, del más cercano al domicilio al más lejano.
 class CierresPagina extends StatefulWidget {
   const CierresPagina({super.key, this.direccion = '', this.colonia});
 
@@ -100,7 +102,11 @@ class _CierresPaginaState extends State<CierresPagina> {
     return FutureBuilder<List<Cierre>>(
       future: _cierres,
       builder: (context, s) {
-        final todos = s.data ?? const <Cierre>[];
+        final col = widget.colonia;
+        final todos = Cierre.vigentesCercanos(
+          s.data ?? const <Cierre>[],
+          col != null && col.tieneCentro ? LatLng(col.lat!, col.lng!) : null,
+        );
         final visibles = switch (_filtro) {
           'Cierres' => todos.where((c) => !c.esObra).toList(),
           'Obras' => todos.where((c) => c.esObra).toList(),
@@ -109,8 +115,8 @@ class _CierresPaginaState extends State<CierresPagina> {
         return PantallaModulo(
           titulo: 'Cierres y obras',
           subtitulo: widget.direccion.isNotEmpty
-              ? 'A menos de 1 km de ${widget.direccion}'
-              : 'Cerca de tu domicilio',
+              ? 'Del más cercano a ${widget.direccion} al más lejano'
+              : 'Del más cercano a tu domicilio al más lejano',
           hijos: [
             Lateral(
               child: _mapa(
@@ -258,21 +264,18 @@ class _TarjetaCierre extends StatelessWidget {
           if (c.rutaAlterna.isNotEmpty) ...[
             const SizedBox(height: 10),
             GestureDetector(
-              onTap: () => showModalBottomSheet<void>(
-                context: context,
-                showDragHandle: true,
-                builder: (_) => SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Ruta alterna', style: Tipografia.titulo),
-                        const SizedBox(height: 8),
-                        Text(c.rutaAlterna, style: Tipografia.cuerpoNormal),
-                      ],
-                    ),
+              onTap: () => mostrarHojaVidrio<void>(
+                context,
+                builder: (_) => Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Ruta alterna', style: Tipografia.titulo),
+                      const SizedBox(height: 8),
+                      Text(c.rutaAlterna, style: Tipografia.cuerpoNormal),
+                    ],
                   ),
                 ),
               ),

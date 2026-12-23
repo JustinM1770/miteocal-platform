@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../tema/tema.dart';
+import 'vidrio.dart';
 
 /// Resumen del aviso de privacidad (registro y perfil).
 Future<void> mostrarAvisoPrivacidad(BuildContext context) => showDialog<void>(
   context: context,
-  builder: (context) => AlertDialog(
+  barrierColor: barreraVidrio,
+  builder: (context) => DialogoVidrio(
     title: Text('Aviso de privacidad', style: Tipografia.titulo),
     content: Text(
       'El municipio usa tu nombre, teléfono y colonia solo para mostrarte avisos de tu zona '

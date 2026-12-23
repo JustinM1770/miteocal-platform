@@ -9,6 +9,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../datos/modelos/aviso.dart';
 import '../../datos/modelos/reporte.dart';
+import 'push.dart';
 
 /// Notificaciones LOCALES: la app escucha los avisos que publica el panel y,
 /// cuando llega uno nuevo para la colonia del vecino, lo muestra como
@@ -57,10 +58,14 @@ class Notificaciones {
     _recordatorios = {...prefs.getStringList(_claveRecordatorios) ?? const []};
   }
 
+  /// Lo que el vecino apagó (también lo respeta el servidor en las push).
+  List<String> get silenciados => _silenciados.toList();
+
   Future<void> preferir(String clave, bool quiere) async {
     quiere ? _silenciados.remove(clave) : _silenciados.add(clave);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_claveSilenciados, _silenciados.toList());
+    unawaited(Push.instancia.actualizarSilenciados(_silenciados));
   }
 
   /// Programa una notificación local para [cuando] (hora del teléfono). Se
@@ -116,6 +121,10 @@ class Notificaciones {
 
   /// Id del aviso que el vecino tocó en una notificación.
   Stream<String> get toques => _toques.stream;
+
+  /// Como si el vecino tocara una notificación con este payload (las push
+  /// entran por aquí para abrir la misma pantalla).
+  void tocar(String payload) => _toques.add(payload);
   Aviso? aviso(String id) => _porId[id];
 
   Future<void> iniciar() async {
@@ -187,7 +196,10 @@ class Notificaciones {
     final prefs = await SharedPreferences.getInstance();
     final yaHabia = prefs.containsKey(_claveVistos);
     final vistos = {...prefs.getStringList(_claveVistos) ?? const <String>[]};
-    var primera = !yaHabia;
+    // Con push, lo que se publicó con la app cerrada ya le llegó por ahí: la
+    // primera consulta solo marca como visto, para no repetirlo.
+    final conPush = prefs.getBool(Push.clavePushActivo) ?? false;
+    var primera = !yaHabia || conPush;
     _sub = avisos.listen((lista) async {
       for (final a in lista) {
         _porId[a.id] = a;
@@ -202,6 +214,11 @@ class Notificaciones {
       await prefs.setStringList(_claveVistos, vistos.toList());
       if (primera) {
         primera = false;
+        return;
+      }
+      // Con push y la app en segundo plano, el aviso llega por push: no doble
+      if (conPush &&
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
         return;
       }
       // Las alertas de Protección Civil no se pueden silenciar

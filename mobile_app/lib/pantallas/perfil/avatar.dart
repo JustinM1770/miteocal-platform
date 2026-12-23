@@ -36,7 +36,8 @@ class Avatar extends StatelessWidget {
     height: tam,
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      color: Colores.fondoTarjeta,
+      // Gris claro: sobre el fondo blanco un círculo blanco no se ve
+      color: Colores.fondoSutil,
       shape: BoxShape.circle,
     ),
     child: _contenido(tam),
@@ -53,6 +54,7 @@ class Avatar extends StatelessWidget {
           onPressed: toca,
           size: tam,
           useOwnLayer: true,
+          settings: ajustesBotonVidrio,
           semanticLabel: 'Mi perfil',
         ),
       );

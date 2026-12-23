@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../datos/modelos/agua.dart';
 import '../datos/modelos/aviso.dart';
+import 'package:latlong2/latlong.dart';
+
 import '../datos/modelos/colonia.dart';
 import '../datos/modelos/contenido.dart';
 import '../datos/modelos/encuesta.dart';
@@ -153,11 +155,13 @@ class _InicioPaginaState extends State<InicioPagina> {
         final corte = (_cortes.data ?? const <CorteProgramado>[])
             .where((c) => !c.fecha.isBefore(hoy))
             .firstOrNull;
-        final cierres = [...(_cierres.data ?? const <Cierre>[])]
-          ..sort(
-            (a, b) =>
-                (a.distanciaM ?? 1 << 30).compareTo(b.distanciaM ?? 1 << 30),
-          );
+        // Solo los vigentes, del más cercano a la colonia del vecino
+        final cierres = Cierre.vigentesCercanos(
+          _cierres.data ?? const <Cierre>[],
+          colonia != null && colonia.tieneCentro
+              ? LatLng(colonia.lat!, colonia.lng!)
+              : null,
+        );
         final escuelas = _escuelas.data?.$1 ?? const <Escuela>[];
         final avisosEscolares = [
           ...(_escuelas.data?.$2 ?? const <AvisoEscolar>[]),

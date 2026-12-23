@@ -117,6 +117,7 @@ class BotonVolver extends StatelessWidget {
         onPressed: alPresionar ?? () => Navigator.of(context).maybePop(),
         size: 42,
         useOwnLayer: true,
+        settings: ajustesBotonVidrio,
         semanticLabel: 'Regresar',
       );
     }

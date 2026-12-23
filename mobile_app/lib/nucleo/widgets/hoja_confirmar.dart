@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../tema/tema.dart';
 import 'bento.dart';
 import 'botones.dart';
+import 'vidrio.dart';
 
 /// Tarjeta flotante que pregunta antes de algo importante. [alConfirmar]
 /// regresa null si salió bien, o el mensaje de error para mostrarlo aquí
@@ -21,7 +22,7 @@ Future<bool> confirmar(
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       elevation: 0,
-      barrierColor: const Color(0x590A0D12),
+      barrierColor: barreraVidrio,
       builder: (_) => _HojaConfirmar(
         titulo: titulo,
         texto: texto,
@@ -75,9 +76,7 @@ class _HojaConfirmarState extends State<_HojaConfirmar> {
     canPop: !_ocupado,
     child: SafeArea(
       minimum: const EdgeInsets.all(12),
-      child: Material(
-        color: Colores.fondoTarjeta,
-        borderRadius: BorderRadius.circular(28),
+      child: SuperficieVidrio(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 26, 22, 10),
           child: Column(

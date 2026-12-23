@@ -1,3 +1,5 @@
+import 'pedido_real_pagina.dart';
+import 'foto_negocio.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -10,7 +12,6 @@ import '../../nucleo/servicios/pedidos.dart';
 import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/comunes.dart';
 import '../../nucleo/widgets/pantalla_fija.dart';
-import '../familia/comun.dart' show FotoRegalo;
 import 'pedido_pagina.dart';
 import 'tienda_pagina.dart';
 
@@ -70,7 +71,7 @@ class _PideADomicilioState extends State<PideADomicilio> {
           Lateral(
             child: _EnCurso(
               pedido: enCurso,
-              alTocar: () => _ir(PedidoPagina(pedido: enCurso)),
+              alTocar: () => _ir(paginaDePedido(enCurso)),
             ),
           ),
           const SizedBox(height: 18),
@@ -109,7 +110,11 @@ class _PideADomicilioState extends State<PideADomicilio> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        FotoRegalo(color: t.color, leyenda: t.giro, alto: 104),
+                        FotoNegocio(
+                          url: fotoDe(t),
+                          color: t.color,
+                          leyenda: t.giro,
+                        ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(6, 10, 6, 0),
                           child: Column(
@@ -123,7 +128,7 @@ class _PideADomicilioState extends State<PideADomicilio> {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                '${t.minutos}–${t.minutos + 10} min · envío ${pesos(t.envio)}',
+                                '${t.minutos}–${t.minutos + 10} min · ${t.envio == 0 ? 'envío gratis' : 'envío ${pesos(t.envio)}'}',
                                 style: Tipografia.micro,
                                 maxLines: 1,
                               ),
@@ -237,9 +242,9 @@ class MisPedidosPagina extends StatelessWidget {
           final d = p.creadoEn;
           final listo = p.estadoEn(DateTime.now()) == EstadoPedido.entregado;
           return TarjetaBorde(
-            alTocar: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => PedidoPagina(pedido: p)),
-            ),
+            alTocar: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute<void>(builder: (_) => paginaDePedido(p))),
             child: Row(
               children: [
                 Expanded(

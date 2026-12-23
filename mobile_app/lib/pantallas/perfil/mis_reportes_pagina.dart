@@ -288,18 +288,27 @@ class _ReportePaginaState extends State<ReportePagina> {
                     const SizedBox(height: 8),
                     Text(r.descripcion, style: Tipografia.cuerpoNormal),
                   ],
-                  if (r.foto != null) ...[
+                  if (r.foto != null || r.fotoUrl != null) ...[
                     const SizedBox(height: 12),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(16),
-                      child: Image.memory(
-                        r.foto!,
-                        height: 220,
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                        semanticLabel: 'Foto del reporte',
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
+                      child: r.foto != null
+                          ? Image.memory(
+                              r.foto!,
+                              height: 220,
+                              fit: BoxFit.cover,
+                              gaplessPlayback: true,
+                              semanticLabel: 'Foto del reporte',
+                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                            )
+                          : Image.network(
+                              r.fotoUrl!,
+                              height: 220,
+                              fit: BoxFit.cover,
+                              gaplessPlayback: true,
+                              semanticLabel: 'Foto del reporte',
+                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                            ),
                     ),
                   ],
                 ],

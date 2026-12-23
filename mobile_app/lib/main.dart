@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:provider/provider.dart';
@@ -33,6 +35,13 @@ const String fuente = String.fromEnvironment('FUENTE', defaultValue: 'demo');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Geist viene dentro de la app (assets/google_fonts): se ve bien desde la
+  // primera vez, aunque no haya datos.
+  GoogleFonts.config.allowRuntimeFetching = false;
+  LicenseRegistry.addLicense(() async* {
+    final ofl = await rootBundle.loadString('assets/google_fonts/OFL.txt');
+    yield LicenseEntryWithLineBreaks(['Geist'], ofl);
+  });
   // Precarga los shaders de Liquid Glass para que no parpadeen al aparecer
   await LiquidGlassWidgets.initialize();
 

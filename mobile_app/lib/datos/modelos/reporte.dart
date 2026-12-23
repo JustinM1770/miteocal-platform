@@ -80,6 +80,7 @@ class Reporte {
     this.id = '',
     this.descripcion = '',
     this.foto,
+    this.fotoUrl,
     this.respuesta,
     this.historial = const [],
   });
@@ -98,6 +99,9 @@ class Reporte {
 
   final String descripcion;
   final Uint8List? foto;
+
+  /// La foto en Firebase Storage (reportes nuevos). Los viejos traen [foto].
+  final String? fotoUrl;
 
   /// Último mensaje del municipio al vecino.
   final String? respuesta;
@@ -128,6 +132,9 @@ class Reporte {
       creadoEn: _fecha(m['creadoEn']),
       descripcion: (m['descripcion'] as String?) ?? '',
       foto: _foto(m['foto']),
+      fotoUrl: m['foto'] is String && (m['foto'] as String).startsWith('https://')
+          ? m['foto'] as String
+          : null,
       respuesta: directa.isNotEmpty ? directa : ultima,
       historial: historial,
     );

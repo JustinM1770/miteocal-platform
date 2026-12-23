@@ -14,6 +14,7 @@ import '../../nucleo/servicios/ubicacion.dart';
 import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/botones.dart';
 import 'reporte_enviado.dart';
+import '../../nucleo/widgets/vidrio.dart';
 
 /// "Módulo · Reporte ciudadano" de 04 · Servicios: tipo, foto, GPS y envio.
 class ReporteCiudadano extends StatefulWidget {
@@ -64,10 +65,10 @@ class ReporteCiudadanoState extends State<ReporteCiudadano> {
   }
 
   Future<void> _tomarFoto() async {
-    final fuente = await showModalBottomSheet<ImageSource>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
+    final fuente = await mostrarHojaVidrio<ImageSource>(
+      context,
+      builder: (context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -33,7 +33,9 @@ class Colores {
 
   // Fondos
   static Color get fondoTarjeta => _m(0xFFFFFFFF, 0xFF1A1C20);
-  static Color get fondoPantalla => _m(0xFFF2F2EF, 0xFF0B0C0E);
+
+  /// Blanco en claro (estilo Revolut): las hojas y ventanas van en vidrio.
+  static Color get fondoPantalla => _m(0xFFF5F5F6, 0xFF0B0C0E);
   static Color get fondoSutil => _m(0xFFF2F2EF, 0xFF23262B);
 
   /// Botones y pestaña activa: negro en claro; gris grafito en oscuro para

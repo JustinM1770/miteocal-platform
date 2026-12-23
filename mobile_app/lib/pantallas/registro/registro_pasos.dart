@@ -17,6 +17,7 @@ import '../../nucleo/widgets/botones.dart';
 import 'colonia_pagina.dart';
 import 'entrar_pagina.dart';
 import 'flujo_registro.dart';
+import '../../nucleo/widgets/vidrio.dart';
 
 /// Transición entre pantallas del registro: la nueva entra desde la derecha
 /// mientras la anterior se va un poco a la izquierda, ambas con desvanecido
@@ -123,10 +124,8 @@ class _PasosRegistroState extends State<PasosRegistro> {
   String get _telefonoBonito => '+${_pais.lada} ${_pais.formatear(_digitos)}';
 
   Future<void> _elegirPais() async {
-    final elegido = await showModalBottomSheet<Pais>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: Colores.fondoTarjeta,
+    final elegido = await mostrarHojaVidrio<Pais>(
+      context,
       builder: (_) => _HojaPaises(actual: _pais),
     );
     if (!mounted) return;

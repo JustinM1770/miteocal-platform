@@ -10,11 +10,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../datos/modelos/colonia.dart';
 import '../datos/repositorio.dart';
 import '../datos/repositorio_demo.dart';
+import '../datos/repositorio_firestore.dart';
 import '../datos/sesion.dart';
 import '../datos/simulador_camion.dart';
 import '../nucleo/animacion/movimiento.dart';
 import '../nucleo/servicios/conexion.dart';
 import '../nucleo/servicios/notificaciones.dart';
+import '../nucleo/servicios/push.dart';
 import '../nucleo/servicios/widgets_inicio.dart';
 import '../pantallas/avisos/aviso_pagina.dart';
 
@@ -54,6 +56,7 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
   ];
 
   StreamSubscription<String>? _toques;
+  StreamSubscription<Map<String, dynamic>>? _toquesPush;
   StreamSubscription<EstadoCamion>? _camion;
   int? _ultimoMinuto;
 
@@ -85,6 +88,18 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
       onCancel: (s) => s.cancel(),
     );
     unawaited(WidgetsInicio.instancia.escuchar(repo, avisos, suya));
+    // Push con la app cerrada (solo con Firebase de verdad)
+    final perfil = _sesion.perfil;
+    if (repo is RepositorioFirestore && perfil != null) {
+      unawaited(
+        Push.instancia.registrar(
+          perfil: perfil,
+          municipioId: repo.id,
+          coloniaNombre: suya?.nombre,
+          silenciados: Notificaciones.instancia.silenciados,
+        ),
+      );
+    }
     await Notificaciones.instancia.escuchar(
       avisos,
       suya?.nombre,
@@ -115,6 +130,13 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
       }
       _ultimoMinuto = e.minutos;
     });
+    // Tocar una push: reporte → Mis reportes; aviso → su página (si ya llegó
+    // por la consulta en vivo; si no, basta con abrir la app)
+    _toquesPush = Push.instancia.toques.listen((d) {
+      final id = '${d['id'] ?? ''}';
+      if (id.isEmpty) return;
+      n.tocar(d['origen'] == 'reportes' ? '${Notificaciones.prefijoReporte}$id' : id);
+    });
     _toques = n.toques.listen((id) {
       if (id.startsWith(Notificaciones.prefijoReporte)) {
         llaveNavegador.currentState?.push(
@@ -134,6 +156,7 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
   void dispose() {
     _sesion.removeListener(_siCambiaColonia);
     _toques?.cancel();
+    _toquesPush?.cancel();
     _camion?.cancel();
     Notificaciones.instancia.detener();
     WidgetsInicio.instancia.detener();
@@ -303,6 +326,9 @@ class _PildoraPestanas extends StatelessWidget {
               useOwnLayer: true,
               quality: GlassQuality.premium,
               shape: const LiquidRoundedSuperellipse(borderRadius: 99),
+              settings: ajustesCanto(
+                Colores.fondoTarjeta.withValues(alpha: 0.3),
+              ),
               padding: const EdgeInsets.all(6),
               child: fila,
             )

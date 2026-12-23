@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../tema/tema.dart';
 import 'bento.dart';
 import 'campos.dart';
+import 'vidrio.dart';
 
 /// Tarjeta flotante para cambiar un solo dato, con el teclado ya abierto.
 /// Regresa el texto nuevo, o null si se cerró sin guardar.
@@ -25,7 +26,7 @@ Future<String?> editarDato(
   isScrollControlled: true,
   backgroundColor: Colors.transparent,
   elevation: 0,
-  barrierColor: const Color(0x590A0D12),
+  barrierColor: barreraVidrio,
   builder: (_) => _HojaEditar(
     titulo: titulo,
     valor: valor,
@@ -82,9 +83,7 @@ class _HojaEditarState extends State<_HojaEditar> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         minimum: const EdgeInsets.all(12),
-        child: Material(
-          color: Colores.fondoTarjeta,
-          borderRadius: BorderRadius.circular(28),
+        child: SuperficieVidrio(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
             child: Column(

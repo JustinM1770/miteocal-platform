@@ -59,6 +59,11 @@ String _cuando(String fecha, String hora) {
   ].join(', ');
 }
 
+const _meses = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+  'septiembre', 'octubre', 'noviembre', 'diciembre',
+];
+
 String _texto(Map<String, dynamic> m, String clave, [String otra = '']) =>
     (m[clave] as String?) ?? (otra.isEmpty ? '' : (m[otra] as String?) ?? '');
 
@@ -571,7 +576,50 @@ class Cierre {
     this.distanciaM,
     this.rutaAlterna = '',
     this.trazo = const [],
+    this.termina,
   });
+
+  /// Último día del cierre (campo «Hasta» del panel). null: sin fecha de fin.
+  final DateTime? termina;
+
+  /// ¿Sigue vigente [hoy]? El día de «Hasta» todavía cuenta.
+  bool vigenteEn(DateTime hoy) =>
+      termina == null || !DateTime(hoy.year, hoy.month, hoy.day).isAfter(termina!);
+
+  /// Copia con la distancia (en metros) del tramo más cercano a [casa].
+  Cierre conDistanciaDesde(LatLng? casa) {
+    if (casa == null || trazo.isEmpty) return this;
+    const d = Distance();
+    final m = trazo.map((p) => d.as(LengthUnit.Meter, casa, p)).reduce(
+      (a, b) => a < b ? a : b,
+    );
+    return Cierre(
+      id: id,
+      tipo: tipo,
+      calle: calle,
+      detalle: detalle,
+      vigencia: vigencia,
+      distanciaM: m.round(),
+      rutaAlterna: rutaAlterna,
+      trazo: trazo,
+      termina: termina,
+    );
+  }
+
+  /// Los vigentes, del más cercano a [casa] al más lejano.
+  static List<Cierre> vigentesCercanos(
+    Iterable<Cierre> todos,
+    LatLng? casa, {
+    DateTime? hoy,
+  }) {
+    final dia = hoy ?? DateTime.now();
+    return [
+      for (final c in todos)
+        if (c.vigenteEn(dia)) c.conDistanciaDesde(casa),
+    ]..sort(
+      (a, b) => (a.distanciaM ?? 1 << 30).compareTo(b.distanciaM ?? 1 << 30),
+    );
+  }
 
   final String id;
   final TipoCierre tipo;
@@ -590,6 +638,7 @@ class Cierre {
   factory Cierre.desdeMapa(String id, Map<String, dynamic> m) {
     final tipo = _texto(m, 'tipo').toLowerCase();
     final fin = _texto(m, 'fin');
+    final termina = DateTime.tryParse(fin);
     return Cierre(
       id: id,
       tipo: tipo.contains('obra')
@@ -599,7 +648,14 @@ class Cierre {
           : TipoCierre.total,
       calle: _texto(m, 'calle', 'titulo'),
       detalle: _texto(m, 'descripcion'),
-      vigencia: fin.isNotEmpty ? 'Hasta el $fin' : _texto(m, 'inicio'),
+      vigencia: termina != null
+          ? 'Hasta el ${termina.day} de ${_meses[termina.month - 1]}'
+          : fin.isNotEmpty
+          ? 'Hasta el $fin'
+          : _texto(m, 'inicio'),
+      termina: termina == null
+          ? null
+          : DateTime(termina.year, termina.month, termina.day),
       rutaAlterna: _texto(m, 'rutaAlterna'),
       trazo: [
         for (final g in (m['geo'] as List?) ?? const [])

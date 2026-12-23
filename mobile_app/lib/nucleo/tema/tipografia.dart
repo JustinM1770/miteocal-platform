@@ -5,10 +5,7 @@ import 'colores.dart';
 /// Escala tipográfica (propuesta bento del Figma). Familia Geist; las
 /// etiquetas pequeñas en mayúsculas van en Geist Mono.
 ///
-/// TODO antes de publicar: empaquetar los .ttf de Geist en assets/ en vez de
-/// que google_fonts los descargue en tiempo de ejecucion. En Teocaltiche hay
-/// gente con datos moviles lentos y la app no debe depender de una descarga
-/// para verse bien la primera vez.
+/// Los .ttf van en assets/google_fonts (sin descarga en tiempo de ejecución).
 class Tipografia {
   const Tipografia._();
 

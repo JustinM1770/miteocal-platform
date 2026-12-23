@@ -11,6 +11,7 @@ import '../../nucleo/widgets/animaciones.dart';
 import '../../nucleo/widgets/comunes.dart';
 import '../../nucleo/widgets/shimmer_placeholders.dart';
 import 'evento_pagina.dart';
+import '../../nucleo/widgets/vidrio.dart';
 
 /// 05 · Feria: cartelera por escenario, mapa del recinto y pase digital.
 ///
@@ -818,7 +819,8 @@ class _CertamenesState extends State<_Certamenes> {
     final cambiar = _votos[c.certamen] != null;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      barrierColor: barreraVidrio,
+      builder: (context) => DialogoVidrio(
         title: Text(
           cambiar ? '¿Cambiar tu voto?' : '¿Votar por ${c.nombre}?',
           style: Tipografia.titulo,

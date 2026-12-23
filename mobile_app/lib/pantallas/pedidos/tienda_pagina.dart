@@ -8,8 +8,10 @@ import '../../nucleo/servicios/pedidos.dart';
 import '../../nucleo/tema/tema.dart';
 import '../../nucleo/widgets/botones.dart';
 import '../../nucleo/widgets/campos.dart';
-import '../familia/comun.dart' show FotoRegalo, Opciones;
+import '../familia/comun.dart' show Opciones;
+import 'foto_negocio.dart';
 import 'carrito_pagina.dart';
+import '../../nucleo/widgets/vidrio.dart';
 
 /// El menú de un negocio: se agrega al carrito y se pide desde aquí.
 class TiendaPagina extends StatelessWidget {
@@ -24,7 +26,8 @@ class TiendaPagina extends StatelessWidget {
     if (carrito.esDeOtra(tienda)) {
       final ok = await showDialog<bool>(
         context: context,
-        builder: (c) => AlertDialog(
+        barrierColor: barreraVidrio,
+        builder: (c) => DialogoVidrio(
           title: const Text('¿Empezar otro pedido?'),
           content: Text(
             'Tu pedido de ${carrito.tienda!.nombre} se va a borrar. '
@@ -64,7 +67,8 @@ class TiendaPagina extends StatelessWidget {
         children: [
           Stack(
             children: [
-              FotoRegalo(
+              FotoNegocio(
+                url: fotoDe(t),
                 color: t.color,
                 leyenda: '${t.nombre} · foto del negocio',
                 alto: 170,
@@ -95,7 +99,9 @@ class TiendaPagina extends StatelessWidget {
               _Dato(
                 icono: LucideIcons.bike,
                 texto: t.aDomicilio
-                    ? 'Envío ${pesos(t.envio)}'
+                    ? (t.envio == 0
+                          ? 'Envío gratis'
+                          : 'Envío ${pesos(t.envio)}')
                     : 'Solo para recoger',
               ),
               if (t.minimo > 0) ...[
@@ -235,6 +241,20 @@ class _Renglon extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 13, 12, 13),
         child: Row(
           children: [
+            if (p.imagen != null) ...[
+              Opacity(
+                opacity: p.disponible ? 1 : 0.5,
+                child: FotoNegocio(
+                  url: p.imagen,
+                  color: 0xFFE9E9EC,
+                  leyenda: '',
+                  alto: 64,
+                  ancho: 64,
+                  radio: 14,
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: Opacity(
                 opacity: p.disponible ? 1 : 0.5,
@@ -303,7 +323,7 @@ Future<Linea?> _hojaProducto(BuildContext context, Producto p) =>
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       elevation: 0,
-      barrierColor: const Color(0x590A0D12),
+      barrierColor: barreraVidrio,
       builder: (_) => _HojaProducto(producto: p),
     );
 
@@ -335,15 +355,23 @@ class _HojaProductoState extends State<_HojaProducto> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         minimum: const EdgeInsets.all(12),
-        child: Material(
-          color: Colores.fondoTarjeta,
-          borderRadius: BorderRadius.circular(28),
+        child: SuperficieVidrio(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (p.imagen != null) ...[
+                  FotoNegocio(
+                    url: p.imagen,
+                    color: 0xFFE9E9EC,
+                    leyenda: '',
+                    alto: 180,
+                    radio: 18,
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 Text(p.nombre, style: Tipografia.titulo),
                 if (p.descripcion.isNotEmpty) ...[
                   const SizedBox(height: 4),

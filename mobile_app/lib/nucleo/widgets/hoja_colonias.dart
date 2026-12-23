@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../datos/modelos/colonia.dart';
 import '../tema/tema.dart';
+import 'vidrio.dart';
 
 /// "07 · Selector de colonia": hoja inferior con la lista de colonias.
 /// Devuelve la colonia elegida, o null si el vecino la cierra.
@@ -14,11 +15,10 @@ Future<Colonia?> elegirColonia(
   return showModalBottomSheet<Colonia>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colores.fondoTarjeta,
-    barrierColor: const Color(0x730A0D12),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-    ),
+    useRootNavigator: true,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    barrierColor: barreraVidrio,
     builder: (_) => _HojaColonias(colonias: colonias, actualId: actualId),
   );
 }
@@ -55,68 +55,78 @@ class _HojaColoniasState extends State<_HojaColonias> {
       minChildSize: 0.4,
       maxChildSize: 0.92,
       builder: (context, scroll) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colores.manija,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text('Elige tu colonia', style: Tipografia.titulo),
-            const SizedBox(height: 3),
-            Text(
-              'El horario de agua cambia según la zona',
-              style: Tipografia.micro,
-            ),
-            if (widget.colonias.length > 6) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: _buscar,
-                onChanged: (_) => setState(() {}),
-                style: Tipografia.cuerpoNormal,
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: 'Buscar colonia o barrio',
-                  hintStyle: Tipografia.cuerpoNormal.copyWith(
-                    color: Colores.textoSecundario,
-                  ),
-                  prefixIcon: Icon(
-                    LucideIcons.search,
-                    size: 18,
-                    color: Colores.textoSecundario,
-                  ),
-                  filled: true,
-                  fillColor: Colores.fondoSutil,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(Medidas.radioBoton),
-                    borderSide: BorderSide.none,
+        padding: EdgeInsets.fromLTRB(
+          12,
+          0,
+          12,
+          12 + MediaQuery.paddingOf(context).bottom,
+        ),
+        child: SuperficieVidrio(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colores.manija,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            Expanded(
-              child: ListView.separated(
-                controller: scroll,
-                padding: const EdgeInsets.only(bottom: 30),
-                itemCount: visibles.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, i) => _FilaColonia(
-                  colonia: visibles[i],
-                  elegida: visibles[i].id == widget.actualId,
-                  alTocar: () => Navigator.of(context).pop(visibles[i]),
+                const SizedBox(height: 16),
+                Text('Elige tu colonia', style: Tipografia.titulo),
+                const SizedBox(height: 3),
+                Text(
+                  'El horario de agua cambia según la zona',
+                  style: Tipografia.micro,
                 ),
-              ),
+                if (widget.colonias.length > 6) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _buscar,
+                    onChanged: (_) => setState(() {}),
+                    style: Tipografia.cuerpoNormal,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Buscar colonia o barrio',
+                      hintStyle: Tipografia.cuerpoNormal.copyWith(
+                        color: Colores.textoSecundario,
+                      ),
+                      prefixIcon: Icon(
+                        LucideIcons.search,
+                        size: 18,
+                        color: Colores.textoSecundario,
+                      ),
+                      filled: true,
+                      fillColor: Colores.fondoSutil,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(Medidas.radioBoton),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Expanded(
+                  child: ListView.separated(
+                    controller: scroll,
+                    padding: const EdgeInsets.only(bottom: 30),
+                    itemCount: visibles.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, i) => _FilaColonia(
+                      colonia: visibles[i],
+                      elegida: visibles[i].id == widget.actualId,
+                      alTocar: () => Navigator.of(context).pop(visibles[i]),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

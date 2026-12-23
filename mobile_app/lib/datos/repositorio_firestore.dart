@@ -5,10 +5,13 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/painting.dart' show Color;
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../nucleo/servicios/conexion.dart';
+import '../nucleo/servicios/push.dart';
 import 'modelos/agua.dart';
 import 'modelos/aviso.dart';
 import 'modelos/colonia.dart';
@@ -24,6 +27,7 @@ import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
 import 'repositorio.dart';
 import 'catalogo_tiendas.dart';
+import 'qboard.dart';
 import 'repositorio_demo.dart';
 import 'simulador_camion.dart';
 
@@ -242,16 +246,27 @@ class RepositorioFirestore implements Repositorio {
   /// sesion anonima siempre que el municipio exista.
   @override
   Future<Reporte> enviarReporte(NuevoReporte nuevo, Perfil autor) async {
-    final mun = await _raiz.get();
-    final prefijo = mun.exists
+    // Sin señal sale de la copia del teléfono; si ni eso hay, prefijo genérico
+    final mun = await _raiz.get().then<DocumentSnapshot<Map<String, dynamic>>?>(
+      (d) => d,
+      onError: (_) => null,
+    );
+    final prefijo = mun != null && mun.exists
         ? Municipio.desdeMapa(mun.id, mun.data()!).prefijoFolio
         : 'MUN';
     final folio = '$prefijo-${1000 + Random().nextInt(9000)}';
     final colonias = await this.colonias();
     final colonia = colonias.where((c) => c.id == nuevo.coloniaId).firstOrNull;
     final uid = await _uidDeSesion();
+    final foto = nuevo.fotoJpeg == null
+        ? null
+        : await _subirFoto(uid, folio, nuevo.fotoJpeg!);
 
-    final ref = await _raiz.collection('reportes').add({
+    // Sin señal Firestore guarda el reporte en el teléfono y lo manda solo
+    // al volver la señal; esperar a que el servidor confirme dejaría al
+    // vecino viendo la ruedita. Por eso se espera un rato y nada más.
+    final ref = _raiz.collection('reportes').doc();
+    final escritura = ref.set({
       'folio': folio,
       'uid': uid,
       'nombre': autor.nombre,
@@ -262,12 +277,21 @@ class RepositorioFirestore implements Repositorio {
       'direccion': autor.direccion,
       if (nuevo.lat != null && nuevo.lng != null)
         'geo': GeoPoint(nuevo.lat!, nuevo.lng!),
-      if (nuevo.fotoJpeg != null)
-        'foto': 'data:image/jpeg;base64,${base64Encode(nuevo.fotoJpeg!)}',
+      'foto': ?foto,
       'estado': 'recibido',
       'historial': <Map<String, dynamic>>[],
       'creadoEn': FieldValue.serverTimestamp(),
     });
+    // Un rechazo del servidor (reglas) sí debe llegar al vecino
+    final rechazo = Completer<Object?>();
+    unawaited(escritura.then((_) => null, onError: (Object e) => e).then((e) {
+      if (!rechazo.isCompleted) rechazo.complete(e);
+    }));
+    final error = await rechazo.future.timeout(
+      const Duration(seconds: 12),
+      onTimeout: () => null, // sin señal: queda en cola
+    );
+    if (error != null) throw error;
 
     return Reporte(
       id: ref.id,
@@ -279,6 +303,26 @@ class RepositorioFirestore implements Repositorio {
       descripcion: nuevo.descripcion,
       foto: nuevo.fotoJpeg == null ? null : Uint8List.fromList(nuevo.fotoJpeg!),
     );
+  }
+
+  /// Sube la foto a Storage (municipios/{mid}/reportes/{uid}/{folio}.jpg) y
+  /// regresa su URL, que el panel pinta tal cual. Si Storage falla (sin
+  /// señal estable, reglas sin publicar), la foto va dentro del reporte como
+  /// antes: mejor un documento más pesado que perder la foto.
+  Future<String> _subirFoto(String uid, String folio, List<int> jpeg) async {
+    final bytes = Uint8List.fromList(jpeg);
+    if (!_sesionDePrueba && Conexion.instancia.enLinea.value) {
+      try {
+        final ref = FirebaseStorage.instance.ref(
+          'municipios/$_id/reportes/$uid/$folio.jpg',
+        );
+        await ref
+            .putData(bytes, SettableMetadata(contentType: 'image/jpeg'))
+            .timeout(const Duration(seconds: 30));
+        return await ref.getDownloadURL();
+      } catch (_) {}
+    }
+    return 'data:image/jpeg;base64,${base64Encode(bytes)}';
   }
 
   /// uid con sesión en este momento, y cada vez que cambia. Solo mira: abrir
@@ -445,7 +489,9 @@ class RepositorioFirestore implements Repositorio {
 
   @override
   Future<void> cerrarSesion() async {
-    if (!_sesionDePrueba) await FirebaseAuth.instance.signOut();
+    if (_sesionDePrueba) return;
+    await Push.instancia.olvidar();
+    await FirebaseAuth.instance.signOut();
   }
 
   @override
@@ -478,6 +524,24 @@ class RepositorioFirestore implements Repositorio {
       if (p != null) await quitarPropuesta(p);
     }
 
+    // El perfil de notificaciones (usuarios/{uid}): las reglas no dejan
+    // borrarlo, pero sí vaciar lo personal.
+    if (!_sesionDePrueba) await Push.instancia.olvidar();
+    final perfil = _bd.doc('usuarios/$uid');
+    if ((await perfil.get(const GetOptions(source: Source.server)).timeout(espera))
+        .exists) {
+      await perfil
+          .update({
+            'nombre': 'Cuenta eliminada',
+            'telefono': '',
+            'colonia': '',
+            'fcmTokens': <String>[],
+            // Para que el panel ya no la cuente como vecino
+            'eliminada': true,
+          })
+          .timeout(espera);
+    }
+
     try {
       await usuario?.delete();
     } on FirebaseAuthException {
@@ -491,6 +555,19 @@ class RepositorioFirestore implements Repositorio {
   // leen; las demas devuelven vacio hasta que el panel las tenga (la pantalla
   // muestra su estado vacio).
 
+  Future<List<String>> _slugsQboard() async {
+    try {
+      final q = await _raiz.collection('comercios').limit(300).get();
+      return [
+        for (final d in q.docs)
+          if (d.data()['activo'] != false)
+            ?slugQboard((d.data()['qboard'] as Map?)?['tienda']),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<List<T>> _coleccion<T>(
     String nombre,
     T Function(String, Map<String, dynamic>) crear, {
@@ -500,10 +577,14 @@ class RepositorioFirestore implements Repositorio {
     return q.docs.map((d) => crear(d.id, d.data())).toList();
   }
 
-  /// TODO(qboard): el catálogo real sale de la API de qboard.mx; mientras,
-  /// los negocios de ejemplo (todos los de qboard son simulados hoy).
+  /// Los negocios reales de qboard.mx (menú en vivo) y, después, los de
+  /// ejemplo. Cuáles son de este municipio lo dice el panel: los comercios
+  /// con tienda en qboard (comercios/{id}.qboard.tienda).
   @override
-  Future<List<Tienda>> tiendasEnLinea() async => tiendasDeEjemplo;
+  Future<List<Tienda>> tiendasEnLinea() async => [
+    ...await tiendasQboard(slugs: await _slugsQboard()),
+    ...tiendasDeEjemplo,
+  ];
 
   /// Mientras el municipio no carga regalos propios (o las reglas aún no
   /// abren la colección), se muestra el catálogo de ejemplo: el pago es
