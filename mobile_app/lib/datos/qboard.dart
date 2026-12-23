@@ -8,6 +8,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -279,9 +280,12 @@ Future<PedidoCreado> crearPedidoQboard({
   required String nombre,
   required String telefono,
   String direccion = '',
+  String? referencia,
   http.Client? cliente,
 }) async {
   final m = await _post(cliente, 'menu/pedido.php', {
+    // Mismo intento de compra → mismo pedido aunque se reintente
+    'referencia': ?referencia,
     'id_negocio': tienda.idQboard,
     'nombre': nombre.trim(),
     'telefono': telefonoQboard(telefono),
@@ -302,6 +306,12 @@ Future<PedidoCreado> crearPedidoQboard({
     ticket: '${m['numero_ticket'] ?? m['pedido_id'] ?? ''}',
     total: (m['total'] as num?)?.toDouble() ?? 0,
   );
+}
+
+/// Identificador nuevo para un intento de compra (32 hex, al azar).
+String referenciaNueva() {
+  final r = Random.secure();
+  return List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
 }
 
 // ─── Seguimiento ─────────────────────────────────────────────────────────

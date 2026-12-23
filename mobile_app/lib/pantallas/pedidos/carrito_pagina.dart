@@ -52,6 +52,10 @@ class _CarritoPaginaState extends State<CarritoPagina> {
   (PedidoCreado, String, DateTime)? _sinPagar;
   static const _vigenciaSinPagar = Duration(minutes: 20);
 
+  /// Identificador del intento de compra (qboard no duplica un pedido con el
+  /// mismo). Cambia si cambia el carrito, la entrega o la dirección.
+  (String firma, String referencia)? _intento;
+
   Future<void> _cambiarDireccion() async {
     final d = await editarDato(
       context,
@@ -124,6 +128,7 @@ class _CarritoPaginaState extends State<CarritoPagina> {
               nombre: perfil.nombre,
               telefono: perfil.telefono,
               direccion: _direccion,
+              referencia: _referenciaPara(firma),
             );
       if (conTarjeta) {
         if (!reusar) _sinPagar = (creado, firma, DateTime.now());
@@ -194,6 +199,14 @@ class _CarritoPaginaState extends State<CarritoPagina> {
       }
       _aviso(e.mensaje);
     }
+  }
+
+  String _referenciaPara(String firma) {
+    final i = _intento;
+    if (i != null && i.$1 == firma) return i.$2;
+    final nueva = referenciaNueva();
+    _intento = (firma, nueva);
+    return nueva;
   }
 
   void _aviso(String texto) => ScaffoldMessenger.of(

@@ -352,5 +352,28 @@ void main() {
     );
     expect(await cancelarSinPagar(tok, cliente: con(404, {'success': false})), isTrue);
   });
-}
 
+  test('el pedido manda su referencia, y una referencia nueva no se repite', () async {
+    late Map<String, dynamic> cuerpo;
+    final cliente = MockClient((req) async {
+      cuerpo = jsonDecode(req.body) as Map<String, dynamic>;
+      return _resp({'success': true, 'duplicado': true, 'token_seguimiento': 'd' * 32, 'numero_ticket': 'A-2', 'total': 10}, 200);
+    });
+    final a = referenciaNueva(), b = referenciaNueva();
+    expect(a, matches(RegExp(r'^[a-f0-9]{32}$')));
+    expect(a, isNot(b));
+    final t = tiendaDesdeQboard(_respuesta());
+    final c = await crearPedidoQboard(
+      tienda: t,
+      lineas: [Linea(producto: t.producto('147')!, cantidad: 1)],
+      entrega: Entrega.recoger,
+      pago: Pago.efectivo,
+      nombre: 'Ana',
+      telefono: '3461234567',
+      referencia: a,
+      cliente: cliente,
+    );
+    expect(cuerpo['referencia'], a);
+    expect(c.token, 'd' * 32); // un reintento regresa el mismo pedido
+  });
+}
