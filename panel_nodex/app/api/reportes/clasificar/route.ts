@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth, adminFirestore } from "@/lib/firebase-admin";
@@ -63,11 +64,8 @@ function fechaIso(valor: unknown): string {
   return "";
 }
 
-function extraerTexto(payload: unknown): string | null {
-  if (!esObjeto(payload) || !Array.isArray(payload.content)) return null;
-  const textos = payload.content.flatMap((bloque) =>
-    esObjeto(bloque) && bloque.type === "text" && typeof bloque.text === "string" ? [bloque.text] : [],
-  );
+function extraerTexto(mensaje: Anthropic.Message): string | null {
+  const textos = mensaje.content.flatMap((bloque) => (bloque.type === "text" ? [bloque.text] : []));
   return textos.join("\n").trim() || null;
 }
 
@@ -90,14 +88,16 @@ function leerClasificacion(texto: string): DatosSugerencia | null {
   }
 }
 
-function fotoBase64(valor: unknown): { mediaType: string; data: string } | null | "invalida" {
+type MediaFoto = "image/jpeg" | "image/png" | "image/webp";
+
+function fotoBase64(valor: unknown): { mediaType: MediaFoto; data: string } | null | "invalida" {
   if (valor === undefined || valor === null || valor === "") return null;
   if (typeof valor !== "string") return "invalida";
   const coincidencia = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(valor);
   if (!coincidencia) return "invalida";
   const data = coincidencia[2];
   if (Buffer.from(data, "base64").byteLength > MAX_FOTO_BYTES) return "invalida";
-  return { mediaType: `image/${coincidencia[1]}`, data };
+  return { mediaType: `image/${coincidencia[1]}` as MediaFoto, data };
 }
 
 async function clasificar(
@@ -115,7 +115,7 @@ async function clasificar(
     : "No especificado";
   if (!descripcion && !foto) throw new Error("El reporte necesita texto o una foto para poder clasificarse.");
 
-  const contenido: Record<string, unknown>[] = [];
+  const contenido: Anthropic.ContentBlockParam[] = [];
   if (foto) {
     contenido.push({
       type: "image",
@@ -134,34 +134,24 @@ async function clasificar(
     ].join("\n"),
   });
 
-  let respuesta: Response;
+  let respuesta: Anthropic.Message;
   try {
-    respuesta = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: MODELO,
-        max_tokens: 300,
-        messages: [{ role: "user", content: contenido }],
-      }),
-      signal: AbortSignal.timeout(30_000),
-    });
+    respuesta = await new Anthropic({ apiKey }).messages.create({
+      model: MODELO,
+      max_tokens: 300,
+      messages: [{ role: "user", content: contenido }],
+    }, { timeout: 30_000 });
   } catch (error) {
+    if (error instanceof Anthropic.APIError && !(error instanceof Anthropic.APIConnectionError)) {
+      console.error(`Anthropic respondió con HTTP ${error.status} al clasificar un reporte.`);
+      throw new Error("El servicio de clasificación no pudo procesar el reporte. Puedes reintentar o continuar manualmente.");
+    }
     console.error("No se pudo conectar con Anthropic para clasificar el reporte.", error);
     throw new Error("No fue posible conectar con el servicio de clasificación. Puedes reintentar o continuar manualmente.");
   }
 
-  if (!respuesta.ok) {
-    console.error(`Anthropic respondió con HTTP ${respuesta.status} al clasificar un reporte.`);
-    throw new Error("El servicio de clasificación no pudo procesar el reporte. Puedes reintentar o continuar manualmente.");
-  }
-
-  const resultado: unknown = await respuesta.json();
-  const texto = extraerTexto(resultado);
+  if (respuesta.stop_reason === "refusal") return null;
+  const texto = extraerTexto(respuesta);
   return texto ? leerClasificacion(texto) : null;
 }
 

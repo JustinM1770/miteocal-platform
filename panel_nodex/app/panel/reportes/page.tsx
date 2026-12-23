@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { auth, firebaseListo } from "@/lib/firebase";
 import Mapa, { type Globo } from "@/components/Mapa";
+import ResumenSemanal from "@/components/ResumenSemanal";
 import { f } from "@/lib/almacen";
 import {
   AREAS_RESPONSABLES, ETIQUETA_ESTADO_REPORTE, ETIQUETA_REPORTE, TIPOS_REPORTE,
@@ -163,6 +164,11 @@ export default function Reportes() {
     lista.filter((r) => f === "todos" ? true : f === "pendientes" ? r.estado !== "resuelto" : r.estado === f).length;
 
   return (
+    <div className="col" style={{ gap: 16 }}>
+    <ResumenSemanal reportes={lista} onAbrirFolio={(folio) => {
+      const r = lista.find((x) => x.folio === folio);
+      if (r) abrir(r);
+    }} />
     <div className="row">
       <div className="card grow col" style={{ gap: 0, paddingBottom: 8 }}>
         <div className="col" style={{ gap: 12, paddingBottom: 12 }}>
@@ -374,6 +380,7 @@ export default function Reportes() {
           </>
         )}
       </div>
+    </div>
     </div>
   );
 }
