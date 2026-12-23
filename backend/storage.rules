@@ -39,11 +39,16 @@ service firebase.storage {
         allow write: if esFuncionario(mid) && esImagen() && pesaMenosDe(2);
       }
 
-      // Fotos de reportes ciudadanos. Las sube el vecino, las lee el municipio.
-      // No son públicas: pueden mostrar el frente de una casa.
-      match /reportes/{folio}/{archivo} {
-        allow read:   if esFuncionario(mid) || delMunicipio(mid);
-        allow create: if delMunicipio(mid) && esImagen() && pesaMenosDe(10);
+      // Fotos de reportes ciudadanos. Las sube el vecino (con su sesión,
+      // anónima o por SMS: igual que el reporte en Firestore, no necesita el
+      // claim del municipio, solo que el municipio exista) y las lee el
+      // municipio. No son públicas: pueden mostrar el frente de una casa.
+      // El reporte guarda la URL con token de descarga; con eso la ve el panel.
+      match /reportes/{uid}/{archivo} {
+        allow read:   if esFuncionario(mid) || (autenticado() && request.auth.uid == uid);
+        allow create: if autenticado() && request.auth.uid == uid
+                      && firestore.exists(/databases/(default)/documents/municipios/$(mid))
+                      && esImagen() && pesaMenosDe(5);
         allow update, delete: if false;
       }
 

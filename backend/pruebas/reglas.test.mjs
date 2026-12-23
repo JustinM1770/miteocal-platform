@@ -178,6 +178,35 @@ probar('un vecino si edita su nombre', () =>
 probar('un campo nuevo no listado queda cerrado por omision', () =>
   assertFails(updateDoc(doc(vecino.firestore(), 'usuarios/vecino1'), { esSuperUsuario: true })));
 
+probar('un vecino registra su telefono para notificaciones', () =>
+  assertSucceeds(updateDoc(doc(vecino.firestore(), 'usuarios/vecino1'), {
+    fcmTokens: ['tok-1'], tipo: 'paisano', municipioElegido: MID, colonia: 'Centro',
+  })));
+
+probar('un vecino guarda lo que silencio', () =>
+  assertSucceeds(updateDoc(doc(vecino.firestore(), 'usuarios/vecino1'), { silenciados: ['agua', 'reportes'] })));
+
+probar('silenciados tiene que ser una lista', () =>
+  assertFails(updateDoc(doc(vecino.firestore(), 'usuarios/vecino1'), { silenciados: 'agua' })));
+
+probar('un vecino marca su cuenta como eliminada', () =>
+  assertSucceeds(updateDoc(doc(vecino.firestore(), 'usuarios/vecino1'), { eliminada: true })));
+
+probar('quien vuelve a registrarse reactiva su cuenta', () =>
+  assertSucceeds(updateDoc(doc(vecino.firestore(), 'usuarios/vecino1'), { eliminada: false })));
+
+probar('eliminada solo es si o no', () =>
+  assertFails(updateDoc(doc(vecino.firestore(), 'usuarios/vecino1'), { eliminada: 'si' })));
+
+probar('el tipo del vecino solo es local o paisano', () =>
+  assertFails(updateDoc(doc(vecino.firestore(), 'usuarios/vecino1'), { tipo: 'admin' })));
+
+probar('un vecino anonimo crea su perfil de notificaciones', () =>
+  assertSucceeds(setDoc(doc(vecinoAnonimo.firestore(), `usuarios/anon1`), {
+    nombre: 'Ana', telefono: '3460000000', colonia: 'Centro', tipo: 'local',
+    municipioElegido: MID, fcmTokens: ['tok-2'],
+  })));
+
 probar('un vecino NO lee el perfil de otro', () =>
   assertFails(getDoc(doc(vecino.firestore(), 'usuarios/vecino2'))));
 

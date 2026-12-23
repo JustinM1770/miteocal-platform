@@ -399,14 +399,25 @@ service cloud.firestore {
       // Sin esto, cualquiera se asciende a admin editando su propio perfil.
       allow create: if autenticado()
                     && request.auth.uid == uid
-                    && !request.resource.data.keys().hasAny(['rol', 'municipioId']);
+                    && !request.resource.data.keys().hasAny(['rol', 'municipioId'])
+                    && request.resource.data.get('tipo', 'local') in ['local', 'paisano'];
 
       // Lista blanca a proposito, no lista negra: si manana alguien agrega un
       // campo sensible al perfil, queda cerrado por omision en vez de abierto.
+      // `municipioElegido` y `tipo` los pone la app para las notificaciones;
+      // la función vecinoEligeMunicipio copia el municipio a `municipioId`.
       allow update: if autenticado()
                     && request.auth.uid == uid
                     && request.resource.data.diff(resource.data).affectedKeys()
-                         .hasOnly(['nombre', 'telefono', 'colonia', 'fcmTokens']);
+                         .hasOnly(['nombre', 'telefono', 'colonia', 'fcmTokens',
+                                   'municipioElegido', 'tipo', 'silenciados',
+                                   'eliminada'])
+                    && request.resource.data.get('tipo', 'local') in ['local', 'paisano']
+                    && request.resource.data.get('silenciados', []) is list
+                    && request.resource.data.get('silenciados', []).size() <= 40
+                    // `eliminada` la pone «Eliminar mi cuenta» y la quita volver a
+                    // registrarse con el mismo teléfono (SMS recupera el mismo uid)
+                    && request.resource.data.get('eliminada', false) is bool;
 
       allow delete: if false;
     }

@@ -108,6 +108,20 @@ async function compradores(mid, eventoId) {
   return new Set(snap.docs.map((d) => d.get('uid')).filter(Boolean));
 }
 
+/** Tipo de publicación del panel → lo que el vecino puede silenciar en la app
+ *  (Servicio.deTipo en mobile_app/lib/datos/modelos/aviso.dart). null: no se
+ *  puede silenciar (alertas de Protección Civil). */
+const SILENCIABLE = { agua: 'agua', corte: 'agua', incidente: 'agua', basura: 'basura', cierre: 'cierres', escuela: 'escuelas' };
+
+/** Qué preferencia del vecino aplica a esta notificación, o null si llega siempre */
+async function claveSilencio(mid, n) {
+  const origen = n.origen || {};
+  if (origen.coleccion === 'reportes') return 'reportes';
+  if (origen.coleccion !== 'publicaciones' || !origen.id) return null;
+  const pub = await db.doc(`municipios/${mid}/publicaciones/${origen.id}`).get();
+  return SILENCIABLE[pub.get('tipo')] || null;
+}
+
 /** Tokens FCM de los vecinos a los que va la notificación */
 async function destinatarios(mid, n) {
   const seg = n.segmento || {};
@@ -134,7 +148,11 @@ async function destinatarios(mid, n) {
     }
   }
 
-  let lista = perfiles.filter((d) => d.get('municipioId') === mid);
+  // Sin cuentas eliminadas ni quien apagó este tipo de aviso en la app
+  const silencio = await claveSilencio(mid, n);
+  let lista = perfiles.filter((d) => d.get('municipioId') === mid
+    && !d.get('eliminada')
+    && !(silencio && (d.get('silenciados') || []).includes(silencio)));
   if (seg.compradoresDe) {
     const quienes = await compradores(mid, seg.compradoresDe);
     lista = lista.filter((d) => quienes.has(d.id));
@@ -211,7 +229,7 @@ exports.enviarProgramadas = onSchedule('every 5 minutes', async () => {
    Esto mantiene municipios/{mid}/config/estadisticas.vecinosPorColonia, que es
    lo que usa para decir «le llega a N vecinos». */
 
-const esVecino = (d) => d && (!d.rol || d.rol === 'vecino') && d.municipioId;
+const esVecino = (d) => d && (!d.rol || d.rol === 'vecino') && d.municipioId && !d.eliminada;
 
 exports.estadisticasVecinos = onDocumentWritten('usuarios/{uid}', async (evento) => {
   const antes = evento.data?.before?.data();
@@ -343,6 +361,21 @@ exports.actualizarPersonal = onCall(async (req) => {
     creadoEn: admin.firestore.FieldValue.serverTimestamp(),
   });
   return { ok: true };
+});
+
+/** El vecino eligió municipio en la app (usuarios/{uid}.municipioElegido).
+ *  El teléfono no puede escribir `municipioId` (las reglas lo cierran para que
+ *  nadie se cambie de municipio con permisos de personal); aquí se copia solo
+ *  si es vecino (sin rol de personal) y el municipio existe. Con eso le llegan
+ *  las notificaciones de `enviar`, que buscan por municipioId. */
+exports.vecinoEligeMunicipio = onDocumentWritten('usuarios/{uid}', async (evento) => {
+  const despues = evento.data?.after?.data();
+  if (!despues) return;
+  const elegido = despues.municipioElegido;
+  if (typeof elegido !== 'string' || !elegido || despues.municipioId === elegido) return;
+  if (despues.rol && despues.rol !== 'vecino') return;      // el personal se asigna con asignarMunicipio
+  if (!(await db.doc(`municipios/${elegido}`).get()).exists) return;
+  await evento.data.after.ref.update({ municipioId: elegido });
 });
 
 /** Cuántos papás siguen cada escuela: usuarios/{uid}.escuelas[] (ids) → escuelas/{id}.seguidores */
