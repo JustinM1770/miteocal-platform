@@ -156,6 +156,13 @@ class ReporteCiudadanoState extends State<ReporteCiudadano> {
         _foto = null;
         _descripcion.clear();
       });
+    } on EsperaParaReportar catch (e) {
+      if (mounted) {
+        final s = e.falta.inSeconds.clamp(1, 60);
+        _aviso(
+          'Acabas de mandar un reporte. Espera $s segundos para enviar otro.',
+        );
+      }
     } catch (e) {
       if (mounted) {
         _aviso(

@@ -11,6 +11,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../nucleo/servicios/conexion.dart';
+import '../nucleo/servicios/notificaciones.dart';
 import '../nucleo/servicios/push.dart';
 import 'modelos/agua.dart';
 import 'modelos/aviso.dart';
@@ -26,10 +27,7 @@ import 'modelos/propuesta.dart';
 import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
 import 'repositorio.dart';
-import 'catalogo_tiendas.dart';
 import 'qboard.dart';
-import 'repositorio_demo.dart';
-import 'simulador_camion.dart';
 
 /// Toda consulta parte de municipios/{municipioId}. Una consulta sin
 /// municipio es una fuga de datos entre clientes — checklist de PRs,
@@ -75,7 +73,15 @@ class RepositorioFirestore implements Repositorio {
 
   @override
   void cambiarMunicipio(String nuevoId) {
+    if (nuevoId == _id) return;
     _id = nuevoId;
+    // Los avisos que se escuchaban eran del municipio anterior
+    _ultimosAvisos = null;
+    _docsAvisos = const [];
+    if (_vivo != null) {
+      _pararAvisos();
+      _arrancarAvisos();
+    }
   }
 
   @override
@@ -145,14 +151,49 @@ class RepositorioFirestore implements Repositorio {
     });
   }
 
+  /// Listas de config/ (colonias, emergencias). Se guarda una copia en el
+  /// teléfono: sin señal, los teléfonos de emergencia y la colonia del
+  /// reporte deben seguir ahí.
   Future<List<Map<String, dynamic>>> _lista(String doc) async {
-    final s = await _raiz.collection('config').doc(doc).get();
-    final lista = (s.data()?['lista'] as List?) ?? const [];
-    return lista
-        .whereType<Map>()
-        .map((m) => m.cast<String, dynamic>())
-        .toList();
+    final llave = 'lista_${_id}_$doc';
+    final prefs = await SharedPreferences.getInstance();
+    if (_sinSenal) {
+      if (prefs.getString(llave) case final copia?) return _deCopia(copia);
+    }
+    try {
+      final s = await _raiz
+          .collection('config')
+          .doc(doc)
+          .get()
+          .timeout(const Duration(seconds: 8));
+      final lista = ((s.data()?['lista'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((m) => m.cast<String, dynamic>())
+          .toList();
+      if (lista.isNotEmpty) {
+        try {
+          await prefs.setString(llave, jsonEncode(lista));
+        } catch (_) {
+          // Algún valor que no es JSON (GeoPoint…): sin copia, nada más
+        }
+      }
+      return lista;
+    } catch (e) {
+      final copia = prefs.getString(llave);
+      if (copia == null) rethrow;
+      return _deCopia(copia);
+    }
   }
+
+  static List<Map<String, dynamic>> _deCopia(String copia) =>
+      (jsonDecode(copia) as List)
+          .whereType<Map>()
+          .map((m) => m.cast<String, dynamic>())
+          .toList();
+
+  /// Sin señal se va directo a las copias, sin esperar a que venzan las
+  /// consultas al servidor.
+  bool get _sinSenal => !_sesionDePrueba && !Conexion.instancia.enLinea.value;
 
   @override
   Future<List<Colonia>> colonias() async =>
@@ -164,66 +205,169 @@ class RepositorioFirestore implements Repositorio {
 
   /// Publicaciones públicas ya visibles, de la más nueva a la más vieja. Las
   /// reglas solo dejan leer esas, así que la consulta pide exactamente eso
-  /// (índice canal + publicarEn).
-  Query<Map<String, dynamic>> _visibles({DateTime? desde, int max = 60}) {
+  /// (índice canal + publicarEn) con un tope que no pase la hora del
+  /// servidor: si el reloj del teléfono va adelantado, [_margenReloj] crece.
+  Query<Map<String, dynamic>> _visibles({
+    DateTime? desde,
+    DateTime? hasta,
+    int max = 60,
+  }) {
     var q = _raiz
         .collection('publicaciones')
         .where('canal', isEqualTo: 'publico')
-        .where('publicarEn', isLessThanOrEqualTo: Timestamp.now());
+        .where(
+          'publicarEn',
+          isLessThanOrEqualTo: Timestamp.fromDate(
+            hasta ?? DateTime.now().subtract(_margenReloj),
+          ),
+        );
     if (desde != null) {
       q = q.where('publicarEn', isGreaterThan: Timestamp.fromDate(desde));
     }
     return q.orderBy('publicarEn', descending: true).limit(max);
   }
 
-  /// La regla exige `publicarEn <= ahora`, y un listener fija ese «ahora» al
-  /// abrirse: lo publicado después nunca entraría. Por eso se vuelve a
-  /// consultar cada pocos segundos, pero solo lo nuevo: releer todo gastaba
-  /// la cuota gratuita de Firestore en un rato.
+  /// Cuánto se resta a la hora del teléfono para no pedir publicaciones
+  /// «del futuro» (las reglas lo niegan entero). Sube con cada rechazo.
+  Duration _margenReloj = Duration.zero;
+
+  static bool _negado(Object e) =>
+      e is FirebaseException && e.code == 'permission-denied';
+
+  void _subirMargen() {
+    const pasos = [
+      Duration(minutes: 2),
+      Duration(minutes: 15),
+      Duration(hours: 2),
+      Duration(days: 1),
+    ];
+    _margenReloj = pasos.firstWhere(
+      (p) => p > _margenReloj,
+      orElse: () => pasos.last,
+    );
+  }
+
+  // ── Avisos en vivo, compartidos ──
+  // Inicio, Avisos, Agua y las notificaciones piden avisos() a la vez; antes
+  // cada uno consultaba cada 10 s. Ahora hay un solo motor mientras alguien
+  // escuche, y cada nuevo oyente recibe de inmediato lo último que se vio.
+  final _oyentesAvisos = <StreamController<List<Aviso>>>{};
+  List<Aviso>? _ultimosAvisos;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _vivo;
+  Timer? _relojAvisos;
+  var _buscandoNuevos = false;
+
+  /// Hasta dónde llega el listener. Nunca más tarde que la hora del
+  /// servidor: o es la hora del teléfono menos el margen, o la fecha de una
+  /// publicación que el servidor ya dejó leer.
+  DateTime? _cota;
+
   @override
   Stream<List<Aviso>> avisos() {
     late final StreamController<List<Aviso>> c;
-    Timer? reloj;
-    final vistos = <String, Map<String, dynamic>>{};
-    DateTime? ultima;
-    var ocupado = false;
-
-    Future<void> consultar() async {
-      if (ocupado) return;
-      ocupado = true;
-      try {
-        // Dos minutos de margen por si el reloj del panel va atrasado
-        final q = await _visibles(
-          desde: ultima?.subtract(const Duration(minutes: 2)),
-        ).get();
-        for (final d in q.docs) {
-          vistos[d.id] = d.data();
-          final f = (d.data()['publicarEn'] as Timestamp?)?.toDate();
-          if (f != null && (ultima == null || f.isAfter(ultima!))) ultima = f;
-        }
-        final ahora = DateTime.now();
-        if (c.isClosed) return;
-        final avisos = [
-          for (final MapEntry(:key, :value) in vistos.entries)
-            if (Aviso.desdeMapa(key, value) case final a?)
-              if (a.vigenteEn(ahora)) a,
-        ]..sort((a, b) => b.publicadoEn.compareTo(a.publicadoEn));
-        c.add(avisos);
-      } on FirebaseException catch (e) {
-        if (!c.isClosed) c.addError(e);
-      } finally {
-        ocupado = false;
-      }
-    }
-
     c = StreamController<List<Aviso>>(
       onListen: () {
-        consultar();
-        reloj = Timer.periodic(const Duration(seconds: 10), (_) => consultar());
+        _oyentesAvisos.add(c);
+        if (_ultimosAvisos case final l?) c.add(l);
+        if (_oyentesAvisos.length == 1) _arrancarAvisos();
       },
-      onCancel: () => reloj?.cancel(),
+      onCancel: () {
+        _oyentesAvisos.remove(c);
+        if (_oyentesAvisos.isEmpty) _pararAvisos();
+      },
     );
     return c.stream;
+  }
+
+  void _arrancarAvisos() {
+    _escucharHasta(DateTime.now().subtract(_margenReloj));
+    // Lo que se publica (o se programó y ya llegó su hora) después de la
+    // cota no entra al listener: una consulta barata cada minuto lo busca y,
+    // si hay algo, se reabre el listener más adelante.
+    _relojAvisos = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _buscarNuevos(),
+    );
+  }
+
+  void _pararAvisos() {
+    _vivo?.cancel();
+    _vivo = null;
+    _relojAvisos?.cancel();
+    _relojAvisos = null;
+  }
+
+  /// El listener ve también los cambios a lo ya publicado: un aviso retirado
+  /// desde el panel (caducaEn = ahora) desaparece al momento.
+  void _escucharHasta(DateTime cota) {
+    _cota = cota;
+    _vivo?.cancel();
+    _vivo = _visibles(hasta: cota).snapshots().listen(
+      (q) {
+        _docsAvisos = [
+          for (final d in q.docs) ?Aviso.desdeMapa(d.id, d.data()),
+        ];
+        _emitirAvisos();
+      },
+      onError: (Object e) {
+        if (_negado(e) && _margenReloj < const Duration(days: 1)) {
+          // El reloj del teléfono va adelantado: se pide un poco más atrás
+          _subirMargen();
+          _escucharHasta(DateTime.now().subtract(_margenReloj));
+          return;
+        }
+        for (final o in [..._oyentesAvisos]) {
+          o.addError(e);
+        }
+      },
+    );
+  }
+
+  List<Aviso> _docsAvisos = const [];
+
+  /// Solo los vigentes a esta hora; se repite cada minuto para que un aviso
+  /// que caduca solo (sin cambio en Firestore) también se quite.
+  void _emitirAvisos() {
+    final ahora = DateTime.now();
+    final l = [
+      for (final a in _docsAvisos)
+        if (a.vigenteEn(ahora)) a,
+    ]..sort((a, b) => b.publicadoEn.compareTo(a.publicadoEn));
+    final antes = _ultimosAvisos;
+    if (antes != null &&
+        antes.length == l.length &&
+        identical(_fuenteUltimos, _docsAvisos)) {
+      return;
+    }
+    _ultimosAvisos = l;
+    _fuenteUltimos = _docsAvisos;
+    for (final o in [..._oyentesAvisos]) {
+      o.add(l);
+    }
+  }
+
+  List<Aviso>? _fuenteUltimos;
+
+  Future<void> _buscarNuevos() async {
+    if (_docsAvisos.isNotEmpty) _emitirAvisos();
+    final cota = _cota;
+    if (cota == null || _buscandoNuevos) return;
+    _buscandoNuevos = true;
+    try {
+      final q = await _visibles(desde: cota, max: 20).get();
+      if (q.docs.isEmpty || _vivo == null) return;
+      // Esas fechas ya pasaron para el servidor: sirven de cota segura
+      final nueva = q.docs
+          .map((d) => (d.data()['publicarEn'] as Timestamp?)?.toDate())
+          .whereType<DateTime>()
+          .fold(cota, (a, b) => b.isAfter(a) ? b : a);
+      if (nueva.isAfter(cota)) _escucharHasta(nueva);
+    } catch (e) {
+      if (_negado(e)) _subirMargen();
+      // Sin red: lo intenta al minuto siguiente
+    } finally {
+      _buscandoNuevos = false;
+    }
   }
 
   @override
@@ -247,17 +391,23 @@ class RepositorioFirestore implements Repositorio {
   @override
   Future<Reporte> enviarReporte(NuevoReporte nuevo, Perfil autor) async {
     // Sin señal sale de la copia del teléfono; si ni eso hay, prefijo genérico
-    final mun = await _raiz.get().then<DocumentSnapshot<Map<String, dynamic>>?>(
-      (d) => d,
-      onError: (_) => null,
-    );
+    final mun = await _raiz
+        .get(_sinSenal ? const GetOptions(source: Source.cache) : null)
+        .timeout(const Duration(seconds: 5))
+        .then<DocumentSnapshot<Map<String, dynamic>>?>(
+          (d) => d,
+          onError: (_) => null,
+        );
     final prefijo = mun != null && mun.exists
         ? Municipio.desdeMapa(mun.id, mun.data()!).prefijoFolio
         : 'MUN';
-    final folio = '$prefijo-${1000 + Random().nextInt(9000)}';
-    final colonias = await this.colonias();
-    final colonia = colonias.where((c) => c.id == nuevo.coloniaId).firstOrNull;
+    final folio = nuevoFolio(prefijo);
     final uid = await _uidDeSesion();
+    final limite = _raiz.collection('limites').doc(uid);
+    await _revisarEspera(limite);
+    // Sin señal y sin copia: el reporte sale con el id de la colonia
+    final colonias = await this.colonias().catchError((_) => <Colonia>[]);
+    final colonia = colonias.where((c) => c.id == nuevo.coloniaId).firstOrNull;
     final foto = nuevo.fotoJpeg == null
         ? null
         : await _subirFoto(uid, folio, nuevo.fotoJpeg!);
@@ -266,7 +416,10 @@ class RepositorioFirestore implements Repositorio {
     // al volver la señal; esperar a que el servidor confirme dejaría al
     // vecino viendo la ruedita. Por eso se espera un rato y nada más.
     final ref = _raiz.collection('reportes').doc();
-    final escritura = ref.set({
+    // En el mismo lote que la marca del límite: las reglas exigen las dos
+    final lote = _bd.batch()
+      ..set(limite, {'ultimo': FieldValue.serverTimestamp()});
+    lote.set(ref, {
       'folio': folio,
       'uid': uid,
       'nombre': autor.nombre,
@@ -282,16 +435,34 @@ class RepositorioFirestore implements Repositorio {
       'historial': <Map<String, dynamic>>[],
       'creadoEn': FieldValue.serverTimestamp(),
     });
+    final escritura = lote.commit();
     // Un rechazo del servidor (reglas) sí debe llegar al vecino
     final rechazo = Completer<Object?>();
-    unawaited(escritura.then((_) => null, onError: (Object e) => e).then((e) {
-      if (!rechazo.isCompleted) rechazo.complete(e);
-    }));
+    var enCola = false;
+    unawaited(
+      escritura.then((_) => null, onError: (Object e) => e).then((e) {
+        if (!rechazo.isCompleted) rechazo.complete(e);
+        // Ya se le dijo «enviado» y luego lo rechazaron (p. ej. al volver la
+        // señal, por el límite de un reporte por minuto): se le avisa
+        if (enCola && e != null) {
+          unawaited(Notificaciones.instancia.reporteNoEnviado(folio));
+        }
+      }),
+    );
     final error = await rechazo.future.timeout(
       const Duration(seconds: 12),
-      onTimeout: () => null, // sin señal: queda en cola
+      onTimeout: () {
+        enCola = true; // sin señal: queda en cola
+        return null;
+      },
     );
     if (error != null) throw error;
+    // Solo si no lo rechazaron: un rechazo no debe hacerlo esperar
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(
+      _llaveUltimoReporte,
+      DateTime.now().millisecondsSinceEpoch,
+    );
 
     return Reporte(
       id: ref.id,
@@ -303,6 +474,36 @@ class RepositorioFirestore implements Repositorio {
       descripcion: nuevo.descripcion,
       foto: nuevo.fotoJpeg == null ? null : Uint8List.fromList(nuevo.fotoJpeg!),
     );
+  }
+
+  static const _llaveUltimoReporte = 'ultimo_reporte_ms';
+
+  /// Corta antes de subir nada si el último reporte fue hace menos de
+  /// [esperaEntreReportes]. Mira la copia local (sirve sin señal, cuando el
+  /// anterior sigue en cola) y la marca del servidor (por si reinstaló).
+  Future<void> _revisarEspera(
+    DocumentReference<Map<String, dynamic>> limite,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final local = prefs.getInt(_llaveUltimoReporte);
+    DateTime? ultimo = local == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(local);
+    // Sin señal basta la copia local
+    if (!_sinSenal) {
+      try {
+        final d = await limite.get().timeout(const Duration(seconds: 4));
+        final t = d.data()?['ultimo'];
+        if (t is Timestamp && (ultimo == null || t.toDate().isAfter(ultimo))) {
+          ultimo = t.toDate();
+        }
+      } catch (_) {
+        // Falló la consulta: igual, la copia local
+      }
+    }
+    if (ultimo == null) return;
+    final falta = esperaEntreReportes - DateTime.now().difference(ultimo);
+    if (falta > Duration.zero) throw EsperaParaReportar(falta);
   }
 
   /// Sube la foto a Storage (municipios/{mid}/reportes/{uid}/{folio}.jpg) y
@@ -371,12 +572,85 @@ class RepositorioFirestore implements Repositorio {
 
   // Se ordena aquí para no pedir un índice compuesto
   @override
-  Stream<List<Reporte>> misReportes() => _delVecino(
-    _reportesDe,
-    (q) =>
-        q.docs.map((d) => Reporte.desdeMapa(d.id, d.data())).toList()
-          ..sort((a, b) => b.creadoEn.compareTo(a.creadoEn)),
-  );
+  Stream<List<Reporte>> misReportes() {
+    // Los de su sesión y, si verificó su número, los que mandó antes con
+    // otra sesión (anotados con telefonoVerificado)
+    late final StreamController<List<Reporte>> salida;
+    StreamSubscription<String?>? sesion;
+    final consultas =
+        <StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>[];
+    final porConsulta = <int, Map<String, Reporte>>{};
+
+    void emitir() {
+      final todos = <String, Reporte>{
+        for (final m in porConsulta.values) ...m,
+      }.values.toList()..sort((a, b) => b.creadoEn.compareTo(a.creadoEn));
+      salida.add(todos);
+    }
+
+    salida = StreamController(
+      onListen: () {
+        sesion = _uids.distinct().listen((uid) {
+          for (final c in consultas) {
+            c.cancel();
+          }
+          consultas.clear();
+          porConsulta.clear();
+          if (uid == null) {
+            salida.add(const []);
+            return;
+          }
+          final tel = _sesionDePrueba
+              ? null
+              : FirebaseAuth.instance.currentUser?.phoneNumber;
+          final qs = [
+            _reportesDe(uid),
+            if (tel != null && tel.isNotEmpty)
+              _raiz
+                  .collection('reportes')
+                  .where('telefonoVerificado', isEqualTo: tel),
+          ];
+          for (final (i, q) in qs.indexed) {
+            consultas.add(
+              q.snapshots().listen((r) {
+                porConsulta[i] = {
+                  for (final d in r.docs)
+                    d.id: Reporte.desdeMapa(d.id, d.data()),
+                };
+                emitir();
+              }, onError: salida.addError),
+            );
+          }
+        }, onError: salida.addError);
+      },
+      onCancel: () async {
+        await sesion?.cancel();
+        for (final c in consultas) {
+          await c.cancel();
+        }
+      },
+    );
+    return salida.stream;
+  }
+
+  @override
+  Future<void> anotarTelefonoEnReportes(String telefono) async {
+    if (_sesionDePrueba) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    const espera = Duration(seconds: 10);
+    final q = await _reportesDe(
+      uid,
+    ).get(const GetOptions(source: Source.server)).timeout(espera);
+    final lote = _bd.batch();
+    var cambios = 0;
+    for (final d in q.docs) {
+      if (d.data()['telefonoVerificado'] == telefono) continue;
+      lote.update(d.reference, {'telefonoVerificado': telefono});
+      cambios++;
+    }
+    if (cambios > 0) await lote.commit().timeout(espera);
+  }
 
   @override
   Stream<List<Propuesta>> misPropuestas() => _delVecino(
@@ -503,17 +777,50 @@ class RepositorioFirestore implements Repositorio {
 
     // Del servidor, no de la copia local: sin internet debe fallar, no decir
     // que borró
-    final q = await _reportesDe(
-      uid,
-    ).get(const GetOptions(source: Source.server)).timeout(espera);
-    for (final d in q.docs) {
+    final tel = usuario?.phoneNumber;
+    final suyos = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{
+      for (final q in [
+        _reportesDe(uid),
+        if (tel != null && tel.isNotEmpty)
+          _raiz
+              .collection('reportes')
+              .where('telefonoVerificado', isEqualTo: tel),
+      ])
+        for (final d
+            in (await q
+                    .get(const GetOptions(source: Source.server))
+                    .timeout(espera))
+                .docs)
+          d.id: d,
+    };
+    for (final d in suyos.values) {
+      final datos = d.data();
+      // De lo resuelto se va también la foto y el punto GPS (pueden mostrar
+      // su casa); de lo abierto se quedan: son lo que el municipio atiende.
+      final resuelto = datos['estado'] == 'resuelto';
       await d.reference
           .update({
             'nombre': 'Cuenta eliminada',
             'telefono': '',
             'direccion': '',
+            'telefonoVerificado': FieldValue.delete(),
+            if (resuelto && datos.containsKey('foto'))
+              'foto': FieldValue.delete(),
+            if (resuelto && datos.containsKey('geo'))
+              'geo': FieldValue.delete(),
           })
           .timeout(espera);
+      final foto = datos['foto'];
+      if (resuelto && foto is String && foto.startsWith('http')) {
+        try {
+          await FirebaseStorage.instance
+              .refFromURL(foto)
+              .delete()
+              .timeout(espera);
+        } catch (_) {
+          // Foto de otra sesión o ya borrada: el reporte ya no la enlaza
+        }
+      }
     }
 
     final propuestas = await _propuestasDe(
@@ -528,7 +835,9 @@ class RepositorioFirestore implements Repositorio {
     // borrarlo, pero sí vaciar lo personal.
     if (!_sesionDePrueba) await Push.instancia.olvidar();
     final perfil = _bd.doc('usuarios/$uid');
-    if ((await perfil.get(const GetOptions(source: Source.server)).timeout(espera))
+    if ((await perfil
+            .get(const GetOptions(source: Source.server))
+            .timeout(espera))
         .exists) {
       await perfil
           .update({
@@ -577,18 +886,16 @@ class RepositorioFirestore implements Repositorio {
     return q.docs.map((d) => crear(d.id, d.data())).toList();
   }
 
-  /// Los negocios reales de qboard.mx (menú en vivo) y, después, los de
-  /// ejemplo. Cuáles son de este municipio lo dice el panel: los comercios
-  /// con tienda en qboard (comercios/{id}.qboard.tienda).
+  /// Solo los negocios reales de qboard.mx (menú en vivo); los de ejemplo
+  /// viven en el modo demo y aquí se confundirían con negocios reales.
+  /// Cuáles son de este municipio lo dice el panel: los comercios con
+  /// tienda en qboard (comercios/{id}.qboard.tienda).
   @override
-  Future<List<Tienda>> tiendasEnLinea() async => [
-    ...await tiendasQboard(slugs: await _slugsQboard()),
-    ...tiendasDeEjemplo,
-  ];
+  Future<List<Tienda>> tiendasEnLinea() async =>
+      tiendasQboard(slugs: await _slugsQboard());
 
-  /// Mientras el municipio no carga regalos propios (o las reglas aún no
-  /// abren la colección), se muestra el catálogo de ejemplo: el pago es
-  /// simulado y los negocios también.
+  /// Solo los regalos que cargó el municipio. Sin catálogo la tarjeta de
+  /// Familia se oculta y la tienda dice que aún no hay negocios.
   @override
   Future<List<Regalo>> regalos() async {
     try {
@@ -601,11 +908,11 @@ class RepositorioFirestore implements Repositorio {
         for (final d in q.docs)
           if (d.data()['activo'] != false) Regalo.desdeMapa(d.id, d.data()),
       ];
-      if (propios.isNotEmpty) return propios;
+      return propios;
     } catch (_) {
-      // Sin permiso o sin red: el de ejemplo
+      // Sin permiso o sin red: vacío, nunca negocios inventados
+      return const [];
     }
-    return RepositorioDemo.regalosDeEjemplo;
   }
 
   @override
@@ -681,7 +988,7 @@ class RepositorioFirestore implements Repositorio {
         : 'MUN';
     final pase = Pase(
       evento: evento,
-      folio: '$prefijo-${1000 + Random().nextInt(9000)}',
+      folio: nuevoFolio(prefijo),
       pagoId: 'sim-${DateTime.now().millisecondsSinceEpoch}',
       municipioId: _id,
     );
@@ -735,27 +1042,76 @@ class RepositorioFirestore implements Repositorio {
   /// se guarda en el teléfono para que la pantalla funcione igual.
   @override
   Future<void> votar(Candidata candidata, Perfil vecino) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('voto_${candidata.certamen}', candidata.id);
-    try {
-      final enPanel = candidata.certamen == 'miss'
-          ? 'miss_chiquitita'
-          : candidata.certamen;
-      await _raiz.collection('votos').doc('${enPanel}_${vecino.uid}').set({
+    // El uid de Firebase, no el id local del perfil: las reglas exigen que
+    // el documento sea <certamen>_<uid de la sesión>
+    final uid = await _uidDeSesion();
+    if (!_sesionDePrueba &&
+        (FirebaseAuth.instance.currentUser?.phoneNumber ?? '').isEmpty) {
+      throw const VotoSinTelefono();
+    }
+    final enPanel = _certamenEnPanel(candidata.certamen);
+    final ref = _raiz.collection('votos').doc('${enPanel}_$uid');
+    final previo = await ref
+        .get()
+        .timeout(const Duration(seconds: 6))
+        .then<bool?>((d) => d.exists, onError: (_) => null);
+    final Future<void> escritura;
+    if (previo == true) {
+      // Cambiar el voto: las reglas solo dejan tocar la candidata y la hora
+      escritura = ref.update({
+        'candidataId': candidata.id,
+        'creadoEn': FieldValue.serverTimestamp(),
+      });
+    } else {
+      escritura = ref.set({
         'certamen': enPanel,
         'candidataId': candidata.id,
-        'uid': vecino.uid,
+        'uid': uid,
         'colonia': vecino.coloniaId,
         'creadoEn': FieldValue.serverTimestamp(),
       });
-    } on FirebaseException {
-      // Sin sesión todavía: queda el voto local
     }
+    try {
+      // Sin señal queda en cola y sale solo; un rechazo sí se reporta
+      await escritura.timeout(const Duration(seconds: 10));
+    } on TimeoutException {
+      // En cola
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') throw const VotoSinTelefono();
+      rethrow;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('voto_${candidata.certamen}', candidata.id);
   }
 
+  static String _certamenEnPanel(String certamen) =>
+      certamen == 'miss' ? 'miss_chiquitita' : certamen;
+
+  /// Primero el servidor (cuenta lo que de verdad llegó); sin señal, la
+  /// copia del teléfono.
   @override
   Future<String?> miVoto(String certamen, Perfil vecino) async {
     final prefs = await SharedPreferences.getInstance();
+    try {
+      final uid = await _uidDeSesion();
+      final d = await _raiz
+          .collection('votos')
+          .doc('${_certamenEnPanel(certamen)}_$uid')
+          .get()
+          .timeout(const Duration(seconds: 6));
+      final id = d.data()?['candidataId'] as String?;
+      if (id != null) {
+        await prefs.setString('voto_$certamen', id);
+        return id;
+      }
+      if (d.exists == false && !d.metadata.isFromCache) {
+        // El servidor no tiene voto: no se presume uno que no llegó
+        await prefs.remove('voto_$certamen');
+        return null;
+      }
+    } catch (_) {
+      // Sin red o sin permiso: la copia local
+    }
     return prefs.getString('voto_$certamen');
   }
 
@@ -828,11 +1184,16 @@ class RepositorioFirestore implements Repositorio {
     ) when municipio == _id && ahora.difference(hora).inSeconds < 20) {
       return datos;
     }
-    final datos = _visibles(max: 200).get().then(
+    Future<List<Map<String, dynamic>>> leer() => _visibles(max: 200).get().then(
       (q) => [
         for (final d in q.docs) {...d.data(), 'id': d.id},
       ],
     );
+    final datos = leer().catchError((Object e) {
+      if (!_negado(e)) throw e;
+      _subirMargen();
+      return leer();
+    });
     _cachePublicadas = (ahora, _id, datos);
     return datos;
   }
@@ -863,28 +1224,24 @@ class RepositorioFirestore implements Repositorio {
       .replaceAll(RegExp('[úù]'), 'u')
       .replaceAll(RegExp('[^a-z0-9]+'), '-');
 
+  /// La ruta que trazó el municipio en el panel para la colonia del vecino.
+  /// Sin GPS en los camiones no hay minutos ni calle en vivo: solo la ruta y
+  /// sus días. Sin ruta capturada, null (la pantalla lo dice tal cual).
   @override
   Future<RutaBasura?> rutaBasura(String coloniaId) async {
     final colonia = (await colonias())
         .where((c) => c.id == coloniaId)
         .firstOrNull;
-    final casa = LatLng(colonia?.lat ?? 21.4271, colonia?.lng ?? -102.5764);
-    final estado = SimuladorCamion.en(DateTime.now());
-
-    // La ruta que trazó el municipio en el panel para esta colonia, si existe
+    if (colonia == null) return null;
     try {
       final q = await _raiz.collection('rutasBasura').get();
       for (final d in q.docs) {
         final m = d.data();
-        final cols = (m['colonias'] as List?)?.cast<String>() ?? const [];
-        if (m['activa'] == false ||
-            colonia == null ||
-            !cols.contains(colonia.nombre)) {
-          continue;
-        }
+        final cols = (m['colonias'] as List?)?.whereType<String>() ?? const [];
+        if (m['activa'] == false || !cols.contains(colonia.nombre)) continue;
         List<LatLng> puntos(dynamic v) => [
           for (final p in (v as List?) ?? const [])
-            if (p is Map)
+            if (p is Map && p['lat'] is num && p['lng'] is num)
               LatLng(
                 (p['lat'] as num).toDouble(),
                 (p['lng'] as num).toDouble(),
@@ -896,35 +1253,24 @@ class RepositorioFirestore implements Repositorio {
         const letras = {'L': 1, 'M': 2, 'X': 3, 'J': 4, 'V': 5, 'S': 6, 'D': 7};
         final dias = [
           for (final x in (m['dias'] as List?) ?? const []) ?letras[x],
-        ];
-        final hoyPasa = dias.contains(DateTime.now().weekday);
+        ]..sort();
+        final hoyPasa = dias.contains(fechaMunicipio().weekday);
         return RutaBasura(
           nombre: (m['nombre'] as String?) ?? 'Ruta',
-          unidad: (m['unidad'] as String?) ?? SimuladorCamion.unidad,
-          minutos: hoyPasa ? estado.minutos : null,
-          cuadras: estado.cuadras,
-          avanzaPor: estado.calle,
+          unidad: (m['unidad'] as String?) ?? '',
+          // 0 = «hoy pasa», sin hora estimada (no hay GPS)
+          minutos: hoyPasa ? 0 : null,
+          cuadras: 0,
+          avanzaPor: '',
           dias: dias,
           llegaA: colonia.nombre,
-          trazo: trazo.length >= 2 ? trazo : SimuladorCamion.rutaHacia(casa),
+          trazo: trazo,
         );
       }
     } on FirebaseException {
-      // Sin permiso o sin red: se usa la ruta de demostración
+      // Sin permiso o sin red: sin ruta
     }
-
-    // Demo del hackathon: sin ruta capturada, el camión simulado pasa todos los días
-    return RutaBasura(
-      nombre:
-          'Ruta ${colonia?.zona.startsWith('Centro') == true ? 'Centro' : 'Colonias'}',
-      unidad: SimuladorCamion.unidad,
-      minutos: estado.minutos,
-      cuadras: estado.cuadras,
-      avanzaPor: estado.calle,
-      dias: const [1, 2, 3, 4, 5, 6, 7],
-      llegaA: colonia?.nombre ?? '',
-      trazo: SimuladorCamion.rutaHacia(casa),
-    );
+    return null;
   }
 
   @override

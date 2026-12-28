@@ -96,6 +96,9 @@ class RepositorioDemo implements Repositorio {
   Future<void> cerrarSesion() async {}
 
   @override
+  Future<void> anotarTelefonoEnReportes(String telefono) async {}
+
+  @override
   Future<void> borrarMisDatos() async {
     await Future.delayed(latencia * 3);
     reportes.clear();
@@ -644,7 +647,7 @@ class RepositorioDemo implements Repositorio {
   Future<Reporte> enviarReporte(NuevoReporte nuevo, Perfil autor) async {
     await Future.delayed(latencia * 3);
     final colonia = _colonias.where((c) => c.id == nuevo.coloniaId).firstOrNull;
-    final folio = 'TEC-${1000 + Random().nextInt(9000)}';
+    final folio = nuevoFolio('TEC');
     final reporte = Reporte(
       id: folio,
       folio: folio,
@@ -1037,10 +1040,9 @@ class RepositorioDemo implements Repositorio {
   @override
   Future<Pase> comprarBoleto(EventoFeria evento, Perfil comprador) async {
     await Future.delayed(latencia * 3);
-    final r = Random();
     final pase = Pase(
       evento: evento,
-      folio: 'TEC-${1000 + r.nextInt(9000)}',
+      folio: nuevoFolio('TEC'),
       pagoId: 'demo-${DateTime.now().millisecondsSinceEpoch}',
       municipioId: _municipio.id,
     );
@@ -1157,6 +1159,7 @@ class RepositorioDemo implements Repositorio {
         trazo: SimuladorCamion.rutaHacia(
           LatLng(c?.lat ?? 21.4271, c?.lng ?? -102.5764),
         ),
+        enVivo: true,
       ),
     );
   }

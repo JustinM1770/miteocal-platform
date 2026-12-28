@@ -851,6 +851,16 @@ class _CertamenesState extends State<_Certamenes> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('¡Listo! Votaste por ${c.nombre}.')),
       );
+    } on VotoSinTelefono {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Para votar necesitas verificar tu número por SMS. Así cada vecino vota una sola vez.',
+            ),
+          ),
+        );
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

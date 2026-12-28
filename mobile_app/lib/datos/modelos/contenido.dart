@@ -60,8 +60,18 @@ String _cuando(String fecha, String hora) {
 }
 
 const _meses = [
-  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
-  'septiembre', 'octubre', 'noviembre', 'diciembre',
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
 ];
 
 String _texto(Map<String, dynamic> m, String clave, [String otra = '']) =>
@@ -544,10 +554,16 @@ class RutaBasura {
     required this.dias,
     this.llegaA = '',
     this.trazo = const [],
+    this.enVivo = false,
   });
 
   final String nombre;
   final String unidad;
+
+  /// true solo cuando hay posición real del camión (hoy, únicamente el
+  /// simulador del modo demo). Sin GPS la app no inventa minutos ni calle:
+  /// dice qué días pasa y muestra la ruta.
+  final bool enVivo;
 
   /// Minutos estimados para llegar a la calle del vecino. null = hoy no pasa.
   final int? minutos;
@@ -584,15 +600,16 @@ class Cierre {
 
   /// ¿Sigue vigente [hoy]? El día de «Hasta» todavía cuenta.
   bool vigenteEn(DateTime hoy) =>
-      termina == null || !DateTime(hoy.year, hoy.month, hoy.day).isAfter(termina!);
+      termina == null ||
+      !DateTime(hoy.year, hoy.month, hoy.day).isAfter(termina!);
 
   /// Copia con la distancia (en metros) del tramo más cercano a [casa].
   Cierre conDistanciaDesde(LatLng? casa) {
     if (casa == null || trazo.isEmpty) return this;
     const d = Distance();
-    final m = trazo.map((p) => d.as(LengthUnit.Meter, casa, p)).reduce(
-      (a, b) => a < b ? a : b,
-    );
+    final m = trazo
+        .map((p) => d.as(LengthUnit.Meter, casa, p))
+        .reduce((a, b) => a < b ? a : b);
     return Cierre(
       id: id,
       tipo: tipo,

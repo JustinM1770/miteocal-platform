@@ -49,7 +49,10 @@ service firebase.storage {
         allow create: if autenticado() && request.auth.uid == uid
                       && firestore.exists(/databases/(default)/documents/municipios/$(mid))
                       && esImagen() && pesaMenosDe(5);
-        allow update, delete: if false;
+        allow update: if false;
+        // Al eliminar su cuenta el vecino borra las fotos de sus reportes ya
+        // resueltos (la app solo pide esas)
+        allow delete: if autenticado() && request.auth.uid == uid;
       }
 
       // Portadas del directorio de comercios: públicas.
@@ -78,8 +81,9 @@ service firebase.storage {
       // Documentos que el vecino sube para un trámite (INE, actas). Privados:
       // solo el dueño (carpeta con su uid) y el personal del municipio.
       match /solicitudes/{uid}/{solicitudId}/{archivo} {
-        allow read:   if esFuncionario(mid) || (delMunicipio(mid) && request.auth.uid == uid);
-        allow create: if delMunicipio(mid) && request.auth.uid == uid && pesaMenosDe(10)
+        allow read:   if esFuncionario(mid) || (autenticado() && request.auth.uid == uid);
+        allow create: if autenticado() && request.auth.uid == uid && pesaMenosDe(10)
+                      && firestore.exists(/databases/(default)/documents/municipios/$(mid))
                       && (esImagen() || request.resource.contentType == 'application/pdf');
         allow update, delete: if false;
       }

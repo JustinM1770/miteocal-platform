@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'modelos/agua.dart';
 import 'modelos/aviso.dart';
 import 'modelos/colonia.dart';
@@ -21,8 +23,51 @@ const String municipioId = String.fromEnvironment(
   defaultValue: 'teocaltiche',
 );
 
+/// Las reglas aceptan un reporte por minuto por cuenta. La app lo revisa
+/// antes de subir la foto para decirle al vecino cuánto falta en vez de
+/// un «no se pudo» genérico.
+const esperaEntreReportes = Duration(minutes: 1);
+
+class EsperaParaReportar implements Exception {
+  const EsperaParaReportar(this.falta);
+  final Duration falta;
+
+  @override
+  String toString() => 'EsperaParaReportar(${falta.inSeconds}s)';
+}
+
+/// Votar en un certamen pide el número verificado por SMS (las reglas lo
+/// exigen para que nadie vote mil veces con sesiones anónimas).
+class VotoSinTelefono implements Exception {
+  const VotoSinTelefono();
+}
+
+final _azar = Random.secure();
+
+/// Alfabeto del folio: sin 0/O ni 1/I/L, que se confunden al dictarlo.
+const _letrasFolio = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+/// Folio que el vecino puede dictar por teléfono (p. ej. «TEC-7KQ2MX»).
+/// Seis caracteres de 31 son ~887 millones de combinaciones: con miles de
+/// reportes al año la probabilidad de que dos coincidan es despreciable,
+/// a diferencia de los 9000 números de antes.
+String nuevoFolio(String prefijo) {
+  final b = StringBuffer('$prefijo-');
+  for (var i = 0; i < 6; i++) {
+    b.write(_letrasFolio[_azar.nextInt(_letrasFolio.length)]);
+  }
+  return b.toString();
+}
+
+/// Fecha y hora de pared del municipio (Jalisco, UTC-6 sin horario de
+/// verano desde 2022), sin importar dónde esté el teléfono: un paisano en
+/// California a las 11 de la noche ya está en el día siguiente de Teocaltiche.
+/// Ojo: el valor viene marcado como UTC; úsese solo para fecha, día y hora.
+DateTime fechaMunicipio([DateTime? ahora]) =>
+    (ahora ?? DateTime.now()).toUtc().subtract(const Duration(hours: 6));
+
 String hoy() {
-  final d = DateTime.now();
+  final d = fechaMunicipio();
   final mes = d.month.toString().padLeft(2, '0');
   final dia = d.day.toString().padLeft(2, '0');
   return '${d.year}-$mes-$dia';
@@ -70,10 +115,16 @@ abstract class Repositorio {
   /// Termina la sesión del vecino en este teléfono.
   Future<void> cerrarSesion();
 
-  /// Elimina la cuenta: quita nombre, teléfono y dirección de los reportes
-  /// enviados y borra el acceso. El reporte en sí se conserva sin dueño,
-  /// porque es el registro de una falla en la calle.
+  /// Elimina la cuenta: quita nombre, teléfonos y dirección de los reportes
+  /// enviados (y foto y ubicación de los ya resueltos) y borra el acceso. El
+  /// reporte en sí se conserva sin dueño, porque es el registro de una falla
+  /// en la calle.
   Future<void> borrarMisDatos();
+
+  /// Se llama con la sesión anónima, justo antes de que Firebase la cambie
+  /// por la cuenta que ya tenía ese teléfono: así los reportes que mandó
+  /// sin verificar siguen siendo suyos. [telefono] en formato +52….
+  Future<void> anotarTelefonoEnReportes(String telefono);
 
   // ── 02 · Noticias y comunidad
   Future<List<AvisoParroquial>> avisosParroquiales();

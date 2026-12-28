@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../../datos/repositorio.dart';
 import '../../datos/modelos/perfil.dart';
 import '../../datos/sesion.dart';
 import '../../nucleo/animacion/movimiento.dart';
@@ -84,7 +85,9 @@ class _PasosRegistroState extends State<PasosRegistro> {
   final _focos = {for (final p in _Paso.values) p: FocusNode()};
 
   // Código
-  final _sms = AccesoSms();
+  late final _sms = AccesoSms(
+    antesDeCambiarCuenta: context.read<Repositorio>().anotarTelefonoEnReportes,
+  );
   Timer? _reloj;
   int _segundos = 45;
   bool _verificando = false;

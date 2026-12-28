@@ -79,6 +79,32 @@ class _BasuraPaginaState extends State<BasuraPagina> {
           );
         }
         final hoyPasa = r.minutos != null;
+        // Sin GPS: la ruta y sus días, sin minutos ni camión inventados
+        if (!r.enVivo) {
+          return PantallaBento(
+            titulo: 'Camión de basura',
+            subtitulo: r.unidad.isEmpty
+                ? r.nombre
+                : '${r.nombre} · ${r.unidad}',
+            hijos: [
+              _HeroSinGps(hoyPasa: hoyPasa, ruta: r),
+              if (r.trazo.length >= 2) ...[
+                const SizedBox(height: 10),
+                _Mapa(
+                  trazo: _calles.length >= 2 ? _calles : r.trazo,
+                  casa: widget.colonia?.tieneCentro == true
+                      ? LatLng(widget.colonia!.lat!, widget.colonia!.lng!)
+                      : null,
+                ),
+              ],
+              const TituloBento('Días de recolección'),
+              _Dias(dias: r.dias),
+              const SizedBox(height: 16),
+              if (widget.alReportar != null)
+                _NoPaso(alReportar: widget.alReportar!),
+            ],
+          );
+        }
         return StreamBuilder<EstadoCamion>(
           stream: _camion,
           builder: (context, sc) {
@@ -137,31 +163,90 @@ class _BasuraPaginaState extends State<BasuraPagina> {
                 _Dias(dias: r.dias),
                 const SizedBox(height: 16),
                 if (widget.alReportar != null)
-                  Center(
-                    child: GestureDetector(
-                      onTap: widget.alReportar,
-                      child: Text.rich(
-                        TextSpan(
-                          style: Tipografia.leyenda,
-                          children: [
-                            const TextSpan(text: '¿No pasó el camión?  '),
-                            TextSpan(
-                              text: 'Reportar',
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.primary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                  _NoPaso(alReportar: widget.alReportar!),
               ],
             );
           },
         );
       },
+    );
+  }
+}
+
+class _NoPaso extends StatelessWidget {
+  const _NoPaso({required this.alReportar});
+  final VoidCallback alReportar;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: GestureDetector(
+      onTap: alReportar,
+      child: Text.rich(
+        TextSpan(
+          style: Tipografia.leyenda,
+          children: [
+            const TextSpan(text: '¿No pasó el camión?  '),
+            TextSpan(
+              text: 'Reportar',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Tarjeta verde sin camión en vivo: si pasa hoy o qué día le toca.
+class _HeroSinGps extends StatelessWidget {
+  const _HeroSinGps({required this.hoyPasa, required this.ruta});
+  final bool hoyPasa;
+  final RutaBasura ruta;
+
+  @override
+  Widget build(BuildContext context) {
+    final blanco = Colores.textoInverso;
+    final proximo = _Hero.proximoDia(ruta.dias);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+      decoration: BoxDecoration(
+        color: Colores.marcaVerde,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Kicker(
+            hoyPasa ? 'Basura · hoy' : 'Basura',
+            color: blanco.withValues(alpha: 0.8),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            hoyPasa ? 'Hoy pasa\nel camión' : 'Hoy no pasa',
+            style: Tipografia.display.copyWith(
+              color: blanco,
+              fontSize: 40,
+              height: 1.0,
+              letterSpacing: -1.6,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            hoyPasa
+                ? 'Ten lista tu basura. Aún no vemos al camión en vivo.'
+                : proximo == null
+                ? 'Sin días de recolección'
+                : 'Pasa el ${_Hero.dias[proximo - 1]}',
+            style: Tipografia.cuerpoNormal.copyWith(
+              color: blanco.withValues(alpha: 0.88),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -177,7 +262,15 @@ class _Hero extends StatelessWidget {
   final bool hoyPasa;
   final RutaBasura ruta;
 
-  static const _dias = [
+  /// Siguiente día de recolección después de hoy (o el primero de la semana)
+  static int? proximoDia(List<int> dias) => dias.isEmpty
+      ? null
+      : dias.firstWhere(
+          (d) => d > fechaMunicipio().weekday,
+          orElse: () => dias.first,
+        );
+
+  static const dias = [
     'lunes',
     'martes',
     'miércoles',
@@ -191,12 +284,7 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = estado;
     final blanco = Colores.textoInverso;
-    final proximo = ruta.dias.isEmpty
-        ? null
-        : ruta.dias.firstWhere(
-            (d) => d > DateTime.now().weekday,
-            orElse: () => ruta.dias.first,
-          );
+    final proximo = proximoDia(ruta.dias);
     final llegando = e.minutos <= 2;
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
@@ -247,7 +335,7 @@ class _Hero extends StatelessWidget {
             !hoyPasa
                 ? (proximo == null
                       ? 'Sin días de recolección'
-                      : 'Pasa el ${_dias[proximo - 1]}')
+                      : 'Pasa el ${dias[proximo - 1]}')
                 : e.cuadras == 0
                 ? 'Va por ${e.calle} · sal con tu basura'
                 : 'A ${e.cuadras} ${e.cuadras == 1 ? 'cuadra' : 'cuadras'} · va por ${e.calle}',
@@ -297,9 +385,15 @@ class _Hero extends StatelessWidget {
 
 /// Mapa con la ruta: lo recorrido en azul, lo que falta en gris.
 class _Mapa extends StatelessWidget {
-  const _Mapa({required this.trazo, required this.estado});
+  const _Mapa({required this.trazo, this.estado, this.casa});
   final List<LatLng> trazo;
-  final EstadoCamion estado;
+
+  /// Dónde marcar «Tu casa». En la ruta simulada es el final del trazo; en
+  /// una ruta real, el centro de la colonia (null = sin marcador).
+  final LatLng? casa;
+
+  /// null = sin camión en vivo: solo la ruta y la casa.
+  final EstadoCamion? estado;
 
   /// Puntos de la ruta hasta la fracción [t] del recorrido
   static List<LatLng> _hasta(List<LatLng> pts, double t) {
@@ -331,19 +425,26 @@ class _Mapa extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final casa = trazo.isNotEmpty ? trazo.last : centroMunicipio;
-    final camion = puntoEnRuta(trazo, estado.avance);
+    final e = estado;
+    final casa =
+        this.casa ?? (e != null && trazo.isNotEmpty ? trazo.last : null);
+    final centroTrazo = trazo.isEmpty
+        ? centroMunicipio
+        : LatLng(
+            (trazo.first.latitude + trazo.last.latitude) / 2,
+            (trazo.first.longitude + trazo.last.longitude) / 2,
+          );
     return Bento(
       relleno: const EdgeInsets.all(6),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: MapaMunicipio(
-          centro: trazo.isEmpty
-              ? casa
-              : LatLng(
+          centro: e != null && casa != null && trazo.isNotEmpty
+              ? LatLng(
                   (trazo.first.latitude + casa.latitude) / 2,
                   (trazo.first.longitude + casa.longitude) / 2,
-                ),
+                )
+              : centroTrazo,
           zoom: 15,
           alto: 280,
           titulo: 'Ruta del camión',
@@ -352,37 +453,41 @@ class _Mapa extends StatelessWidget {
               Polyline(
                 points: trazo,
                 strokeWidth: 6,
-                color: Colores.textoPrimario.withValues(alpha: 0.18),
+                color: e == null
+                    ? primary
+                    : Colores.textoPrimario.withValues(alpha: 0.18),
               ),
-              Polyline(
-                points: _hasta(trazo, estado.avance),
-                strokeWidth: 6,
-                color: primary,
-              ),
+              if (e != null)
+                Polyline(
+                  points: _hasta(trazo, e.avance),
+                  strokeWidth: 6,
+                  color: primary,
+                ),
             ],
           ],
           marcadores: [
-            Marker(
-              point: casa,
-              width: 96,
-              height: 58,
-              alignment: Alignment.topCenter,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  EtiquetaMapa(texto: 'Tu casa'),
-                  SizedBox(height: 4),
-                  PuntoMapa(
-                    color: Colores.textoPrimario,
-                    icono: LucideIcons.house,
-                    tam: 26,
-                  ),
-                ],
-              ),
-            ),
-            if (trazo.length >= 2)
+            if (casa != null)
               Marker(
-                point: camion,
+                point: casa,
+                width: 96,
+                height: 58,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    EtiquetaMapa(texto: 'Tu casa'),
+                    SizedBox(height: 4),
+                    PuntoMapa(
+                      color: Colores.textoPrimario,
+                      icono: LucideIcons.house,
+                      tam: 26,
+                    ),
+                  ],
+                ),
+              ),
+            if (e != null && trazo.length >= 2)
+              Marker(
+                point: puntoEnRuta(trazo, e.avance),
                 width: 120,
                 height: 70,
                 alignment: Alignment.topCenter,
@@ -390,7 +495,7 @@ class _Mapa extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     EtiquetaMapa(
-                      texto: 'Llega ~${estado.horaLlegada}',
+                      texto: 'Llega ~${e.horaLlegada}',
                       fondo: primary,
                       color: Colors.white,
                     ),
@@ -404,29 +509,32 @@ class _Mapa extends StatelessWidget {
                 ),
               ),
           ],
-          respaldo: SizedBox(
-            height: 280,
-            child: CustomPaint(
-              painter: _MapaRuta(avance: estado.avance),
-              child: Stack(
-                children: [
-                  const Positioned(
-                    left: 66,
-                    top: 95,
-                    child: _Marcador(texto: 'Tu casa'),
-                  ),
-                  Positioned(
-                    left: 196,
-                    top: 26,
-                    child: _Marcador(
-                      texto: 'Llega ~${estado.horaLlegada}',
-                      verde: true,
+          // Sin token de Mapbox: el dibujo del camión solo tiene sentido en vivo
+          respaldo: e == null
+              ? const SizedBox.shrink()
+              : SizedBox(
+                  height: 280,
+                  child: CustomPaint(
+                    painter: _MapaRuta(avance: e.avance),
+                    child: Stack(
+                      children: [
+                        const Positioned(
+                          left: 66,
+                          top: 95,
+                          child: _Marcador(texto: 'Tu casa'),
+                        ),
+                        Positioned(
+                          left: 196,
+                          top: 26,
+                          child: _Marcador(
+                            texto: 'Llega ~${e.horaLlegada}',
+                            verde: true,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
+                ),
         ),
       ),
     );

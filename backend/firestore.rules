@@ -143,26 +143,76 @@ service cloud.firestore {
             && (!('historial' in d) || d.historial.size() == 0);
       }
 
+      // Suyo por la sesión con que lo mandó o, si después verificó su
+      // número y Firebase lo pasó a la cuenta que ya tenía ese teléfono, por
+      // el teléfono que el reporte anotó antes del cambio.
+      function esSuyo(d) {
+        return esDuenoDe(d)
+            || (claim('phone_number') != ''
+                && d.get('telefonoVerificado', '') == claim('phone_number'));
+      }
+
+      // Antes de cambiar de cuenta, la sesión anónima anota el número en sus
+      // reportes. Anotar un número ajeno solo le daría al dueño de ese número
+      // acceso a los reportes de quien lo anotó: no abre nada de nadie más.
+      function anotaSuTelefono() {
+        return soloCambia(['telefonoVerificado'])
+            && request.resource.data.telefonoVerificado is string
+            && request.resource.data.telefonoVerificado.matches('[+][0-9]{8,15}');
+      }
+
+      // Al eliminar su cuenta: nombre, teléfonos y dirección se vacían
+      // siempre; la foto y el punto GPS solo se quitan de lo ya resuelto
+      // (de un reporte abierto son la evidencia que el municipio atiende).
       function quitaSusDatos() {
-        return soloCambia(['nombre', 'telefono', 'direccion'])
-            && request.resource.data.nombre == 'Cuenta eliminada'
-            && request.resource.data.telefono == ''
-            && request.resource.data.direccion == '';
+        let d = request.resource.data;
+        let cambia = d.diff(resource.data).affectedKeys();
+        return cambia.hasOnly(['nombre', 'telefono', 'direccion', 'telefonoVerificado', 'foto', 'geo'])
+            && d.nombre == 'Cuenta eliminada'
+            && d.telefono == ''
+            && d.direccion == ''
+            && !('telefonoVerificado' in d)
+            && !('foto' in d && cambia.hasAny(['foto']))
+            && !('geo' in d && cambia.hasAny(['geo']))
+            && (resource.data.estado == 'resuelto' || !cambia.hasAny(['foto', 'geo']));
+      }
+
+      // ── Límite de reportes: uno por minuto por cuenta ──
+      // Sin Functions no hay quien cuente en el servidor, así que el reporte
+      // viaja en el mismo lote que limites/{uid} con ultimo = hora del
+      // servidor, y esa escritura solo pasa si el anterior fue hace más de
+      // un minuto. Frena a quien manda cien reportes con un script.
+      function marcaSuLimite(mid) {
+        return getAfter(/databases/$(database)/documents/municipios/$(mid)/limites/$(request.auth.uid)).data.ultimo == request.time;
+      }
+
+      match /limites/{uid} {
+        allow read:   if autenticado() && request.auth.uid == uid;
+        allow create: if autenticado() && request.auth.uid == uid
+                      && request.resource.data.keys().hasOnly(['ultimo'])
+                      && request.resource.data.ultimo == request.time;
+        allow update: if autenticado() && request.auth.uid == uid
+                      && request.resource.data.keys().hasOnly(['ultimo'])
+                      && request.resource.data.ultimo == request.time
+                      && resource.data.ultimo < request.time - duration.value(1, 'm');
+        allow delete: if false;
       }
 
       match /reportes/{folio} {
         allow create: if puedeReportarEn(mid)
                       && esDuenoDe(request.resource.data)
-                      && reporteValido(request.resource.data);
+                      && reporteValido(request.resource.data)
+                      && marcaSuLimite(mid);
 
         allow read:   if esFuncionario(mid)
-                      || (puedeReportarEn(mid) && esDuenoDe(resource.data));
+                      || (puedeReportarEn(mid) && esSuyo(resource.data));
 
         // El vecino no edita su reporte una vez enviado; lo atiende el municipio.
-        // Única excepción: al eliminar su cuenta quita sus datos personales, y
-        // solo puede dejarlos vacíos, no cambiarlos por otros.
+        // Excepciones: anotar su número verificado, y al eliminar su cuenta
+        // quitar sus datos personales (solo vaciarlos, no cambiarlos por otros).
         allow update: if esFuncionario(mid)
-                      || (puedeReportarEn(mid) && esDuenoDe(resource.data) && quitaSusDatos());
+                      || (puedeReportarEn(mid) && esDuenoDe(resource.data) && anotaSuTelefono())
+                      || (puedeReportarEn(mid) && esSuyo(resource.data) && quitaSusDatos());
 
         // Un reporte es evidencia: se cierra, no se desaparece.
         allow delete: if false;
@@ -303,13 +353,35 @@ service cloud.firestore {
 
       // Un voto por vecino y certamen: el id ES `<certamen>_<uid>`, así un
       // segundo voto choca con el primero. Solo con la votación abierta.
+      // Hace falta el número verificado por SMS: una sesión anónima se
+      // crea gratis y sin límite, y con ella cualquiera votaría mil veces.
+      // El vecino sí puede cambiar su voto (la app se lo ofrece) mientras
+      // la votación siga abierta.
+      function votacionAbierta(mid, certamen) {
+        return get(/databases/$(database)/documents/municipios/$(mid)/certamenes/$(certamen)).data.votacionAbierta == true;
+      }
+
+      function votoValido(d) {
+        return d.keys().hasOnly(['certamen', 'candidataId', 'uid', 'colonia', 'creadoEn'])
+            && d.candidataId is string && d.candidataId.size() <= 100
+            && d.creadoEn == request.time;
+      }
+
       match /votos/{id} {
-        allow create: if delMunicipio(mid)
+        allow create: if puedeReportarEn(mid)
+                      && claim('phone_number') != ''
                       && esDuenoDe(request.resource.data)
                       && id == request.resource.data.certamen + '_' + request.auth.uid
-                      && get(/databases/$(database)/documents/municipios/$(mid)/certamenes/$(request.resource.data.certamen)).data.votacionAbierta == true;
-        allow read:   if esFuncionario(mid) || (delMunicipio(mid) && esDuenoDe(resource.data));
-        allow update, delete: if false;
+                      && votoValido(request.resource.data)
+                      && votacionAbierta(mid, request.resource.data.certamen);
+        allow update: if puedeReportarEn(mid)
+                      && claim('phone_number') != ''
+                      && esDuenoDe(resource.data)
+                      && soloCambia(['candidataId', 'creadoEn'])
+                      && votoValido(request.resource.data)
+                      && votacionAbierta(mid, resource.data.certamen);
+        allow read:   if esFuncionario(mid) || (puedeReportarEn(mid) && esDuenoDe(resource.data));
+        allow delete: if false;
       }
 
       match /transmisiones/{id} {
@@ -319,8 +391,8 @@ service cloud.firestore {
       }
 
       match /registrosPaisanos/{id} {
-        allow create: if delMunicipio(mid) && esDuenoDe(request.resource.data);
-        allow read:   if esFuncionario(mid) || (delMunicipio(mid) && esDuenoDe(resource.data));
+        allow create: if puedeReportarEn(mid) && esDuenoDe(request.resource.data);
+        allow read:   if esFuncionario(mid) || (puedeReportarEn(mid) && esDuenoDe(resource.data));
         allow update, delete: if false;
       }
 
@@ -328,7 +400,7 @@ service cloud.firestore {
       // El personal solo registra ventas de taquilla. Los pagos en línea los
       // creará una Cloud Function al confirmar la pasarela, nunca el cliente.
       match /pagos/{id} {
-        allow read:   if esFuncionario(mid) || (delMunicipio(mid) && esDuenoDe(resource.data));
+        allow read:   if esFuncionario(mid) || (puedeReportarEn(mid) && esDuenoDe(resource.data));
         allow create: if esFuncionario(mid) && request.resource.data.canal == 'taquilla';
         // Compra de prueba desde el panel: siempre marcada, nunca cuenta como venta
         allow create: if esFuncionario(mid) && request.resource.data.canal == 'simulacion'
@@ -339,8 +411,8 @@ service cloud.firestore {
 
       // Calificaciones de la app: traen nombre y colonia, son del CRM (admin).
       match /calificaciones/{id} {
-        allow create: if delMunicipio(mid) && esDuenoDe(request.resource.data);
-        allow read:   if esAdmin(mid) || (delMunicipio(mid) && esDuenoDe(resource.data));
+        allow create: if puedeReportarEn(mid) && esDuenoDe(request.resource.data);
+        allow read:   if esAdmin(mid) || (puedeReportarEn(mid) && esDuenoDe(resource.data));
         allow update: if esAdmin(mid) && soloCambia(['respuesta']);
         allow delete: if false;
       }
@@ -370,14 +442,14 @@ service cloud.firestore {
       }
 
       match /solicitudes/{id} {
-        allow create: if delMunicipio(mid) && esDuenoDe(request.resource.data)
+        allow create: if puedeReportarEn(mid) && esDuenoDe(request.resource.data)
                       && request.resource.data.estado == 'recibida';
         allow create: if esFuncionario(mid) && request.resource.data.canal == 'ventanilla';
-        allow read:   if esFuncionario(mid) || (delMunicipio(mid) && esDuenoDe(resource.data));
+        allow read:   if esFuncionario(mid) || (puedeReportarEn(mid) && esDuenoDe(resource.data));
         allow update: if esFuncionario(mid)
                       && soloCambia(['estado', 'documentos', 'notas', 'pago', 'cita', 'actualizadoEn']);
         // El vecino solo vuelve a subir documentos cuando se los piden
-        allow update: if delMunicipio(mid) && esDuenoDe(resource.data)
+        allow update: if puedeReportarEn(mid) && esDuenoDe(resource.data)
                       && resource.data.estado == 'falta_documento'
                       && request.resource.data.estado == 'recibida'
                       && soloCambia(['documentos', 'estado', 'actualizadoEn']);

@@ -22,13 +22,21 @@ class ErrorAcceso implements Exception {
 /// Verifica el teléfono con un SMS. Quien ya reportó con sesión anónima
 /// conserva su uid (y sus reportes); quien regresa recupera los suyos.
 class AccesoSms {
+  AccesoSms({this.antesDeCambiarCuenta});
+
+  /// Si el teléfono ya tenía cuenta, se llama con la sesión anónima todavía
+  /// activa, antes de entrar a la otra (ver Repositorio.anotarTelefonoEnReportes).
+  final Future<void> Function(String telefono)? antesDeCambiarCuenta;
+
   String? _verificacion;
   int? _reenvio;
+  String? _telefono;
 
   /// Manda el código a [telefono] (10 dígitos de México, o «+lada…»). En Android a veces se
   /// verifica solo: entonces regresa true y ya no hay que escribirlo.
   Future<bool> enviar(String telefono) {
     final listo = Completer<bool>();
+    _telefono = telefonoInternacional(telefono);
     FirebaseAuth.instance
         .verifyPhoneNumber(
           phoneNumber: telefonoInternacional(telefono),
@@ -73,7 +81,7 @@ class AccesoSms {
     }
   }
 
-  static Future<void> _entrar(AuthCredential credencial) async {
+  Future<void> _entrar(AuthCredential credencial) async {
     final auth = FirebaseAuth.instance;
     final actual = auth.currentUser;
     if (actual == null || !actual.isAnonymous) {
@@ -85,6 +93,14 @@ class AccesoSms {
     } on FirebaseAuthException catch (e) {
       // Ese teléfono ya tiene cuenta: se entra a ella
       if (e.code != 'credential-already-in-use') rethrow;
+      final tel = _telefono;
+      if (tel != null) {
+        try {
+          await antesDeCambiarCuenta?.call(tel);
+        } catch (_) {
+          // Sin red: los reportes anónimos quedan con su uid; se entra igual
+        }
+      }
       await auth.signInWithCredential(e.credential ?? credencial);
     }
   }

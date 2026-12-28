@@ -361,6 +361,32 @@ class Notificaciones {
     );
   }
 
+  /// Un reporte que salió sin señal y el servidor rechazó después (la app
+  /// ya le había dicho «enviado»): que no se quede creyendo que llegó.
+  Future<void> reporteNoEnviado(String folio) async {
+    if (!_listo) return;
+    await _plugin.show(
+      id: 5006,
+      title: 'Tu reporte $folio no se pudo enviar',
+      body: 'Ábrelo de nuevo en Servicios y vuelve a mandarlo.',
+      payload: '$prefijoReporte$folio',
+      notificationDetails: const NotificationDetails(
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBanner: true,
+          presentSound: true,
+        ),
+        android: AndroidNotificationDetails(
+          'reportes',
+          'Tus reportes',
+          channelDescription: 'Cambios en los reportes que enviaste',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+      ),
+    );
+  }
+
   /// Para probar desde la app: muestra el aviso como si acabara de llegar.
   Future<void> probar(Aviso a) => mostrar(a);
 

@@ -150,7 +150,10 @@ class _InicioPaginaState extends State<InicioPagina> {
         bool activo(Modulo m) => municipio?.tieneModulo(m.clave) ?? true;
         void abrir(Modulo m) => _abrir(m, municipio, colonia);
 
-        final pasaHoy = _ruta.data?.minutos != null;
+        // La tarjeta con minutos solo cuando hay GPS del camión; una ruta
+        // de calendario se queda en la línea tranquila («Hoy pasa»)
+        final pasaHoy =
+            _ruta.data?.enVivo == true && _ruta.data?.minutos != null;
         final hoy = DateUtils.dateOnly(DateTime.now());
         final corte = (_cortes.data ?? const <CorteProgramado>[])
             .where((c) => !c.fecha.isBefore(hoy))
@@ -191,6 +194,8 @@ class _InicioPaginaState extends State<InicioPagina> {
               _ruta,
               _ruta.data == null
                   ? 'Sin ruta asignada'
+                  : _ruta.data!.minutos != null
+                  ? 'Hoy pasa el camión'
                   : _proximoDia(_ruta.data!.dias),
             ),
           if (activo(Modulo.agua) && listo(_cortes) && corte == null)
@@ -588,7 +593,7 @@ String _proximoDia(List<int> dias) {
     'sábado',
     'domingo',
   ];
-  final hoy = DateTime.now().weekday;
+  final hoy = fechaMunicipio().weekday;
   for (var i = 1; i <= 7; i++) {
     final d = (hoy + i - 1) % 7 + 1;
     if (dias.contains(d)) {

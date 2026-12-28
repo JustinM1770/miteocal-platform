@@ -123,19 +123,28 @@ class _ConchaPrincipalState extends State<ConchaPrincipal> {
       n.detener();
       return;
     }
-    // Aviso 5 minutos antes de que pase el camión (una vez por vuelta)
+    // Aviso 5 minutos antes de que pase el camión (una vez por vuelta).
+    // Solo con el simulador del modo demo: sin GPS real no hay minutos que
+    // avisar y un «ya viene» inventado haría salir al vecino en balde.
+    if (repo is! RepositorioDemo) return _escucharToques(n);
     _camion = SimuladorCamion.enVivo().listen((e) {
       if (_ultimoMinuto != null && _ultimoMinuto! > 5 && e.minutos == 5) {
         n.camionCerca(e.horaLlegada, e.calle);
       }
       _ultimoMinuto = e.minutos;
     });
+    _escucharToques(n);
+  }
+
+  void _escucharToques(Notificaciones n) {
     // Tocar una push: reporte → Mis reportes; aviso → su página (si ya llegó
     // por la consulta en vivo; si no, basta con abrir la app)
     _toquesPush = Push.instancia.toques.listen((d) {
       final id = '${d['id'] ?? ''}';
       if (id.isEmpty) return;
-      n.tocar(d['origen'] == 'reportes' ? '${Notificaciones.prefijoReporte}$id' : id);
+      n.tocar(
+        d['origen'] == 'reportes' ? '${Notificaciones.prefijoReporte}$id' : id,
+      );
     });
     _toques = n.toques.listen((id) {
       if (id.startsWith(Notificaciones.prefijoReporte)) {

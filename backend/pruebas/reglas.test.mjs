@@ -12,7 +12,7 @@ import {
   assertFails,
   assertSucceeds,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, Timestamp, writeBatch, deleteField } from 'firebase/firestore';
 import { readFileSync } from 'fs';
 import assert from 'node:assert';
 
@@ -65,7 +65,18 @@ await entorno.withSecurityRulesDisabled(async (ctx) => {
 });
 
 const pruebas = [];
+const uidDe = new Map([[vecino, 'vecino1'], [otroVecino, 'vecino2']]);
 const probar = (nombre, fn) => pruebas.push([nombre, fn]);
+
+// Como la app: el reporte y la marca de limites/{uid} en un solo lote
+const reportar = (ctx, ruta, datos) => {
+  const db = ctx.firestore();
+  const lote = writeBatch(db);
+  const mid = ruta.split('/')[1];
+  lote.set(doc(db, ruta), datos);
+  lote.set(doc(db, `municipios/${mid}/limites/${uidDe.get(ctx)}`), { ultimo: serverTimestamp() });
+  return lote.commit();
+};
 
 // ─── Lo publico es publico ───────────────────────────────────────────────
 probar('cualquiera lee la identidad del municipio sin sesion', () =>
@@ -99,20 +110,21 @@ probar('el funcionario propio si publica noticias', () =>
 
 // ─── Reportes: reglas de escritura ───────────────────────────────────────
 probar('un vecino crea su reporte', () =>
-  assertSucceeds(setDoc(doc(vecino.firestore(), `municipios/${MID}/reportes/R-2`), {
+  assertSucceeds(reportar(vecino, `municipios/${MID}/reportes/R-2`, {
     uid: 'vecino1', tipo: 'fuga', estado: 'recibido',
   })));
 
 probar('un vecino NO crea un reporte a nombre de otro', () =>
-  assertFails(setDoc(doc(vecino.firestore(), `municipios/${MID}/reportes/R-3`), {
+  assertFails(reportar(vecino, `municipios/${MID}/reportes/R-3`, {
     uid: 'vecino2', tipo: 'fuga', estado: 'recibido',
   })));
 
 const vecinoAnonimo = entorno.authenticatedContext('anon1', {});
 const vecinoAjeno = entorno.authenticatedContext('vecino9', { municipioId: OTRO, rol: 'vecino' });
+uidDe.set(vecinoAnonimo, 'anon1').set(vecinoAjeno, 'vecino9');
 
 probar('un vecino con sesion anonima (sin claim) crea su reporte', () =>
-  assertSucceeds(setDoc(doc(vecinoAnonimo.firestore(), `municipios/${MID}/reportes/R-4`), {
+  assertSucceeds(reportar(vecinoAnonimo, `municipios/${MID}/reportes/R-4`, {
     uid: 'anon1', tipo: 'bache', estado: 'recibido', descripcion: 'Hoyo grande', historial: [],
   })));
 
@@ -123,29 +135,56 @@ probar('el vecino anonimo NO lee el reporte de otro', () =>
   assertFails(getDoc(doc(vecinoAnonimo.firestore(), `municipios/${MID}/reportes/R-1`))));
 
 probar('un vecino de OTRO municipio NO reporta aqui', () =>
-  assertFails(setDoc(doc(vecinoAjeno.firestore(), `municipios/${MID}/reportes/R-5`), {
+  assertFails(reportar(vecinoAjeno, `municipios/${MID}/reportes/R-5`, {
     uid: 'vecino9', tipo: 'bache', estado: 'recibido',
   })));
 
 probar('NO se reporta en un municipio que no existe', () =>
-  assertFails(setDoc(doc(vecinoAnonimo.firestore(), 'municipios/no-existe/reportes/R-6'), {
+  assertFails(reportar(vecinoAnonimo, 'municipios/no-existe/reportes/R-6', {
     uid: 'anon1', tipo: 'bache', estado: 'recibido',
   })));
 
 probar('un reporte NO nace ya resuelto', () =>
-  assertFails(setDoc(doc(vecinoAnonimo.firestore(), `municipios/${MID}/reportes/R-7`), {
+  assertFails(reportar(vecinoAnonimo, `municipios/${MID}/reportes/R-7`, {
     uid: 'anon1', tipo: 'bache', estado: 'resuelto',
   })));
 
 probar('un reporte NO trae campos extra (p. ej. respuesta del municipio)', () =>
-  assertFails(setDoc(doc(vecinoAnonimo.firestore(), `municipios/${MID}/reportes/R-8`), {
+  assertFails(reportar(vecinoAnonimo, `municipios/${MID}/reportes/R-8`, {
     uid: 'anon1', tipo: 'bache', estado: 'recibido', respuesta: 'ya quedo',
   })));
 
 probar('un reporte NO usa un tipo inventado', () =>
-  assertFails(setDoc(doc(vecinoAnonimo.firestore(), `municipios/${MID}/reportes/R-9`), {
+  assertFails(reportar(vecinoAnonimo, `municipios/${MID}/reportes/R-9`, {
     uid: 'anon1', tipo: 'ovni', estado: 'recibido',
   })));
+
+// ─── Límite: un reporte por minuto ───────────────────────────────────────
+const vecinoPrisa = entorno.authenticatedContext('prisa1', {});
+const vecinoVolvio = entorno.authenticatedContext('volvio1', {});
+uidDe.set(vecinoPrisa, 'prisa1').set(vecinoVolvio, 'volvio1');
+const rep = (uid) => ({ uid, tipo: 'bache', estado: 'recibido' });
+
+probar('el primer reporte pasa y el segundo inmediato NO', async () => {
+  await assertSucceeds(reportar(vecinoPrisa, `municipios/${MID}/reportes/L-1`, rep('prisa1')));
+  await assertFails(reportar(vecinoPrisa, `municipios/${MID}/reportes/L-2`, rep('prisa1')));
+});
+
+probar('un reporte suelto, sin marcar su límite, NO pasa', () =>
+  assertFails(setDoc(doc(vecinoPrisa.firestore(), `municipios/${MID}/reportes/L-3`), rep('prisa1'))));
+
+probar('pasado el minuto vuelve a reportar', async () => {
+  await entorno.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `municipios/${MID}/limites/volvio1`),
+    { ultimo: Timestamp.fromMillis(Date.now() - 5 * 60000) }));
+  await assertSucceeds(reportar(vecinoVolvio, `municipios/${MID}/reportes/L-4`, rep('volvio1')));
+});
+
+probar('NO se reinicia el límite con una hora inventada', () =>
+  assertFails(setDoc(doc(vecinoPrisa.firestore(), `municipios/${MID}/limites/prisa1`),
+    { ultimo: Timestamp.fromMillis(Date.now() - 10 * 60000) })));
+
+probar('NO se toca el límite de otro', () =>
+  assertFails(setDoc(doc(vecinoPrisa.firestore(), `municipios/${MID}/limites/volvio1`), { ultimo: serverTimestamp() })));
 
 const sinDatos = { nombre: 'Cuenta eliminada', telefono: '', direccion: '' };
 const R4 = `municipios/${MID}/reportes/R-4`;
@@ -164,6 +203,50 @@ probar('el vecino NO quita los datos del reporte de otro', () =>
 
 probar('nadie borra un reporte, ni el funcionario', () =>
   assertFails(deleteDoc(doc(funcionario.firestore(), `municipios/${MID}/reportes/R-1`))));
+
+// ─── El número verificado se lleva los reportes anónimos ─────────────────
+const anonPrevio = entorno.authenticatedContext('anonP', {});
+const cuentaTel = entorno.authenticatedContext('cuentaTel', { phone_number: '+523460000001' });
+const otraCuentaTel = entorno.authenticatedContext('otraTel', { phone_number: '+523460000002' });
+await entorno.withSecurityRulesDisabled(async (ctx) => {
+  const db = ctx.firestore();
+  await setDoc(doc(db, `municipios/${MID}/reportes/T-1`), {
+    uid: 'anonP', tipo: 'bache', estado: 'recibido', nombre: 'Ana', telefono: '346', direccion: 'Calle 1',
+    foto: 'https://x/f.jpg', geo: 'punto',
+  });
+  await setDoc(doc(db, `municipios/${MID}/reportes/T-2`), {
+    uid: 'anonP', tipo: 'fuga', estado: 'resuelto', nombre: 'Ana', telefono: '346', direccion: 'Calle 1',
+    foto: 'https://x/g.jpg', geo: 'punto', telefonoVerificado: '+523460000001',
+  });
+});
+const T1 = `municipios/${MID}/reportes/T-1`;
+const T2 = `municipios/${MID}/reportes/T-2`;
+
+probar('la sesión anónima anota su número verificado en su reporte', () =>
+  assertSucceeds(updateDoc(doc(anonPrevio.firestore(), T1), { telefonoVerificado: '+523460000001' })));
+probar('NO anota algo que no es un teléfono', () =>
+  assertFails(updateDoc(doc(anonPrevio.firestore(), T1), { telefonoVerificado: 'cualquiera' })));
+probar('NO aprovecha para cambiar otra cosa', () =>
+  assertFails(updateDoc(doc(anonPrevio.firestore(), T1), { telefonoVerificado: '+523460000001', estado: 'resuelto' })));
+probar('la cuenta del número lee el reporte que mandó anónimo', () =>
+  assertSucceeds(getDoc(doc(cuentaTel.firestore(), T1))));
+probar('otra cuenta con otro número NO lo lee', () =>
+  assertFails(getDoc(doc(otraCuentaTel.firestore(), T1))));
+probar('la cuenta del número NO cambia el teléfono anotado', () =>
+  assertFails(updateDoc(doc(cuentaTel.firestore(), T1), { telefonoVerificado: '+523460000002' })));
+
+const borrar = { nombre: 'Cuenta eliminada', telefono: '', direccion: '' };
+probar('al eliminar la cuenta NO quita la foto de un reporte abierto (evidencia)', () =>
+  assertFails(updateDoc(doc(cuentaTel.firestore(), T1), { ...borrar, telefonoVerificado: deleteField(), foto: deleteField() })));
+probar('al eliminar la cuenta quita datos y teléfono de un reporte abierto', () =>
+  assertSucceeds(updateDoc(doc(cuentaTel.firestore(), T1), { ...borrar, telefonoVerificado: deleteField() })));
+probar('de un reporte resuelto también quita foto y ubicación', () =>
+  assertSucceeds(updateDoc(doc(cuentaTel.firestore(), T2), { ...borrar, telefonoVerificado: deleteField(), foto: deleteField(), geo: deleteField() })));
+probar('NO cambia la foto por otra', async () => {
+  await entorno.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `municipios/${MID}/reportes/T-3`), {
+    uid: 'anonP', tipo: 'fuga', estado: 'resuelto', nombre: 'Ana', telefono: '346', direccion: '', foto: 'a' }));
+  await assertFails(updateDoc(doc(anonPrevio.firestore(), `municipios/${MID}/reportes/T-3`), { ...borrar, foto: 'b' }));
+});
 
 // ─── Hueco 2: nadie se asciende solo ─────────────────────────────────────
 probar('un vecino NO se pone rol de admin', () =>
@@ -245,23 +328,47 @@ probar('el funcionario NO marca una notificacion como enviada', () =>
   assertFails(setDoc(doc(funcionario.firestore(), `municipios/${MID}/notificaciones/N-3`), { estado: 'enviada' })));
 
 // ─── Votos: uno por vecino y certamen ────────────────────────────────────
-probar('un vecino vota con id <certamen>_<uid>', () =>
-  assertSucceeds(setDoc(doc(vecino.firestore(), `municipios/${MID}/votos/reina_vecino1`), {
-    uid: 'vecino1', certamen: 'reina', candidataId: 'k1',
-  })));
+// Como en la app: sesión anónima que luego verificó su número por SMS
+const votante = entorno.authenticatedContext('tel1', { phone_number: '+523461234567' });
+const sinTelefono = entorno.authenticatedContext('anon7', {});
+const votoReina = (uid, certamen, candidataId) => ({ uid, certamen, candidataId, colonia: 'centro', creadoEn: serverTimestamp() });
+
+probar('un vecino con número verificado vota con id <certamen>_<uid>', () =>
+  assertSucceeds(setDoc(doc(votante.firestore(), `municipios/${MID}/votos/reina_tel1`), votoReina('tel1', 'reina', 'k1'))));
+
+probar('sin número verificado NO vota (sesiones anónimas sin límite)', () =>
+  assertFails(setDoc(doc(sinTelefono.firestore(), `municipios/${MID}/votos/reina_anon7`), votoReina('anon7', 'reina', 'k1'))));
 
 probar('un vecino NO vota con otro id (segundo voto)', () =>
-  assertFails(setDoc(doc(vecino.firestore(), `municipios/${MID}/votos/reina_vecino1_bis`), {
-    uid: 'vecino1', certamen: 'reina', candidataId: 'k2',
-  })));
+  assertFails(setDoc(doc(votante.firestore(), `municipios/${MID}/votos/reina_tel1_bis`), votoReina('tel1', 'reina', 'k2'))));
 
-probar('un vecino NO cambia su voto', () =>
-  assertFails(updateDoc(doc(vecino.firestore(), `municipios/${MID}/votos/reina_vecino1`), { candidataId: 'k2' })));
+probar('el vecino cambia su voto mientras la votación sigue abierta', () =>
+  assertSucceeds(updateDoc(doc(votante.firestore(), `municipios/${MID}/votos/reina_tel1`), { candidataId: 'k2', creadoEn: serverTimestamp() })));
+
+probar('al cambiar su voto NO lo pasa a otro certamen', () =>
+  assertFails(updateDoc(doc(votante.firestore(), `municipios/${MID}/votos/reina_tel1`), { certamen: 'miss_chiquitita', creadoEn: serverTimestamp() })));
+
+probar('otro vecino NO cambia el voto ajeno', () =>
+  assertFails(updateDoc(doc(otroVecino.firestore(), `municipios/${MID}/votos/reina_tel1`), { candidataId: 'k3', creadoEn: serverTimestamp() })));
+
+probar('el vecino lee su voto', () =>
+  assertSucceeds(getDoc(doc(votante.firestore(), `municipios/${MID}/votos/reina_tel1`))));
 
 probar('nadie vota con la votacion cerrada', () =>
-  assertFails(setDoc(doc(vecino.firestore(), `municipios/${MID}/votos/miss_chiquitita_vecino1`), {
-    uid: 'vecino1', certamen: 'miss_chiquitita', candidataId: 'k5',
-  })));
+  assertFails(setDoc(doc(votante.firestore(), `municipios/${MID}/votos/miss_chiquitita_tel1`), votoReina('tel1', 'miss_chiquitita', 'k5'))));
+
+// ─── Sin claim municipioId (vecino con sesión anónima) ───────────────────
+const anonSinClaim = entorno.authenticatedContext('anon8', {});
+probar('un vecino sin claim califica la app', () =>
+  assertSucceeds(setDoc(doc(anonSinClaim.firestore(), `municipios/${MID}/calificaciones/C-9`), { uid: 'anon8', estrellas: 5 })));
+probar('un vecino sin claim lee su calificación', () =>
+  assertSucceeds(getDoc(doc(anonSinClaim.firestore(), `municipios/${MID}/calificaciones/C-9`))));
+probar('un vecino sin claim inicia un trámite', () =>
+  assertSucceeds(setDoc(doc(anonSinClaim.firestore(), `municipios/${MID}/solicitudes/S-9`), { uid: 'anon8', estado: 'recibida' })));
+probar('un vecino sin claim se registra como paisano', () =>
+  assertSucceeds(setDoc(doc(anonSinClaim.firestore(), `municipios/${MID}/registrosPaisanos/RP-9`), { uid: 'anon8' })));
+probar('un vecino de OTRO municipio NO inicia trámites aquí', () =>
+  assertFails(setDoc(doc(vecinoAjeno.firestore(), `municipios/${MID}/solicitudes/S-10`), { uid: 'vecino9', estado: 'recibida' })));
 
 // ─── Pagos ───────────────────────────────────────────────────────────────
 probar('el vecino lee su pago', () =>
