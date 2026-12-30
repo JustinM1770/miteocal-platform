@@ -58,7 +58,7 @@ await entorno.withSecurityRulesDisabled(async (ctx) => {
   await setDoc(doc(db, `municipios/${MID}/pagos/PG-1`), {
     uid: 'vecino1', concepto: 'boleto', estado: 'pagado', usado: false, monto: 450, canal: 'app',
   });
-  await setDoc(doc(db, `municipios/${MID}/solicitudes/S-1`), { uid: 'vecino1', estado: 'falta_documento', documentos: [] });
+  await setDoc(doc(db, `municipios/${MID}/solicitudes/S-1`), { uid: 'vecino1', estado: 'falta_documento', documentos: [{ nombre: 'INE', url: 'u1', estado: 'rechazado', motivo: 'Borrosa' }, { nombre: 'Acta', url: 'u2', estado: 'aceptado' }] });
   await setDoc(doc(db, `municipios/${MID}/calificaciones/C-1`), { uid: 'vecino1', estrellas: 4, vecinoNombre: 'Vecino' });
   await setDoc(doc(db, `municipios/${MID}/comercios/tacos-chuy`), { nombre: 'Tacos Chuy', metricas: { '2026-10': { ventas: 1000 } } });
   await setDoc(doc(db, `municipios/${MID}/escuelas/cbtis-247`), { nombre: 'CBTIS 247', activa: true, seguidores: 10 });
@@ -367,7 +367,7 @@ probar('un vecino sin claim se registra como paisano', () =>
   assertSucceeds(setDoc(doc(anonSinClaim.firestore(), `municipios/${MID}/registrosPaisanos/RP-9`), { uid: 'anon8' })));
 // ─── Trámites desde la app ───────────────────────────────────────────────
 await entorno.withSecurityRulesDisabled((ctx) =>
-  setDoc(doc(ctx.firestore(), `municipios/${MID}/tramites/TR-1`), { nombre: 'Constancia', dependencia: 'DIF', activo: true }));
+  setDoc(doc(ctx.firestore(), `municipios/${MID}/tramites/TR-1`), { nombre: 'Constancia', dependencia: 'DIF', activo: true, costo: 120 }));
 const manana = Timestamp.fromMillis(Date.now() + 86400000);
 const solicitud = (uid, extra = {}) => ({
   folio: 'TRM-ABC234', tramiteId: 'TR-1', tramite: 'Constancia', dependencia: 'DIF', uid,
@@ -401,6 +401,24 @@ probar('NO pide un trámite que no existe', () =>
 probar('NO nace con notas del personal ni ya revisada', async () => {
   await assertFails(solicitar(tramitador, 'tram1', 'S-14', solicitud('tram1', { notas: [{ texto: 'ok' }] })));
   await assertFails(solicitar(tramitador, 'tram1', 'S-15', solicitud('tram1', { estado: 'lista' })));
+});
+probar('NO pone su propio monto a pagar', async () => {
+  await assertFails(solicitar(tramitador3, 'tram3', 'S-30', solicitud('tram3', { pago: { monto: 0, metodo: 'Ventanilla', estado: 'pendiente' } })));
+  await assertFails(solicitar(tramitador3, 'tram3', 'S-31', solicitud('tram3', { pago: null })));
+});
+probar('NO cambia la dependencia ni el nombre del trámite', async () => {
+  await assertFails(solicitar(tramitador3, 'tram3', 'S-32', solicitud('tram3', { dependencia: 'Registro Civil' })));
+  await assertFails(solicitar(tramitador3, 'tram3', 'S-33', solicitud('tram3', { tramite: 'Otro' })));
+});
+probar('NO manda documentos ya aceptados', () =>
+  assertFails(solicitar(tramitador3, 'tram3', 'S-34', solicitud('tram3', { documentos: [{ nombre: 'INE', url: null, estado: 'aceptado' }] }))));
+probar('NO aparta un turno de otra oficina', () => {
+  const db = tramitador3.firestore();
+  const lote = writeBatch(db);
+  lote.set(doc(db, `municipios/${MID}/limites/tram3_tramites`), { ultimo: serverTimestamp() });
+  lote.set(doc(db, `municipios/${MID}/solicitudes/S-35`), solicitud('tram3', { cita: manana, citaId: 'rc_1_1' }));
+  lote.set(doc(db, `municipios/${MID}/citas/rc_1_1`), { dependencia: 'Registro Civil', inicio: manana, uid: 'tram3', solicitudId: 'S-35', creadoEn: serverTimestamp() });
+  return assertFails(lote.commit());
 });
 probar('aparta su cita junto con la solicitud', () =>
   assertSucceeds(solicitar(tramitador, 'tram1', 'S-16', solicitud('tram1', { cita: manana, citaId: 'dif_1_1' }), 'dif_1_1')));
@@ -442,8 +460,19 @@ probar('el funcionario NO cambia el monto de un pago', () =>
   assertFails(updateDoc(doc(funcionario.firestore(), `municipios/${MID}/pagos/PG-1`), { monto: 1 })));
 
 // ─── Tramites ────────────────────────────────────────────────────────────
+const S1 = `municipios/${MID}/solicitudes/S-1`;
+const acta = { nombre: 'Acta', url: 'u2', estado: 'aceptado' };
+const corregir = (documentos) => updateDoc(doc(vecino.firestore(), S1), { documentos, estado: 'recibida', actualizadoEn: serverTimestamp() });
+probar('al corregir NO se marca un documento como aceptado', () =>
+  assertFails(corregir([{ nombre: 'INE', url: 'n1', estado: 'aceptado' }, acta])));
+probar('al corregir NO quita ni cambia los documentos ya aceptados', async () => {
+  await assertFails(corregir([{ nombre: 'INE', url: 'n1', estado: 'pendiente' }]));
+  await assertFails(corregir([{ nombre: 'INE', url: 'n1', estado: 'pendiente' }, { ...acta, url: 'otra' }]));
+});
+probar('al corregir NO cambia el nombre del documento', () =>
+  assertFails(corregir([{ nombre: 'Pasaporte', url: 'n1', estado: 'pendiente' }, acta])));
 probar('el vecino re-sube documentos cuando se los piden', () =>
-  assertSucceeds(updateDoc(doc(vecino.firestore(), `municipios/${MID}/solicitudes/S-1`), { documentos: [{ nombre: 'INE' }], estado: 'recibida' })));
+  assertSucceeds(corregir([{ nombre: 'INE', url: 'n1', estado: 'pendiente' }, acta])));
 
 probar('el vecino NO se marca su tramite como listo', () =>
   assertFails(updateDoc(doc(vecino.firestore(), `municipios/${MID}/solicitudes/S-1`), { estado: 'lista' })));
@@ -572,6 +601,62 @@ probar('el vecino ve su voto, no el de otros', async () => {
   await assertFails(getDoc(doc(vecino.firestore(), `${ENC}/E1/votos/anon1`)));
 });
 probar('el funcionario ve los votos', () => assertSucceeds(getDoc(doc(funcionario.firestore(), `${ENC}/E1/votos/anon1`))));
+
+// ─── Veda electoral ──────────────────────────────────────────────────────
+const VEDA = `municipios/${MID}/config/veda`;
+const noticiaPub = (categoria) => ({ tipo: 'noticia', canal: 'publico', autorUid: 'func1', titulo: 'x', datos: { categoria } });
+probar('un funcionario NO enciende la veda (solo el admin)', () =>
+  assertFails(setDoc(doc(funcionario.firestore(), VEDA), { activa: true })));
+probar('el admin enciende la veda', () =>
+  assertSucceeds(setDoc(doc(admin.firestore(), VEDA), { activa: true, motivo: 'Campaña 2027', desde: '', hasta: '' })));
+probar('en veda NO se publica una noticia de obras o gobierno', async () => {
+  await assertFails(setDoc(enFunc(`municipios/${MID}/noticias/NV-1`), { titulo: 'Inauguramos', categoria: 'Obras' }));
+  await assertFails(setDoc(enFunc(`municipios/${MID}/publicaciones/PV-1`), noticiaPub('Gobierno')));
+});
+probar('en veda sí se publica salud y protección civil', async () => {
+  await assertSucceeds(setDoc(enFunc(`municipios/${MID}/noticias/NV-2`), { titulo: 'Vacunación', categoria: 'Salud' }));
+  await assertSucceeds(setDoc(enFunc(`municipios/${MID}/publicaciones/PV-2`), noticiaPub('Seguridad')));
+});
+probar('en veda siguen los avisos de servicios (agua, cierres)', () =>
+  assertSucceeds(setDoc(enFunc(`municipios/${MID}/publicaciones/PV-3`), { tipo: 'corte', canal: 'publico', autorUid: 'func1', titulo: 'Corte' })));
+probar('en veda se puede retirar una noticia', () =>
+  assertSucceeds(deleteDoc(enFunc(`municipios/${MID}/noticias/N-2`))));
+probar('en veda NO se abre una encuesta ni se vota', async () => {
+  await assertFails(setDoc(enFunc(`${ENC}/EV`), { pregunta: '¿Qué obra sigue?', opciones: ['a', 'b'], activa: true }));
+  await assertFails(setDoc(doc(otroVecino.firestore(), `${ENC}/E1/votos/vecino2`), voto(0)));
+});
+probar('el admin apaga la veda y todo vuelve', async () => {
+  await assertSucceeds(setDoc(doc(admin.firestore(), VEDA), { activa: false, motivo: '', desde: '', hasta: '' }));
+  await assertSucceeds(setDoc(enFunc(`municipios/${MID}/noticias/NV-3`), { titulo: 'Obra', categoria: 'Obras' }));
+});
+
+// ─── «No tengo agua» ─────────────────────────────────────────────────────
+const sinAgua1 = entorno.authenticatedContext('agua1', {});
+const sinAgua2 = entorno.authenticatedContext('agua2', {});
+const avisar = (ctx, uid, id, extra = {}) => {
+  const db = ctx.firestore();
+  const lote = writeBatch(db);
+  lote.set(doc(db, `municipios/${MID}/limites/${uid}_agua`), { ultimo: serverTimestamp() });
+  lote.set(doc(db, `municipios/${MID}/sinAgua/${id}`), { uid, colonia: 'teocaltiche-centro', creadoEn: serverTimestamp(), regresoEn: null, ...extra });
+  return lote.commit();
+};
+probar('un vecino avisa que no tiene agua', () => assertSucceeds(avisar(sinAgua1, 'agua1', 'A-1')));
+probar('NO vuelve a avisar en menos de 30 minutos', () => assertFails(avisar(sinAgua1, 'agua1', 'A-2')));
+probar('NO avisa sin pasar por el límite', () =>
+  assertFails(setDoc(doc(sinAgua2.firestore(), `municipios/${MID}/sinAgua/A-3`), { uid: 'agua2', colonia: 'x', creadoEn: serverTimestamp(), regresoEn: null })));
+probar('NO avisa a nombre de otro ni con datos de más', async () => {
+  await assertFails(avisar(sinAgua2, 'agua2', 'A-4', { uid: 'agua1' }));
+  await assertFails(avisar(sinAgua2, 'agua2', 'A-5', { telefono: '346' }));
+});
+probar('otro vecino ve cuántos avisaron', () => assertSucceeds(getDoc(doc(sinAgua2.firestore(), `municipios/${MID}/sinAgua/A-1`))));
+probar('alguien sin sesión NO ve los avisos', () => assertFails(getDoc(doc(anonimo.firestore(), `municipios/${MID}/sinAgua/A-1`))));
+probar('otro vecino NO marca que ya regresó el agua', () =>
+  assertFails(updateDoc(doc(sinAgua2.firestore(), `municipios/${MID}/sinAgua/A-1`), { regresoEn: serverTimestamp() })));
+probar('el vecino marca que ya regresó, una sola vez', async () => {
+  await assertSucceeds(updateDoc(doc(sinAgua1.firestore(), `municipios/${MID}/sinAgua/A-1`), { regresoEn: serverTimestamp() }));
+  await assertFails(updateDoc(doc(sinAgua1.firestore(), `municipios/${MID}/sinAgua/A-1`), { regresoEn: serverTimestamp() }));
+});
+probar('nadie borra un aviso', () => assertFails(deleteDoc(doc(sinAgua1.firestore(), `municipios/${MID}/sinAgua/A-1`))));
 
 // ─── Correr ──────────────────────────────────────────────────────────────
 let ok = 0, fallo = 0;

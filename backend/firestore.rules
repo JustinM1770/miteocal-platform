@@ -62,9 +62,23 @@ service cloud.firestore {
       allow write: if esPlataforma();
 
       // Colonias y directorio de emergencias.
+      // config/veda la enciende y apaga solo un administrador: es lo que
+      // frena las noticias de gobierno y las encuestas en campaña.
       match /config/{doc} {
         allow read:  if true;
-        allow write: if esFuncionario(mid);
+        allow write: if esFuncionario(mid) && (doc != 'veda' || esAdmin(mid));
+      }
+
+      // ── Veda electoral ──
+      // Mientras config/veda.activa == true solo se publica lo que la ley
+      // permite (salud y protección civil) y no hay encuestas abiertas.
+      function enVeda(mid) {
+        let ruta = /databases/$(database)/documents/municipios/$(mid)/config/veda;
+        return exists(ruta) && get(ruta).data.get('activa', false) == true;
+      }
+
+      function noticiaPermitida(mid, categoria) {
+        return !enVeda(mid) || categoria in ['Salud', 'Seguridad'];
       }
 
       // ── Contenido público del municipio ──
@@ -89,7 +103,10 @@ service cloud.firestore {
 
       match /noticias/{noticiaId} {
         allow read:  if true;
-        allow write: if esFuncionario(mid);
+        allow create, update: if esFuncionario(mid)
+                      && noticiaPermitida(mid, request.resource.data.get('categoria', ''));
+        // Borrar siempre se puede: en veda hay que retirar lo que ya estaba.
+        allow delete: if esFuncionario(mid);
       }
 
       // Las métricas (ventas de qboard.mx, contactos de la app) y la calificación
@@ -189,7 +206,8 @@ service cloud.firestore {
       // limites/{uid} para reportes y limites/{uid}_tramites para trámites
       function esSuLimite(id) {
         return autenticado()
-            && (id == request.auth.uid || id == request.auth.uid + '_tramites');
+            && (id == request.auth.uid || id == request.auth.uid + '_tramites'
+                || id == request.auth.uid + '_agua');
       }
 
       match /limites/{uid} {
@@ -200,7 +218,9 @@ service cloud.firestore {
         allow update: if esSuLimite(uid)
                       && request.resource.data.keys().hasOnly(['ultimo'])
                       && request.resource.data.ultimo == request.time
-                      && resource.data.ultimo < request.time - duration.value(1, 'm');
+                      // «No tengo agua»: un aviso cada 30 minutos; lo demás, uno por minuto
+                      && resource.data.ultimo < request.time
+                           - (uid.matches('.*_agua') ? duration.value(30, 'm') : duration.value(1, 'm'));
         allow delete: if false;
       }
 
@@ -232,7 +252,9 @@ service cloud.firestore {
       match /publicaciones/{id} {
         allow read:   if esFuncionario(mid)
                       || (resource.data.canal == 'publico' && resource.data.publicarEn <= request.time);
-        allow create: if esFuncionario(mid) && request.resource.data.autorUid == request.auth.uid;
+        allow create: if esFuncionario(mid) && request.resource.data.autorUid == request.auth.uid
+                      && (request.resource.data.tipo != 'noticia'
+                          || noticiaPermitida(mid, request.resource.data.get('datos', {}).get('categoria', '')));
         // Única excepción a «inmutable»: quien propuso el anuncio lo retira.
         // Caduca en ese momento y se vacían sus datos de contacto; no puede
         // escribir nada distinto.
@@ -317,6 +339,7 @@ service cloud.firestore {
       match /encuestas/{id} {
         allow read:   if esFuncionario(mid) || resource.data.activa == true;
         allow create, update: if esFuncionario(mid)
+                      && (request.resource.data.get('activa', false) != true || !enVeda(mid))
                       && request.resource.data.pregunta is string
                       && request.resource.data.opciones is list
                       && request.resource.data.opciones.size() >= 2
@@ -340,6 +363,7 @@ service cloud.firestore {
       function encuestaAbierta(mid, id, opcion) {
         let e = get(/databases/$(database)/documents/municipios/$(mid)/encuestas/$(id)).data;
         return e.activa == true
+            && !enVeda(mid)
             && opcion < e.opciones.size()
             && (!('cierraEn' in e) || e.cierraEn == null || e.cierraEn > request.time);
       }
@@ -462,31 +486,107 @@ service cloud.firestore {
                       && (esFuncionario(mid)
                           || (puedeReportarEn(mid)
                               && request.resource.data.uid == request.auth.uid
-                              && getAfter(/databases/$(database)/documents/municipios/$(mid)/solicitudes/$(request.resource.data.solicitudId)).data.citaId == id));
+                              && getAfter(/databases/$(database)/documents/municipios/$(mid)/solicitudes/$(request.resource.data.solicitudId)).data.citaId == id
+                              && getAfter(/databases/$(database)/documents/municipios/$(mid)/solicitudes/$(request.resource.data.solicitudId)).data.dependencia == request.resource.data.dependencia));
         // El personal libera el turno si la solicitud se rechaza o cambia
         allow delete: if esFuncionario(mid);
         allow update: if false;
       }
 
+      // Un documento que manda el vecino: siempre por revisar, sin motivo.
+      function docNuevo(x) {
+        return x is map && x.keys().hasOnly(['nombre', 'url', 'estado'])
+            && x.nombre is string && x.nombre.size() <= 300
+            && (x.get('url', null) == null || x.url is string)
+            && x.estado == 'pendiente';
+      }
+
+      // Las reglas no recorren listas: se revisa cada posición (máximo 20).
+      function docsNuevos(l) {
+        return l is list && l.size() <= 20
+            && (l.size() <= 0 || docNuevo(l[0])) && (l.size() <= 1 || docNuevo(l[1]))
+            && (l.size() <= 2 || docNuevo(l[2])) && (l.size() <= 3 || docNuevo(l[3]))
+            && (l.size() <= 4 || docNuevo(l[4])) && (l.size() <= 5 || docNuevo(l[5]))
+            && (l.size() <= 6 || docNuevo(l[6])) && (l.size() <= 7 || docNuevo(l[7]))
+            && (l.size() <= 8 || docNuevo(l[8])) && (l.size() <= 9 || docNuevo(l[9]))
+            && (l.size() <= 10 || docNuevo(l[10])) && (l.size() <= 11 || docNuevo(l[11]))
+            && (l.size() <= 12 || docNuevo(l[12])) && (l.size() <= 13 || docNuevo(l[13]))
+            && (l.size() <= 14 || docNuevo(l[14])) && (l.size() <= 15 || docNuevo(l[15]))
+            && (l.size() <= 16 || docNuevo(l[16])) && (l.size() <= 17 || docNuevo(l[17]))
+            && (l.size() <= 18 || docNuevo(l[18])) && (l.size() <= 19 || docNuevo(l[19]));
+      }
+
+      // Al corregir: lo que no estaba rechazado queda igual; lo rechazado
+      // puede volver como documento nuevo (mismo nombre, por revisar).
+      function docCorregido(v, n, i) {
+        return i >= n.size() || n[i] == v[i]
+            || (v[i].estado == 'rechazado' && docNuevo(n[i]) && n[i].nombre == v[i].nombre);
+      }
+
+      function docsCorregidos(v, n) {
+        return n is list && n.size() == v.size()
+            && docCorregido(v, n, 0) && docCorregido(v, n, 1) && docCorregido(v, n, 2)
+            && docCorregido(v, n, 3) && docCorregido(v, n, 4) && docCorregido(v, n, 5)
+            && docCorregido(v, n, 6) && docCorregido(v, n, 7) && docCorregido(v, n, 8)
+            && docCorregido(v, n, 9) && docCorregido(v, n, 10) && docCorregido(v, n, 11)
+            && docCorregido(v, n, 12) && docCorregido(v, n, 13) && docCorregido(v, n, 14)
+            && docCorregido(v, n, 15) && docCorregido(v, n, 16) && docCorregido(v, n, 17)
+            && docCorregido(v, n, 18) && docCorregido(v, n, 19);
+      }
+
       function solicitudValida(d) {
+        let t = get(/databases/$(database)/documents/municipios/$(mid)/tramites/$(d.tramiteId)).data;
         return d.keys().hasOnly(['folio', 'tramiteId', 'tramite', 'dependencia', 'uid',
                                  'vecinoNombre', 'telefono', 'canal', 'documentos',
                                  'estado', 'pago', 'cita', 'citaId', 'entrega',
                                  'notas', 'creadoEn', 'actualizadoEn'])
             && d.canal == 'app'
             && d.estado == 'recibida'
-            && d.documentos is list && d.documentos.size() <= 20
+            && docsNuevos(d.documentos)
             && d.notas is list && d.notas.size() == 0
+            // Nombre, dependencia y monto salen del catálogo, no del teléfono
+            && t.get('activo', true) == true
+            && d.tramite == t.nombre
+            && d.dependencia == t.dependencia
             // El vecino no se marca pagado: eso lo hace la pasarela o la ventanilla
-            && (d.pago == null || d.pago.estado == 'pendiente')
+            && (t.get('costo', 0) > 0
+                ? (d.pago is map && d.pago.keys().hasOnly(['monto', 'metodo', 'estado'])
+                   && d.pago.monto == t.costo && d.pago.metodo == 'Ventanilla'
+                   && d.pago.estado == 'pendiente')
+                : d.pago == null)
             && d.entrega in ['oficina', 'familiar', 'paqueteria']
             && d.creadoEn == request.time
-            && exists(/databases/$(database)/documents/municipios/$(mid)/tramites/$(d.tramiteId))
             && getAfter(/databases/$(database)/documents/municipios/$(mid)/limites/$(request.auth.uid + '_tramites')).data.ultimo == request.time
             && (d.cita == null
                 || (d.cita is timestamp && d.cita > request.time
                     && getAfter(/databases/$(database)/documents/municipios/$(mid)/citas/$(d.citaId)).data.uid == request.auth.uid
-                    && getAfter(/databases/$(database)/documents/municipios/$(mid)/citas/$(d.citaId)).data.inicio == d.cita));
+                    && getAfter(/databases/$(database)/documents/municipios/$(mid)/citas/$(d.citaId)).data.inicio == d.cita
+                    && getAfter(/databases/$(database)/documents/municipios/$(mid)/citas/$(d.citaId)).data.dependencia == t.dependencia));
+      }
+
+      // ── «No tengo agua» ──
+      // Un toque del vecino: su colonia y la hora. Con esto el panel ve en el
+      // momento dónde falta agua y, con semanas de datos, cuándo suele faltar.
+      // Lo leen los demás vecinos para «Tú y 4 vecinos avisaron»: no lleva
+      // nombre ni teléfono, solo la sesión anónima.
+      match /sinAgua/{id} {
+        allow read:   if autenticado();
+        allow create: if puedeReportarEn(mid)
+                      && request.resource.data.keys().hasOnly(['uid', 'colonia', 'creadoEn', 'regresoEn'])
+                      && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.colonia is string
+                      && request.resource.data.colonia.size() > 0
+                      && request.resource.data.colonia.size() <= 80
+                      && request.resource.data.creadoEn == request.time
+                      && request.resource.data.regresoEn == null
+                      && getAfter(/databases/$(database)/documents/municipios/$(mid)/limites/$(request.auth.uid + '_agua')).data.ultimo == request.time;
+        // «Ya regresó el agua»: una sola vez y el mismo día
+        allow update: if puedeReportarEn(mid) && esDuenoDe(resource.data)
+                      && resource.data.regresoEn == null
+                      && soloCambia(['regresoEn'])
+                      && request.resource.data.regresoEn == request.time
+                      && request.time < resource.data.creadoEn + duration.value(1, 'd');
+        allow delete: if false;
       }
 
       match /solicitudes/{id} {
@@ -500,6 +600,8 @@ service cloud.firestore {
         allow update: if puedeReportarEn(mid) && esDuenoDe(resource.data)
                       && resource.data.estado == 'falta_documento'
                       && request.resource.data.estado == 'recibida'
+                      && request.resource.data.actualizadoEn == request.time
+                      && docsCorregidos(resource.data.documentos, request.resource.data.documentos)
                       && soloCambia(['documentos', 'estado', 'actualizadoEn']);
         // Al eliminar su cuenta vacía su nombre y teléfono
         allow update: if puedeReportarEn(mid) && esDuenoDe(resource.data)
