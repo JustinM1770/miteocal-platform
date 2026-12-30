@@ -9,6 +9,7 @@ import '../pantallas/modulos/basura_pagina.dart';
 import '../pantallas/modulos/cierres_pagina.dart';
 import '../pantallas/modulos/escuelas_pagina.dart';
 import '../pantallas/modulos/feria_pagina.dart';
+import '../pantallas/tramites/tramites_pagina.dart';
 import '../pantallas/modulos/paisanos_pagina.dart';
 
 /// Modulos que el municipio puede contratar. La clave es la del mapa
@@ -19,7 +20,8 @@ enum Modulo {
   cierres('cierres', 'Cierres y obras', LucideIcons.construction),
   escuelas('escuelas', 'Escuelas', LucideIcons.graduationCap),
   feria('feria', 'Feria', LucideIcons.ticket),
-  paisanos('paisanos', 'Paisanos', LucideIcons.globe);
+  paisanos('paisanos', 'Paisanos', LucideIcons.globe),
+  tramites('tramites', 'Trámites', LucideIcons.fileText);
 
   const Modulo(this.clave, this.nombre, this.icono);
   final String clave;
@@ -49,6 +51,7 @@ void abrirModulo(
     Modulo.escuelas => EscuelasPagina(municipio: nombre),
     Modulo.feria => FeriaPagina(municipio: nombre),
     Modulo.paisanos => PaisanosPagina(municipio: nombre),
+    Modulo.tramites => TramitesPagina(municipio: nombre),
   };
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => pagina));
 }

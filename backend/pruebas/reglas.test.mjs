@@ -363,12 +363,64 @@ probar('un vecino sin claim califica la app', () =>
   assertSucceeds(setDoc(doc(anonSinClaim.firestore(), `municipios/${MID}/calificaciones/C-9`), { uid: 'anon8', estrellas: 5 })));
 probar('un vecino sin claim lee su calificación', () =>
   assertSucceeds(getDoc(doc(anonSinClaim.firestore(), `municipios/${MID}/calificaciones/C-9`))));
-probar('un vecino sin claim inicia un trámite', () =>
-  assertSucceeds(setDoc(doc(anonSinClaim.firestore(), `municipios/${MID}/solicitudes/S-9`), { uid: 'anon8', estado: 'recibida' })));
 probar('un vecino sin claim se registra como paisano', () =>
   assertSucceeds(setDoc(doc(anonSinClaim.firestore(), `municipios/${MID}/registrosPaisanos/RP-9`), { uid: 'anon8' })));
+// ─── Trámites desde la app ───────────────────────────────────────────────
+await entorno.withSecurityRulesDisabled((ctx) =>
+  setDoc(doc(ctx.firestore(), `municipios/${MID}/tramites/TR-1`), { nombre: 'Constancia', dependencia: 'DIF', activo: true }));
+const manana = Timestamp.fromMillis(Date.now() + 86400000);
+const solicitud = (uid, extra = {}) => ({
+  folio: 'TRM-ABC234', tramiteId: 'TR-1', tramite: 'Constancia', dependencia: 'DIF', uid,
+  vecinoNombre: 'Ana', telefono: '346', canal: 'app', documentos: [{ nombre: 'INE', url: null, estado: 'pendiente' }],
+  estado: 'recibida', pago: { monto: 120, metodo: 'Ventanilla', estado: 'pendiente' }, cita: null,
+  entrega: 'oficina', notas: [], creadoEn: serverTimestamp(), actualizadoEn: serverTimestamp(), ...extra,
+});
+// Como la app: limite + solicitud (+ apartado de cita) en un lote
+const solicitar = (ctx, uid, id, datos, cita) => {
+  const db = ctx.firestore();
+  const lote = writeBatch(db);
+  lote.set(doc(db, `municipios/${MID}/limites/${uid}_tramites`), { ultimo: serverTimestamp() });
+  lote.set(doc(db, `municipios/${MID}/solicitudes/${id}`), datos);
+  if (cita) lote.set(doc(db, `municipios/${MID}/citas/${cita}`), { dependencia: 'DIF', inicio: manana, uid, solicitudId: id, creadoEn: serverTimestamp() });
+  return lote.commit();
+};
+const tramitador = entorno.authenticatedContext('tram1', {});
+const tramitador2 = entorno.authenticatedContext('tram2', {});
+const tramitador3 = entorno.authenticatedContext('tram3', {});
+
+probar('un vecino sin claim inicia un trámite', () =>
+  assertSucceeds(solicitar(anonSinClaim, 'anon8', 'S-9', solicitud('anon8'))));
+probar('NO inicia otro trámite en el mismo minuto', () =>
+  assertFails(solicitar(anonSinClaim, 'anon8', 'S-11', solicitud('anon8'))));
 probar('un vecino de OTRO municipio NO inicia trámites aquí', () =>
-  assertFails(setDoc(doc(vecinoAjeno.firestore(), `municipios/${MID}/solicitudes/S-10`), { uid: 'vecino9', estado: 'recibida' })));
+  assertFails(solicitar(vecinoAjeno, 'vecino9', 'S-10', solicitud('vecino9'))));
+probar('NO se marca el trámite como pagado', () =>
+  assertFails(solicitar(tramitador, 'tram1', 'S-12', solicitud('tram1', { pago: { monto: 120, metodo: 'x', estado: 'pagado' } }))));
+probar('NO pide un trámite que no existe', () =>
+  assertFails(solicitar(tramitador, 'tram1', 'S-13', solicitud('tram1', { tramiteId: 'NO-EXISTE' }))));
+probar('NO nace con notas del personal ni ya revisada', async () => {
+  await assertFails(solicitar(tramitador, 'tram1', 'S-14', solicitud('tram1', { notas: [{ texto: 'ok' }] })));
+  await assertFails(solicitar(tramitador, 'tram1', 'S-15', solicitud('tram1', { estado: 'lista' })));
+});
+probar('aparta su cita junto con la solicitud', () =>
+  assertSucceeds(solicitar(tramitador, 'tram1', 'S-16', solicitud('tram1', { cita: manana, citaId: 'dif_1_1' }), 'dif_1_1')));
+probar('otro vecino NO se queda con el mismo turno', () =>
+  assertFails(solicitar(tramitador2, 'tram2', 'S-17', solicitud('tram2', { cita: manana, citaId: 'dif_1_1' }), 'dif_1_1')));
+probar('sí toma la otra ventanilla de ese turno', () =>
+  assertSucceeds(solicitar(tramitador2, 'tram2', 'S-18', solicitud('tram2', { cita: manana, citaId: 'dif_1_2' }), 'dif_1_2')));
+probar('NO aparta turnos sin solicitud', () =>
+  assertFails(setDoc(doc(tramitador3.firestore(), `municipios/${MID}/citas/dif_2_1`),
+    { dependencia: 'DIF', inicio: manana, uid: 'tram3', solicitudId: 'S-99', creadoEn: serverTimestamp() })));
+probar('NO dice tener cita sin apartarla', () =>
+  assertFails(solicitar(tramitador3, 'tram3', 'S-19', solicitud('tram3', { cita: manana, citaId: 'dif_3_1' }))));
+probar('el vecino ve qué turnos están apartados', () =>
+  assertSucceeds(getDoc(doc(tramitador3.firestore(), `municipios/${MID}/citas/dif_1_1`))));
+probar('el vecino NO libera el turno de otro', () =>
+  assertFails(deleteDoc(doc(tramitador3.firestore(), `municipios/${MID}/citas/dif_1_1`))));
+probar('al eliminar su cuenta vacía nombre y teléfono del trámite', () =>
+  assertSucceeds(updateDoc(doc(tramitador.firestore(), `municipios/${MID}/solicitudes/S-16`), { vecinoNombre: 'Cuenta eliminada', telefono: '' })));
+probar('NO cambia su nombre por otro en el trámite', () =>
+  assertFails(updateDoc(doc(tramitador2.firestore(), `municipios/${MID}/solicitudes/S-18`), { vecinoNombre: 'Otra' })));
 
 // ─── Pagos ───────────────────────────────────────────────────────────────
 probar('el vecino lee su pago', () =>

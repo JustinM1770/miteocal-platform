@@ -121,7 +121,18 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
                   ),
                   child: _Cuadricula(
                     hijos: [
-                      // Trámites y pagos: apagado para la entrega del hackathon
+                      if (municipio?.tieneModulo(Modulo.tramites.clave) ??
+                          false)
+                        _Servicio(
+                          icono: LucideIcons.fileText,
+                          titulo: 'Trámites',
+                          detalle: 'Actas, constancias y citas',
+                          alTocar: () => abrirModulo(
+                            context,
+                            Modulo.tramites,
+                            municipio: municipio,
+                          ),
+                        ),
                       _Servicio(
                         icono: LucideIcons.droplet,
                         titulo: 'Agua potable',
@@ -458,7 +469,15 @@ class _BannerPortal extends StatelessWidget {
                   Icon(icono, size: 15, color: color),
                   const SizedBox(width: 7),
                 ],
-                Text(texto, style: Tipografia.subtitulo.copyWith(color: color)),
+                // Con letra grande (accesibilidad) se corta en vez de salirse
+                Flexible(
+                  child: Text(
+                    texto,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Tipografia.subtitulo.copyWith(color: color),
+                  ),
+                ),
               ],
             ),
           ),

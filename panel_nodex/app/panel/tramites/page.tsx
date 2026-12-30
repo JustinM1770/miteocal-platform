@@ -196,6 +196,7 @@ function Ventanilla({ tramites, onCerrar, onListo }: { tramites: Tramite[]; onCe
   const [telefono, setTelefono] = useState("");
   const [cita, setCita] = useState("");
   const [folio, setFolio] = useState<string | null>(null);
+  const [error, setError] = useState("");
   const tr = tramites.find((t) => t.id === tramiteId);
 
   return (
@@ -217,11 +218,16 @@ function Ventanilla({ tramites, onCerrar, onListo }: { tramites: Tramite[]; onCe
             {tr?.modalidad === "cita" && (
               <div className="field"><label className="section-label">CITA</label><input className="input" type="datetime-local" value={cita} onChange={(e) => setCita(e.target.value)} /></div>
             )}
+            {error && <span style={{ color: "var(--danger)", fontSize: 13 }}>{error}</span>}
             {folio && <div className="banner" style={{ background: "var(--ok-soft)" }}><strong>Registrada · folio {folio}</strong><span className="muted">Dáselo al vecino para su seguimiento.</span></div>}
             <div className="row" style={{ justifyContent: "flex-end", gap: 10 }}>
               <button className="btn ghost" type="button" onClick={folio ? onListo : onCerrar}>{folio ? "Listo" : "Cancelar"}</button>
               {!folio && <button className="btn primary" type="button" disabled={!tr || !nombre.trim()}
-                onClick={async () => setFolio(await solicitudEnVentanilla(tr!, nombre.trim(), telefono.trim(), cita ? new Date(cita) : null, sesion!.nombre))}>Registrar</button>}
+                onClick={async () => {
+                  setError("");
+                  try { setFolio(await solicitudEnVentanilla(tr!, nombre.trim(), telefono.trim(), cita ? new Date(cita) : null, sesion!.nombre)); }
+                  catch (e) { setError(e instanceof Error ? e.message : "No se pudo registrar."); }
+                }}>Registrar</button>}
             </div>
           </>
         )}

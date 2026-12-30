@@ -1,6 +1,8 @@
 import { firebaseListo } from "./firebase";
 import { registrar } from "./datos";
+import { deleteDoc, runTransaction, serverTimestamp, Timestamp } from "firebase/firestore";
 import { actualizar, azar, crear, diaLocal, f, leer, siguienteFolio, type Fecha } from "./almacen";
+import { db, documento } from "./firebase";
 import { cfg } from "./config";
 import { demoVecinos } from "./vecinos";
 
@@ -87,6 +89,8 @@ export interface Solicitud {
   estado: EstadoSolicitud;
   pago: { monto: number; metodo: string; estado: "pagado" | "pendiente" } | null;
   cita: Fecha | null;
+  /** Apartado en citas/ (la app y la ventanilla lo crean con la solicitud) */
+  citaId?: string;
   entrega: Entrega;
   notas: Nota[];
   creadoEn: Fecha;
@@ -211,19 +215,62 @@ export async function guardarAgenda(ag: Agenda, autor: string) {
   await registrar("Cambió horario de citas", `${ag.dependencia} · ${ag.inicio}–${ag.fin}`, "interno", autor);
 }
 
+/* ─── Apartados de cita ───
+   Mismo id que la app (mobile_app/lib/datos/modelos/tramite.dart → idCita):
+   dependencia_AAAAMMDDHHMM_ventanilla, en hora del municipio (UTC−6). Si
+   dos personas eligen el mismo turno, la segunda choca con la primera. */
+
+const slugDependencia = (d: string) =>
+  d.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
+
+export function idCita(dependencia: string, cita: Date, ventanilla: number): string {
+  const r = new Date(cita.getTime() - 6 * 3600_000);
+  const dos = (n: number) => String(n).padStart(2, "0");
+  const hora = `${r.getUTCFullYear()}${dos(r.getUTCMonth() + 1)}${dos(r.getUTCDate())}${dos(r.getUTCHours())}${dos(r.getUTCMinutes())}`;
+  return `${slugDependencia(dependencia)}_${hora}_${ventanilla}`;
+}
+
+/** Aparta el primer lugar libre de ese turno; null si ya está lleno. */
+async function apartarCita(dependencia: string, cita: Date, solicitudId: string): Promise<string | null> {
+  if (!firebaseListo || !db) return idCita(dependencia, cita, 1);
+  const agenda = (await listarAgendas()).find((a) => a.dependencia === dependencia) ?? AGENDA_BASE(dependencia);
+  for (let v = 1; v <= agenda.ventanillas; v++) {
+    const id = idCita(dependencia, cita, v);
+    try {
+      await runTransaction(db, async (tx) => {
+        const ref = documento("citas", id);
+        if ((await tx.get(ref)).exists()) throw new Error("ocupada");
+        tx.set(ref, { dependencia, inicio: Timestamp.fromDate(cita), uid: null, solicitudId, creadoEn: serverTimestamp() });
+      });
+      return id;
+    } catch {
+      // Ocupada (o cita en el pasado): la siguiente ventanilla
+    }
+  }
+  return null;
+}
+
 export async function actualizarSolicitud(sol: Solicitud, cambios: Partial<Solicitud>, accion: string, autor: string) {
   await actualizar("solicitudes", demoSolicitudes, sol.id!, { ...cambios, actualizadoEn: new Date() });
+  // Rechazada: su turno queda libre para otro vecino
+  if (cambios.estado === "rechazada" && sol.citaId && firebaseListo && db) {
+    await deleteDoc(documento("citas", sol.citaId)).catch(() => {});
+  }
   await registrar(accion, `${sol.folio} · ${sol.tramite}`, "publico", autor);
 }
 
 export async function solicitudEnVentanilla(tr: Tramite, vecinoNombre: string, telefono: string, cita: Date | null, autor: string) {
   const folio = await siguienteFolio("tramites", "TRM", 3100);
+  const id = `v-${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+  // El turno se aparta antes: si ya está lleno, no se registra a medias
+  const citaId = cita ? await apartarCita(tr.dependencia, cita, id) : null;
+  if (cita && !citaId) throw new Error("Ese horario ya está lleno. Elige otro.");
   await crear("solicitudes", demoSolicitudes, {
     folio, tramiteId: tr.id!, tramite: tr.nombre, dependencia: tr.dependencia, uid: null, vecinoNombre, telefono,
     canal: "ventanilla", documentos: tr.requisitos.map((r) => ({ nombre: r, url: null, estado: "pendiente" })),
     estado: "recibida", pago: tr.costo ? { monto: tr.costo, metodo: "Ventanilla", estado: "pendiente" } : null,
-    cita, entrega: "oficina", notas: [], creadoEn: new Date(), actualizadoEn: new Date(),
-  });
+    cita, ...(citaId ? { citaId } : {}), entrega: "oficina", notas: [], creadoEn: new Date(), actualizadoEn: new Date(),
+  }, id);
   await registrar("Registró solicitud en ventanilla", `${folio} · ${tr.nombre}`, "publico", autor);
   return folio;
 }

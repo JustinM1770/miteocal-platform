@@ -108,6 +108,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Luminaria'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Luminaria'));
     await tester.scrollUntilVisible(
       find.text('Enviar reporte'),

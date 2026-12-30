@@ -26,6 +26,7 @@ import 'modelos/perfil.dart';
 import 'modelos/propuesta.dart';
 import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
+import 'modelos/tramite.dart';
 import 'repositorio.dart';
 import 'qboard.dart';
 
@@ -652,6 +653,247 @@ class RepositorioFirestore implements Repositorio {
     if (cambios > 0) await lote.commit().timeout(espera);
   }
 
+  // ── Trámites y citas ──
+
+  @override
+  Future<List<Tramite>> tramites() async {
+    // Las reglas solo dejan leer los activos: la consulta pide eso
+    final q = await _raiz
+        .collection('tramites')
+        .where('activo', isEqualTo: true)
+        .get()
+        .timeout(const Duration(seconds: 10));
+    return [for (final d in q.docs) ?Tramite.desdeMapa(d.id, d.data())]..sort(
+      (a, b) => a.dependencia.compareTo(b.dependencia) != 0
+          ? a.dependencia.compareTo(b.dependencia)
+          : a.nombre.compareTo(b.nombre),
+    );
+  }
+
+  @override
+  Future<Agenda> agendaDe(String dependencia) async {
+    try {
+      final q = await _raiz
+          .collection('agendas')
+          .where('dependencia', isEqualTo: dependencia)
+          .limit(1)
+          .get()
+          .timeout(const Duration(seconds: 8));
+      if (q.docs.isNotEmpty) return Agenda.desdeMapa(q.docs.first.data());
+    } catch (_) {
+      // Sin agenda guardada o sin red: el horario base del panel
+    }
+    return Agenda.base(dependencia);
+  }
+
+  /// Apartados de citas de un día (todas las dependencias: filtrar por
+  /// dependencia aquí evita pedir un índice compuesto).
+  Future<Set<String>> _apartados(DateTime dia) async {
+    await _uidDeSesion(); // las reglas piden sesión para verlos
+    final inicio = instanteMunicipio(dia.year, dia.month, dia.day, 0, 0);
+    final q = await _raiz
+        .collection('citas')
+        .where('inicio', isGreaterThanOrEqualTo: Timestamp.fromDate(inicio))
+        .where(
+          'inicio',
+          isLessThan: Timestamp.fromDate(inicio.add(const Duration(days: 1))),
+        )
+        .get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 10));
+    return {for (final d in q.docs) d.id};
+  }
+
+  @override
+  Future<Set<DateTime>> turnosOcupados(Agenda agenda, DateTime dia) async {
+    final tomados = await _apartados(dia);
+    return {
+      for (final t in agenda.turnos(dia))
+        if (List.generate(
+          agenda.ventanillas,
+          (v) => idCita(agenda.dependencia, t, v + 1),
+        ).every(tomados.contains))
+          t,
+    };
+  }
+
+  /// Documentos a Storage (privados: solo el vecino y el personal). Si
+  /// Storage aún no está encendido, el documento queda «pendiente» y lo
+  /// lleva en papel: nunca se mete la foto en el documento de Firestore,
+  /// que con varias fotos pasaría del límite de 1 MB.
+  Future<String?> _subirDocumento(
+    String uid,
+    String solicitudId,
+    int i,
+    List<int> jpeg,
+  ) async {
+    if (_sesionDePrueba || _sinSenal) return null;
+    try {
+      final ref = FirebaseStorage.instance.ref(
+        'municipios/$_id/solicitudes/$uid/$solicitudId/'
+        '$i-${DateTime.now().millisecondsSinceEpoch}.jpg',
+      );
+      await ref
+          .putData(
+            Uint8List.fromList(jpeg),
+            SettableMetadata(contentType: 'image/jpeg'),
+          )
+          .timeout(const Duration(seconds: 40));
+      return await ref.getDownloadURL();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static const _llaveUltimaSolicitud = 'ultima_solicitud_ms';
+
+  @override
+  Future<Solicitud> enviarSolicitud(NuevaSolicitud nueva, Perfil autor) async {
+    final t = nueva.tramite;
+    // Apartar una cita necesita al servidor en ese momento: en cola, dos
+    // vecinos podrían creer que tienen el mismo turno
+    if (_sinSenal) throw const SinSenalParaTramite();
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getInt(_llaveUltimaSolicitud) case final ms?) {
+      final falta =
+          esperaEntreReportes -
+          DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(ms));
+      if (falta > Duration.zero) throw EsperaParaReportar(falta);
+    }
+    final uid = await _uidDeSesion();
+    final ref = _raiz.collection('solicitudes').doc();
+    final documentos = <DocumentoSolicitud>[
+      for (final (i, r) in t.requisitos.indexed)
+        DocumentoSolicitud(
+          nombre: r,
+          url: i < nueva.fotos.length && nueva.fotos[i] != null
+              ? await _subirDocumento(uid, ref.id, i, nueva.fotos[i]!)
+              : null,
+        ),
+    ];
+    final folio = nuevoFolio('TRM');
+    final cita = nueva.cita;
+
+    Map<String, dynamic> datos(String? citaId) => {
+      'folio': folio,
+      'tramiteId': t.id,
+      'tramite': t.nombre,
+      'dependencia': t.dependencia,
+      'uid': uid,
+      'vecinoNombre': autor.nombre,
+      'telefono': autor.telefono,
+      'canal': 'app',
+      'documentos': [for (final d in documentos) d.aMapa()],
+      'estado': EstadoSolicitud.recibida.clave,
+      // El pago en línea llega con la pasarela; por ahora en ventanilla
+      'pago': t.costo > 0
+          ? {'monto': t.costo, 'metodo': 'Ventanilla', 'estado': 'pendiente'}
+          : null,
+      'cita': cita == null ? null : Timestamp.fromDate(cita),
+      'citaId': ?citaId,
+      'entrega': nueva.entrega.clave,
+      'notas': <Map<String, dynamic>>[],
+      'creadoEn': FieldValue.serverTimestamp(),
+      'actualizadoEn': FieldValue.serverTimestamp(),
+    };
+
+    WriteBatch lote(String? citaId) {
+      final b = _bd.batch()
+        ..set(_raiz.collection('limites').doc('${uid}_tramites'), {
+          'ultimo': FieldValue.serverTimestamp(),
+        })
+        ..set(ref, datos(citaId));
+      if (citaId != null) {
+        b.set(_raiz.collection('citas').doc(citaId), {
+          'dependencia': t.dependencia,
+          'inicio': Timestamp.fromDate(cita!),
+          'uid': uid,
+          'solicitudId': ref.id,
+          'creadoEn': FieldValue.serverTimestamp(),
+        });
+      }
+      return b;
+    }
+
+    const espera = Duration(seconds: 15);
+    if (cita == null) {
+      await lote(null).commit().timeout(espera);
+    } else {
+      // Se prueba ventanilla por ventanilla: si otro vecino apartó la misma
+      // en el camino, las reglas rechazan el lote (el apartado ya existe)
+      final agenda = await agendaDe(t.dependencia);
+      final tomados = await _apartados(relojMunicipio(cita));
+      final libres = [
+        for (var v = 1; v <= agenda.ventanillas; v++)
+          if (!tomados.contains(idCita(t.dependencia, cita, v)))
+            idCita(t.dependencia, cita, v),
+      ];
+      var apartada = false;
+      for (final id in libres) {
+        try {
+          await lote(id).commit().timeout(espera);
+          apartada = true;
+          break;
+        } on FirebaseException catch (e) {
+          if (!_negado(e)) rethrow;
+        }
+      }
+      if (!apartada) throw const CitaOcupada();
+    }
+    await prefs.setInt(
+      _llaveUltimaSolicitud,
+      DateTime.now().millisecondsSinceEpoch,
+    );
+    return Solicitud(
+      id: ref.id,
+      folio: folio,
+      tramiteId: t.id,
+      tramite: t.nombre,
+      dependencia: t.dependencia,
+      estado: EstadoSolicitud.recibida,
+      documentos: documentos,
+      creadoEn: DateTime.now(),
+      cita: cita,
+      costo: t.costo > 0 ? t.costo : null,
+      entrega: nueva.entrega,
+    );
+  }
+
+  @override
+  Stream<List<Solicitud>> misSolicitudes() => _delVecino(
+    (uid) => _raiz.collection('solicitudes').where('uid', isEqualTo: uid),
+    (q) =>
+        [for (final d in q.docs) Solicitud.desdeMapa(d.id, d.data())]
+          ..sort((a, b) => b.creadoEn.compareTo(a.creadoEn)),
+  );
+
+  @override
+  Future<void> corregirDocumentos(
+    Solicitud s,
+    Map<int, List<int>> fotos,
+  ) async {
+    if (_sinSenal) throw const SinSenalParaTramite();
+    final uid = await _uidDeSesion();
+    final documentos = [
+      for (final (i, d) in s.documentos.indexed)
+        if (fotos[i] case final foto?)
+          DocumentoSolicitud(
+            nombre: d.nombre,
+            url: await _subirDocumento(uid, s.id, i, foto),
+          )
+        else
+          d,
+    ];
+    await _raiz
+        .collection('solicitudes')
+        .doc(s.id)
+        .update({
+          'documentos': [for (final d in documentos) d.aMapa()],
+          'estado': EstadoSolicitud.recibida.clave,
+          'actualizadoEn': FieldValue.serverTimestamp(),
+        })
+        .timeout(const Duration(seconds: 15));
+  }
+
   @override
   Stream<List<Propuesta>> misPropuestas() => _delVecino(
     _propuestasDe,
@@ -829,6 +1071,17 @@ class RepositorioFirestore implements Repositorio {
     for (final d in propuestas.docs) {
       final p = Propuesta.desdeMapa(d.id, d.data());
       if (p != null) await quitarPropuesta(p);
+    }
+
+    final solicitudes = await _raiz
+        .collection('solicitudes')
+        .where('uid', isEqualTo: uid)
+        .get(const GetOptions(source: Source.server))
+        .timeout(espera);
+    for (final d in solicitudes.docs) {
+      await d.reference
+          .update({'vecinoNombre': 'Cuenta eliminada', 'telefono': ''})
+          .timeout(espera);
     }
 
     // El perfil de notificaciones (usuarios/{uid}): las reglas no dejan

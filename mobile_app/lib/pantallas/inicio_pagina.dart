@@ -767,7 +767,11 @@ class _ModulosState extends State<_Modulos> {
           if (t != null && t.enVivo) return ('Transmisión en vivo', true);
           final c = await repo.comunidadPaisana();
           return c == null ? null : ('${c.conectados} conectados', false);
-        case Modulo.agua || Modulo.basura || Modulo.cierres || Modulo.escuelas:
+        case Modulo.agua ||
+            Modulo.basura ||
+            Modulo.cierres ||
+            Modulo.escuelas ||
+            Modulo.tramites:
           return null; // tienen su propio lugar en Inicio
       }
     } catch (_) {
@@ -911,6 +915,7 @@ Color _colorDe(Modulo m) => switch (m) {
   Modulo.escuelas => Colores.marcaCarmin,
   Modulo.feria => Colores.marcaRojo,
   Modulo.paisanos => Colores.marcaLima,
+  Modulo.tramites => Colores.marcaCarmin,
 };
 
 String _coloniaCorta(Colonia c) => c.nombre.replaceFirst('Teocaltiche ', '');

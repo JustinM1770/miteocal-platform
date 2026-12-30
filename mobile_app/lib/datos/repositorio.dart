@@ -13,6 +13,7 @@ import 'modelos/perfil.dart';
 import 'modelos/propuesta.dart';
 import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
+import 'modelos/tramite.dart';
 
 /// Cual municipio atiende este build. Es el unico valor de arranque que la
 /// app conoce; todo lo demas —nombre, colores, modulos— sale de los datos.
@@ -34,6 +35,11 @@ class EsperaParaReportar implements Exception {
 
   @override
   String toString() => 'EsperaParaReportar(${falta.inSeconds}s)';
+}
+
+/// Iniciar un trámite (documentos y cita) necesita señal en ese momento.
+class SinSenalParaTramite implements Exception {
+  const SinSenalParaTramite();
 }
 
 /// Votar en un certamen pide el número verificado por SMS (las reglas lo
@@ -187,6 +193,26 @@ abstract class Repositorio {
   /// «Mándale a tu familia»: lo que los negocios del pueblo venden para
   /// entregar a la familia del paisano. El pago es simulado.
   Future<List<Regalo>> regalos();
+
+  // ── 17 · Trámites y citas (los da de alta el panel)
+  Future<List<Tramite>> tramites();
+
+  /// Horario de citas de la dependencia; el base si el panel no guardó uno.
+  Future<Agenda> agendaDe(String dependencia);
+
+  /// Turnos de ese día que ya tienen todas sus ventanillas apartadas.
+  Future<Set<DateTime>> turnosOcupados(Agenda agenda, DateTime dia);
+
+  /// Sube los documentos, aparta la cita (si la hay) y crea la solicitud.
+  /// Lanza [CitaOcupada] si otro vecino tomó ese turno en el camino.
+  Future<Solicitud> enviarSolicitud(NuevaSolicitud nueva, Perfil autor);
+
+  /// Las solicitudes del vecino, de la más nueva a la más vieja.
+  Stream<List<Solicitud>> misSolicitudes();
+
+  /// Cuando el municipio pide corregir: sube de nuevo los documentos
+  /// rechazados ([fotos] por índice) y la regresa a «recibida».
+  Future<void> corregirDocumentos(Solicitud s, Map<int, List<int>> fotos);
 
   // ── 13 · Agua (detalle del dia y cortes)
   /// Qué ha pasado hoy con el agua de esa colonia (su pozo o todo el municipio).

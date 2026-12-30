@@ -186,12 +186,18 @@ service cloud.firestore {
         return getAfter(/databases/$(database)/documents/municipios/$(mid)/limites/$(request.auth.uid)).data.ultimo == request.time;
       }
 
+      // limites/{uid} para reportes y limites/{uid}_tramites para trámites
+      function esSuLimite(id) {
+        return autenticado()
+            && (id == request.auth.uid || id == request.auth.uid + '_tramites');
+      }
+
       match /limites/{uid} {
-        allow read:   if autenticado() && request.auth.uid == uid;
-        allow create: if autenticado() && request.auth.uid == uid
+        allow read:   if esSuLimite(uid);
+        allow create: if esSuLimite(uid)
                       && request.resource.data.keys().hasOnly(['ultimo'])
                       && request.resource.data.ultimo == request.time;
-        allow update: if autenticado() && request.auth.uid == uid
+        allow update: if esSuLimite(uid)
                       && request.resource.data.keys().hasOnly(['ultimo'])
                       && request.resource.data.ultimo == request.time
                       && resource.data.ultimo < request.time - duration.value(1, 'm');
@@ -441,9 +447,51 @@ service cloud.firestore {
         allow delete:         if false;
       }
 
+      // ── Apartados de cita ──
+      // Uno por ventanilla y hora (id = dependencia_AAAAMMDDHHMM_ventanilla):
+      // si dos vecinos eligen el mismo turno, el segundo choca con el
+      // primero. Sin datos personales: la app los lee para saber qué está
+      // libre. El del vecino nace en el mismo lote que su solicitud, así
+      // nadie aparta turnos sin pedir un trámite.
+      match /citas/{id} {
+        allow read:   if autenticado();
+        allow create: if request.resource.data.keys().hasOnly(['dependencia', 'inicio', 'uid', 'solicitudId', 'creadoEn'])
+                      && request.resource.data.inicio is timestamp
+                      && request.resource.data.inicio > request.time
+                      && request.resource.data.creadoEn == request.time
+                      && (esFuncionario(mid)
+                          || (puedeReportarEn(mid)
+                              && request.resource.data.uid == request.auth.uid
+                              && getAfter(/databases/$(database)/documents/municipios/$(mid)/solicitudes/$(request.resource.data.solicitudId)).data.citaId == id));
+        // El personal libera el turno si la solicitud se rechaza o cambia
+        allow delete: if esFuncionario(mid);
+        allow update: if false;
+      }
+
+      function solicitudValida(d) {
+        return d.keys().hasOnly(['folio', 'tramiteId', 'tramite', 'dependencia', 'uid',
+                                 'vecinoNombre', 'telefono', 'canal', 'documentos',
+                                 'estado', 'pago', 'cita', 'citaId', 'entrega',
+                                 'notas', 'creadoEn', 'actualizadoEn'])
+            && d.canal == 'app'
+            && d.estado == 'recibida'
+            && d.documentos is list && d.documentos.size() <= 20
+            && d.notas is list && d.notas.size() == 0
+            // El vecino no se marca pagado: eso lo hace la pasarela o la ventanilla
+            && (d.pago == null || d.pago.estado == 'pendiente')
+            && d.entrega in ['oficina', 'familiar', 'paqueteria']
+            && d.creadoEn == request.time
+            && exists(/databases/$(database)/documents/municipios/$(mid)/tramites/$(d.tramiteId))
+            && getAfter(/databases/$(database)/documents/municipios/$(mid)/limites/$(request.auth.uid + '_tramites')).data.ultimo == request.time
+            && (d.cita == null
+                || (d.cita is timestamp && d.cita > request.time
+                    && getAfter(/databases/$(database)/documents/municipios/$(mid)/citas/$(d.citaId)).data.uid == request.auth.uid
+                    && getAfter(/databases/$(database)/documents/municipios/$(mid)/citas/$(d.citaId)).data.inicio == d.cita));
+      }
+
       match /solicitudes/{id} {
         allow create: if puedeReportarEn(mid) && esDuenoDe(request.resource.data)
-                      && request.resource.data.estado == 'recibida';
+                      && solicitudValida(request.resource.data);
         allow create: if esFuncionario(mid) && request.resource.data.canal == 'ventanilla';
         allow read:   if esFuncionario(mid) || (puedeReportarEn(mid) && esDuenoDe(resource.data));
         allow update: if esFuncionario(mid)
@@ -453,6 +501,11 @@ service cloud.firestore {
                       && resource.data.estado == 'falta_documento'
                       && request.resource.data.estado == 'recibida'
                       && soloCambia(['documentos', 'estado', 'actualizadoEn']);
+        // Al eliminar su cuenta vacía su nombre y teléfono
+        allow update: if puedeReportarEn(mid) && esDuenoDe(resource.data)
+                      && soloCambia(['vecinoNombre', 'telefono'])
+                      && request.resource.data.vecinoNombre == 'Cuenta eliminada'
+                      && request.resource.data.telefono == '';
         allow delete: if false;
       }
     }

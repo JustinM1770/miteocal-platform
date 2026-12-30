@@ -18,6 +18,7 @@ import 'modelos/perfil.dart';
 import 'modelos/propuesta.dart';
 import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
+import 'modelos/tramite.dart';
 import 'repositorio.dart';
 import 'catalogo_tiendas.dart';
 import 'qboard.dart';
@@ -92,6 +93,165 @@ class RepositorioDemo implements Repositorio {
     yield* _cambioReportes.stream.map((_) => todos());
   }
 
+  // ── Trámites (catálogo sugerido del panel, en memoria)
+  static const tramitesDeEjemplo = [
+    Tramite(
+      id: 'tr1',
+      dependencia: 'Registro Civil',
+      nombre: 'Copia certificada de acta de nacimiento',
+      descripcion: 'Copia de un nacimiento registrado en este municipio.',
+      requisitos: ['INE de quien solicita', 'CURP de la persona registrada'],
+      costo: 160,
+      modalidad: Modalidad.mixta,
+      dias: 2,
+      paraPaisanos: true,
+    ),
+    Tramite(
+      id: 'tr2',
+      dependencia: 'Registro Civil',
+      nombre: 'Matrimonio civil',
+      descripcion: 'Celebración del matrimonio en oficina o a domicilio.',
+      requisitos: [
+        'Actas de nacimiento de ambos',
+        'INE de ambos',
+        'INE de 2 testigos por contrayente',
+        'Certificado médico prenupcial',
+      ],
+      costo: 850,
+      modalidad: Modalidad.cita,
+      dias: 10,
+    ),
+    Tramite(
+      id: 'tr3',
+      dependencia: 'Secretaría General',
+      nombre: 'Constancia de residencia',
+      descripcion: 'Para trámites escolares, laborales o migratorios.',
+      requisitos: ['INE', 'Comprobante de domicilio reciente'],
+      costo: 120,
+      modalidad: Modalidad.mixta,
+      dias: 1,
+    ),
+    Tramite(
+      id: 'tr4',
+      dependencia: 'DIF',
+      nombre: 'Consulta psicológica',
+      descripcion: 'Atención psicológica individual y familiar.',
+      requisitos: ['CURP', 'INE del tutor si es menor'],
+      costo: 0,
+      modalidad: Modalidad.cita,
+      dias: 2,
+    ),
+    Tramite(
+      id: 'tr5',
+      dependencia: 'Catastro',
+      nombre: 'Constancia de no adeudo predial',
+      descripcion: 'Para escrituración o venta de inmueble.',
+      requisitos: ['Número de cuenta predial', 'INE del propietario'],
+      costo: 180,
+      modalidad: Modalidad.enLinea,
+      dias: 1,
+      paraPaisanos: true,
+    ),
+  ];
+
+  final solicitudes = <Solicitud>[];
+  final _cambioSolicitudes = StreamController<void>.broadcast();
+  final _citasApartadas = <String>{};
+
+  @override
+  Future<List<Tramite>> tramites() => _tras(tramitesDeEjemplo);
+
+  @override
+  Future<Agenda> agendaDe(String dependencia) =>
+      _tras(Agenda.base(dependencia));
+
+  @override
+  Future<Set<DateTime>> turnosOcupados(Agenda agenda, DateTime dia) async {
+    await Future.delayed(latencia);
+    return {
+      for (final t in agenda.turnos(dia))
+        if (List.generate(
+          agenda.ventanillas,
+          (v) => idCita(agenda.dependencia, t, v + 1),
+        ).every(_citasApartadas.contains))
+          t,
+    };
+  }
+
+  @override
+  Future<Solicitud> enviarSolicitud(NuevaSolicitud nueva, Perfil autor) async {
+    await Future.delayed(latencia * 3);
+    final t = nueva.tramite;
+    if (nueva.cita case final c?) {
+      final agenda = Agenda.base(t.dependencia);
+      final libre = [
+        for (var v = 1; v <= agenda.ventanillas; v++)
+          idCita(t.dependencia, c, v),
+      ].where((id) => !_citasApartadas.contains(id)).firstOrNull;
+      if (libre == null) throw const CitaOcupada();
+      _citasApartadas.add(libre);
+    }
+    final s = Solicitud(
+      id: 'sol-${DateTime.now().microsecondsSinceEpoch}',
+      folio: nuevoFolio('TRM'),
+      tramiteId: t.id,
+      tramite: t.nombre,
+      dependencia: t.dependencia,
+      estado: EstadoSolicitud.recibida,
+      documentos: [
+        for (final (i, r) in t.requisitos.indexed)
+          DocumentoSolicitud(
+            nombre: r,
+            url: i < nueva.fotos.length && nueva.fotos[i] != null
+                ? 'demo'
+                : null,
+          ),
+      ],
+      creadoEn: DateTime.now(),
+      cita: nueva.cita,
+      costo: t.costo > 0 ? t.costo : null,
+      entrega: nueva.entrega,
+    );
+    solicitudes.insert(0, s);
+    _cambioSolicitudes.add(null);
+    return s;
+  }
+
+  @override
+  Stream<List<Solicitud>> misSolicitudes() async* {
+    yield [...solicitudes];
+    yield* _cambioSolicitudes.stream.map((_) => [...solicitudes]);
+  }
+
+  @override
+  Future<void> corregirDocumentos(
+    Solicitud s,
+    Map<int, List<int>> fotos,
+  ) async {
+    await Future.delayed(latencia * 2);
+    final i = solicitudes.indexWhere((x) => x.id == s.id);
+    if (i < 0) return;
+    solicitudes[i] = Solicitud(
+      id: s.id,
+      folio: s.folio,
+      tramiteId: s.tramiteId,
+      tramite: s.tramite,
+      dependencia: s.dependencia,
+      estado: EstadoSolicitud.recibida,
+      documentos: [
+        for (final (k, d) in s.documentos.indexed)
+          fotos.containsKey(k)
+              ? DocumentoSolicitud(nombre: d.nombre, url: 'demo')
+              : d,
+      ],
+      creadoEn: s.creadoEn,
+      cita: s.cita,
+      costo: s.costo,
+      entrega: s.entrega,
+    );
+    _cambioSolicitudes.add(null);
+  }
+
   @override
   Future<void> cerrarSesion() async {}
 
@@ -102,6 +262,8 @@ class RepositorioDemo implements Repositorio {
   Future<void> borrarMisDatos() async {
     await Future.delayed(latencia * 3);
     reportes.clear();
+    solicitudes.clear();
+    _cambioSolicitudes.add(null);
     pases.clear();
     _reportesEjemplo = const [];
     _cambioReportes.add(null);
@@ -237,6 +399,7 @@ class RepositorioDemo implements Repositorio {
       'escuelas': true,
       'paisanos': true,
       'comercio': true,
+      'tramites': true,
     },
     // Paleta del logo de la administración 2024–2027
     tema: TemaMunicipio(
