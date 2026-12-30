@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import ModalConfirmar from "@/components/ModalConfirmar";
 import CompartirRedes from "@/components/CompartirRedes";
+import PatronesAgua from "@/components/PatronesAgua";
 import { ETIQUETA_ESTADO, MENSAJES_RAPIDOS, aguaDeHoy, publicar, type DetalleAgua, type Estado } from "@/lib/datos";
 import { alcanceDe, colonias, coloniasDeZona, textoAlcance, zonas } from "@/lib/config";
 
@@ -30,7 +31,7 @@ export default function PublicarAgua() {
   const [confirmando, setConfirmando] = useState(false);
   const [guardado, setGuardado] = useState(false);
 
-  // Se parte de lo que la app ya muestra hoy, para no borrar el horario por accidente
+  // Se parte de lo que la app ya muestra hoy, para no borrar los detalles por accidente
   useEffect(() => {
     aguaDeHoy().then((a) => a && setDetalle((d) => ({
       horario: a.horario ?? d.horario, presion: typeof a.presion === "number" ? a.presion : d.presion,
@@ -80,6 +81,7 @@ export default function PublicarAgua() {
     <>
       <div className="row">
         <div className="col grow" style={{ gap: 18 }}>
+          <PatronesAgua />
           <div className="card col" style={{ gap: 20 }}>
             <h3 className="h3">Datos de la publicación</h3>
 
@@ -101,7 +103,7 @@ export default function PublicarAgua() {
                   {zonas().map((z) => (
                     <optgroup key={z} label={z}>
                       {coloniasDeZona(z).map((c) => (
-                        <option key={c.id} value={c.nombre}>{c.nombre}{c.horario ? ` · ${c.horario}` : ""}</option>
+                        <option key={c.id} value={c.nombre}>{c.nombre}{c.pozo ? ` · pozo ${c.pozo}` : ""}</option>
                       ))}
                     </optgroup>
                   ))}
@@ -164,8 +166,6 @@ export default function PublicarAgua() {
                 <span className="muted" style={{ fontSize: 12 }}>Aparecen en la tarjeta de agua de la app. Ya vienen con lo publicado hoy.</span>
               </div>
               <div className="row" style={{ gap: 12 }}>
-                <div className="field grow"><label className="section-label">HORARIO DE HOY</label>
-                  <input className="input" value={detalle.horario} onChange={(e) => setDetalle({ ...detalle, horario: e.target.value })} placeholder="6:00 – 14:00 hrs" /></div>
                 <div className="field" style={{ width: 140 }}><label className="section-label">PRESIÓN (BAR)</label>
                   <input className="input" type="number" min={0} step={0.1} value={detalle.presion ?? ""} onChange={(e) => setDetalle({ ...detalle, presion: e.target.value === "" ? null : Math.max(0, +e.target.value) })} /></div>
               </div>
@@ -252,7 +252,6 @@ export default function PublicarAgua() {
             </span>
             {!deColonia && (
               <div className="grid2" style={{ paddingTop: 4 }}>
-                <div className="acard flat"><span className="s">Horario</span><span className="t" style={{ fontSize: 13 }}>{detalle.horario || "—"}</span></div>
                 <div className="acard flat"><span className="s">Presión</span><span className="t" style={{ fontSize: 13 }}>{detalle.presion !== null ? `${detalle.presion} bar` : "—"}</span></div>
                 <div className="acard flat"><span className="s">Calidad</span><span className="t" style={{ fontSize: 13 }}>{detalle.calidad}</span></div>
                 <div className="acard flat"><span className="s">Cobertura</span><span className="t" style={{ fontSize: 13 }}>{detalle.cobertura}</span></div>

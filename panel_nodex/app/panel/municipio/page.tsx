@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { useAuth } from "@/lib/auth";
+import { esAdmin, useAuth } from "@/lib/auth";
 import { Pestanas } from "@/components/graficas";
 import { registrar } from "@/lib/datos";
-import { cambiarModulo, cfg, guardarConfig, type Catalogos, type Feria, type Modulo } from "@/lib/config";
+import { CATEGORIAS_EN_VEDA, cambiarModulo, cfg, guardarConfig, type Catalogos, type Feria, type Modulo, type Veda } from "@/lib/config";
 import { firebaseListo } from "@/lib/firebase";
 
-type Vista = "feria" | "catalogos" | "modulos";
+type Vista = "feria" | "catalogos" | "modulos" | "veda";
 
 const NOMBRE_MODULO: Record<Modulo, string> = {
   agua: "Agua", basura: "Basura", reportes: "Reportes", comercio: "Comercio", noticias: "Noticias",
@@ -27,10 +27,12 @@ export default function Municipio() {
         { id: "feria", nombre: "Feria" },
         { id: "catalogos", nombre: "Catálogos" },
         { id: "modulos", nombre: "Módulos" },
+        { id: "veda", nombre: "Veda electoral" },
       ]} />
       {vista === "feria" && <EditorFeria />}
       {vista === "catalogos" && <EditorCatalogos />}
       {vista === "modulos" && <VerModulos />}
+      {vista === "veda" && <EditorVeda />}
     </>
   );
 }
@@ -154,6 +156,75 @@ function VerModulos() {
         );
       })}
       <span className="muted" style={{ fontSize: 12 }}>El cambio queda en la bitácora. Recarga el panel para ver el menú actualizado.</span>
+    </div>
+  );
+}
+
+/** Veda electoral. La ley (art. 41 constitucional y la ley electoral de
+ *  Jalisco) suspende la propaganda gubernamental durante las campañas; solo
+ *  quedan los avisos de salud, educación y protección civil. Las reglas de
+ *  Firestore hacen cumplir lo mismo que aquí se explica. */
+function EditorVeda() {
+  const { sesion } = useAuth();
+  const admin = esAdmin(sesion);
+  const [v, setV] = useState<Veda>(() => ({ ...cfg().veda }));
+  const [borrador, setBorrador] = useState<Veda>(() => ({ ...cfg().veda }));
+  const [estado, setEstado] = useState<"" | "guardando" | "error">("");
+  const hoy = new Date().toLocaleDateString("en-CA");
+  const vencida = v.activa && v.hasta && v.hasta < hoy;
+
+  async function guardar(nueva: Veda) {
+    setEstado("guardando");
+    try {
+      await guardarConfig("veda", nueva);
+      await registrar(nueva.activa ? "Activó la veda electoral" : "Terminó la veda electoral",
+        nueva.activa ? `${nueva.motivo}${nueva.desde ? ` · ${nueva.desde} a ${nueva.hasta}` : ""}` : "publicaciones normales", "interno", sesion!.nombre);
+      setV(nueva); setBorrador(nueva); setEstado("");
+    } catch { setEstado("error"); }
+  }
+
+  return (
+    <div className="card col" style={{ gap: 14, maxWidth: 720 }}>
+      <div className="banner" style={{ background: v.activa ? "var(--danger-soft)" : "var(--subtle)" }}>
+        <div className="col" style={{ gap: 2 }}>
+          <strong style={{ color: v.activa ? "var(--danger)" : undefined }}>
+            {v.activa ? `Veda activa${v.motivo ? ` · ${v.motivo}` : ""}` : "Sin veda: publicaciones normales"}
+          </strong>
+          {v.activa && v.desde && <span className="muted" style={{ fontSize: 12 }}>Del {v.desde} al {v.hasta || "sin fecha de fin"}.</span>}
+          {vencida && <span style={{ color: "var(--danger)", fontSize: 12 }}>La fecha de fin ya pasó. La veda sigue activa hasta que la termines aquí.</span>}
+        </div>
+      </div>
+
+      <div className="col" style={{ gap: 6, fontSize: 13 }}>
+        <strong>Mientras esté activa</strong>
+        <span>• Noticias: solo {CATEGORIAS_EN_VEDA.join(" y ")} (protección civil). Obras, Cultura y Gobierno no se publican, y la app oculta las que ya estaban.</span>
+        <span>• Encuestas: la app no las muestra y nadie puede votar ni abrir una nueva.</span>
+        <span>• Vecinos: el CRM no exporta datos. Los datos de los vecinos nunca se usan para campañas.</span>
+        <span>• Siguen igual: agua, basura, cierres, escuelas, reportes, trámites y emergencias. Son servicios, no propaganda.</span>
+      </div>
+
+      {!admin && <span className="muted" style={{ fontSize: 12 }}>Solo un administrador puede activar o terminar la veda.</span>}
+      {admin && !v.activa && (
+        <>
+          <div className="field"><label className="section-label">MOTIVO</label>
+            <input className="input" value={borrador.motivo} onChange={(e) => setBorrador({ ...borrador, motivo: e.target.value })} placeholder="Proceso electoral 2027" /></div>
+          <div className="row" style={{ gap: 12 }}>
+            <div className="field grow"><label className="section-label">DESDE</label><input className="input" type="date" value={borrador.desde} onChange={(e) => setBorrador({ ...borrador, desde: e.target.value })} /></div>
+            <div className="field grow"><label className="section-label">HASTA</label><input className="input" type="date" min={borrador.desde || undefined} value={borrador.hasta} onChange={(e) => setBorrador({ ...borrador, hasta: e.target.value })} /></div>
+          </div>
+          <span className="muted" style={{ fontSize: 12 }}>Las fechas son de referencia: la veda empieza al activarla y termina cuando la terminas aquí. Confirma las fechas oficiales con el IEPC Jalisco.</span>
+        </>
+      )}
+      {estado === "error" && <span style={{ color: "var(--danger)", fontSize: 13 }}>No se pudo guardar. Revisa tu conexión o tus permisos.</span>}
+      {admin && (
+        <div className="row" style={{ justifyContent: "flex-end" }}>
+          {v.activa
+            ? <button className="btn ghost" type="button" disabled={estado === "guardando"} onClick={() => guardar({ ...v, activa: false })}>Terminar la veda</button>
+            : <button className="btn primary" type="button" style={{ background: "var(--danger)" }}
+                disabled={estado === "guardando" || !borrador.motivo.trim() || Boolean(borrador.desde && borrador.hasta && borrador.hasta < borrador.desde)}
+                onClick={() => guardar({ ...borrador, activa: true, motivo: borrador.motivo.trim() })}>Activar la veda</button>}
+        </div>
+      )}
     </div>
   );
 }

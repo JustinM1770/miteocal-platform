@@ -80,6 +80,13 @@ export default function Escritorio() {
         </div>
       )}
 
+      {cfg().veda.activa && (
+        <div className="banner" style={{ background: "var(--danger-soft)" }}>
+          <span><strong style={{ color: "var(--danger)" }}>Veda electoral</strong> <span className="muted">· {cfg().veda.motivo || "activa"}. Solo noticias de salud y protección civil; sin encuestas ni exportar vecinos.</span></span>
+          <button className="btn ghost" type="button" onClick={() => router.push("/panel/municipio")}>Ver</button>
+        </div>
+      )}
+
       {cfg().leySeca.activa && (
         <div className="banner" style={{ background: "var(--danger-soft)" }}>
           <span><strong style={{ color: "var(--danger)" }}>Ley seca activa</strong> <span className="muted">· {cfg().leySeca.motivo}. La app oculta la venta de alcohol.</span></span>

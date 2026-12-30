@@ -66,10 +66,9 @@ export const ESQUEMAS: EsquemaCSV[] = [
       { clave: "tipo", etiqueta: "Tipo", opciones: ["Barrio tradicional", "Colonia", "Fraccionamiento", "Localidad"] },
       { clave: "lat", etiqueta: "Latitud", tipo: "numero" },
       { clave: "lng", etiqueta: "Longitud", tipo: "numero" },
-      { clave: "horario", etiqueta: "Horario de agua" },
       { clave: "pozo", etiqueta: "Pozo" },
     ],
-    ejemplo: "nombre,zona,tipo,lat,lng,horario,pozo\nEl Nejayote,Centro y zonas tradicionales,Barrio tradicional,21.4301,-102.5790,6:00 a 14:00,El Salitre",
+    ejemplo: "nombre,zona,tipo,lat,lng,pozo\nEl Nejayote,Centro y zonas tradicionales,Barrio tradicional,21.4301,-102.5790,El Salitre",
     idDeFila: (f) => aSlug(String(f.nombre)),
   },
   {

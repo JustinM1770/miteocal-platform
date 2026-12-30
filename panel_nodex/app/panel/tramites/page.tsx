@@ -96,20 +96,33 @@ function Detalle({ sol, onCerrar, onCambio }: { sol: Solicitud; onCerrar: () => 
   const { sesion } = useAuth();
   const [mensaje, setMensaje] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const rechazados = sol.documentos.filter((d) => d.estado === "rechazado").length;
   const pendientes = sol.documentos.filter((d) => d.estado === "pendiente").length;
 
   async function aplicar(cambios: Partial<Solicitud>, accion: string, nota?: string) {
-    setGuardando(true);
+    setGuardando(true); setError(null);
     const notas = nota ? [...sol.notas, { texto: nota, autor: sesion!.nombre, fecha: new Date(), publica: true }] : sol.notas;
-    await actualizarSolicitud(sol, { ...cambios, notas }, accion, sesion!.nombre);
+    try {
+      await actualizarSolicitud(sol, { ...cambios, notas }, accion, sesion!.nombre);
+    } catch {
+      setError("No se pudo guardar. Revisa tu conexión o tus permisos.");
+      setGuardando(false);
+      return;
+    }
     setMensaje("");
     setGuardando(false);
     await onCambio({ ...sol, ...cambios, notas });
   }
 
   function documento(i: number, estado: "aceptado" | "rechazado") {
-    const documentos = sol.documentos.map((d, k) => (k === i ? { ...d, estado, motivo: estado === "rechazado" ? mensaje || "No se puede leer" : undefined } : d));
+    // Firestore no acepta `undefined`: al aceptar, el motivo se quita del todo
+    const documentos = sol.documentos.map((d, k) => {
+      if (k !== i) return d;
+      const { motivo: _anterior, ...resto } = d;
+      void _anterior;
+      return estado === "rechazado" ? { ...resto, estado, motivo: mensaje || "No se puede leer" } : { ...resto, estado };
+    });
     return aplicar({ documentos }, estado === "aceptado" ? "Aceptó documento" : "Rechazó documento");
   }
 
@@ -123,6 +136,7 @@ function Detalle({ sol, onCerrar, onCambio }: { sol: Solicitud; onCerrar: () => 
         <strong style={{ fontSize: 18 }}>{sol.tramite}</strong>
         <span className="muted" style={{ fontSize: 13 }}>{sol.dependencia} · {sol.vecinoNombre} · {sol.telefono}</span>
         <span className={`tag ${ESTADOS[sol.estado].color}`}>{ESTADOS[sol.estado].nombre}</span>
+        {error && <span style={{ color: "var(--danger)", fontSize: 13 }}>{error}</span>}
       </div>
 
       <div className="grid2">

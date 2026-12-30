@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth";
 import Modal from "@/components/Modal";
 import { Barras, Kpi, Pestanas } from "@/components/graficas";
 import { enviarAviso, haceTexto, registrar, type Segmento } from "@/lib/datos";
-import { alcanceDe, cfg, colonias, coloniasDeZona, zonas } from "@/lib/config";
+import { alcanceDe, cfg, colonias, coloniasDeZona, enVeda, zonas } from "@/lib/config";
 import { f, pesos } from "@/lib/almacen";
 import {
   calificacionDe, contarVecinos, listarCalificaciones, paginaVecinos, responderCalificacion,
@@ -101,6 +101,7 @@ function Vecinos() {
   };
 
   async function exportar() {
+    if (enVeda()) return; // en veda los datos de los vecinos no salen del sistema
     const filas = [["Nombre", "Teléfono", "Colonia", "Tipo", "Origen", "Plataforma", "Registro", "Última vez", "Calificación", "Boletos", "Gasto boletos"]];
     for (const v of visibles) {
       filas.push([v.nombre, v.telefono, v.colonia, v.tipo, v.origen ?? "", v.plataforma,
@@ -146,8 +147,10 @@ function Vecinos() {
             <select className="select" style={{ width: 170 }} value={calif} aria-label="Calificación" onChange={(e) => setCalif(e.target.value)}>
               <option value="">Cualquier calificación</option><option value="alta">4 – 5 estrellas</option><option value="baja">1 – 2 estrellas</option><option value="sin">Sin calificar</option>
             </select>
-            <button className="btn ghost" type="button" onClick={exportar} disabled={!visibles.length}>Exportar {visibles.length}</button>
-            <button className="btn primary" type="button" onClick={() => setAvisando(true)}>Avisar a este grupo</button>
+            <button className="btn ghost" type="button" onClick={exportar} disabled={!visibles.length || enVeda()}
+              title={enVeda() ? "En veda electoral no se exportan datos de vecinos" : undefined}>Exportar {visibles.length}</button>
+            <button className="btn primary" type="button" onClick={() => setAvisando(true)} disabled={enVeda()}
+              title={enVeda() ? "En veda electoral no se mandan avisos segmentados; los de protección civil salen desde Publicar" : undefined}>Avisar a este grupo</button>
           </div>
           <table className="tabla">
             <thead><tr><th>VECINO</th><th>COLONIA</th><th>TIPO</th><th>REGISTRO</th><th>ÚLTIMA VEZ</th><th>CALIFICÓ</th><th className="num">BOLETOS</th></tr></thead>

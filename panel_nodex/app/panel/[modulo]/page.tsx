@@ -8,7 +8,7 @@ import VistaApp, { type Item } from "@/components/VistaApp";
 import TramoMapa from "@/components/TramoMapa";
 import SubirImagen from "@/components/SubirImagen";
 import { moduloPorSlug, opcionesDe, type Campo } from "@/lib/modulos";
-import { alcanceDe, coloniasDeZona, textoAlcance, zonas } from "@/lib/config";
+import { CATEGORIAS_EN_VEDA, alcanceDe, categoriaPermitida, coloniasDeZona, enVeda, textoAlcance, zonas } from "@/lib/config";
 import { f } from "@/lib/almacen";
 import {
   haceTexto, publicacionesDeTipo, publicar, yaPublicada, type Publicacion,
@@ -70,7 +70,10 @@ export default function PaginaModulo() {
   const resumen = mod.resumen?.(datos) ?? "";
 
   const faltan = mod.campos.filter((c) => !c.opcional && !(valores[c.clave] ?? "").trim());
-  const listo = faltan.length === 0 && (!programar || Boolean(cuando));
+  // Veda electoral: las noticias de obras, cultura o gobierno no salen (las reglas también lo frenan)
+  const vedaNoticias = mod.tipo === "noticia" && enVeda();
+  const frenadaPorVeda = vedaNoticias && Boolean(valores.categoria) && !categoriaPermitida(valores.categoria);
+  const listo = faltan.length === 0 && (!programar || Boolean(cuando)) && !frenadaPorVeda;
 
   function poner(clave: string, v: string) {
     setValores((s) => ({ ...s, [clave]: v }));
@@ -78,15 +81,24 @@ export default function PaginaModulo() {
 
   async function guardar(conAviso: boolean) {
     const sale = programadoPara ?? new Date();
-    await publicar({
-      tipo: mod!.tipo, canal: mod!.canal, colonia, estado: null,
-      titulo, mensaje, horaEstimada: null,
-      publicarEn: sale,
-      caducaEn: mod!.caducaHoras ? new Date(+sale + mod!.caducaHoras * 3600_000) : null,
-      notificar: publico && conAviso, alcance: publico ? alcance : null,
-      autorNombre: sesion!.nombre, autorUid: sesion!.uid,
-      datos,
-    }, { accion: `Publicó en ${mod!.nombre}` });
+    try {
+      await publicar({
+        tipo: mod!.tipo, canal: mod!.canal, colonia, estado: null,
+        titulo, mensaje, horaEstimada: null,
+        publicarEn: sale,
+        caducaEn: mod!.caducaHoras ? new Date(+sale + mod!.caducaHoras * 3600_000) : null,
+        notificar: publico && conAviso, alcance: publico ? alcance : null,
+        autorNombre: sesion!.nombre, autorUid: sesion!.uid,
+        datos,
+      }, { accion: `Publicó en ${mod!.nombre}` });
+    } catch (e) {
+      setConfirmando(false);
+      const negado = (e as { code?: string }).code === "permission-denied";
+      setAviso(negado && mod!.tipo === "noticia"
+        ? "No se publicó: hay veda electoral y solo se permiten noticias de salud y protección civil. Recarga el panel."
+        : negado ? "No se publicó: no tienes permiso para publicar aquí." : "No se publicó. Revisa tu conexión e inténtalo de nuevo.");
+      return;
+    }
     setConfirmando(false);
     setValores({});
     setProgramar(false); setCuando("");
@@ -110,6 +122,12 @@ export default function PaginaModulo() {
               <h3 className="h3">{mod.nombre}</h3>
               <span className="muted" style={{ fontSize: 13 }}>{mod.descripcion}</span>
             </div>
+            {vedaNoticias && (
+              <div className="banner" style={{ background: "var(--danger-soft)" }}>
+                <span><strong style={{ color: "var(--danger)" }}>Veda electoral.</strong>{" "}
+                  <span className="muted">Solo se publican noticias de {CATEGORIAS_EN_VEDA.join(" y ")} (protección civil).</span></span>
+              </div>
+            )}
             {mod.campos.map((c) => (
               <CampoForm key={c.clave} campo={c} valor={valores[c.clave] ?? ""} onCambio={(v) => poner(c.clave, v)} />
             ))}
@@ -165,6 +183,11 @@ export default function PaginaModulo() {
           </div>
 
           <div className="row" style={{ justifyContent: "flex-end", alignItems: "center", gap: 10 }}>
+            {frenadaPorVeda && (
+              <span className="grow" style={{ fontSize: 12, color: "var(--danger)" }}>
+                En veda no se publican noticias de {valores.categoria}.
+              </span>
+            )}
             {!listo && faltan.length > 0 && (
               <span className="muted grow" style={{ fontSize: 12 }}>
                 Falta: {faltan.map((c) => c.etiqueta.toLowerCase()).join(", ")}

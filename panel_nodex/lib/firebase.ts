@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
 import { getAuth, type Auth } from "firebase/auth";
-import { collection, doc, getFirestore, type Firestore } from "firebase/firestore";
+import { collection, doc, getFirestore, initializeFirestore, type Firestore } from "firebase/firestore";
 
 const config = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -21,7 +21,10 @@ let _db: Firestore | null = null;
 if (firebaseListo) {
   app = getApps().length ? getApp() : initializeApp(config as Required<typeof config>);
   _auth = getAuth(app);
-  _db = getFirestore(app);
+  // Un campo opcional en `undefined` (motivo, horarioAlcohol…) se omite en
+  // vez de tumbar la escritura entera. En recargas en caliente ya existe.
+  try { _db = initializeFirestore(app, { ignoreUndefinedProperties: true }); }
+  catch { _db = getFirestore(app); }
 }
 
 export const auth = _auth;

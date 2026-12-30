@@ -25,6 +25,12 @@ export interface Feria { nombre: string; inicio: string; fin: string }
 export interface Catalogos { escenarios: string[]; escuelas: string[]; templos: string[]; dependencias: string[] }
 /** Ley seca: mientras esté activa, la app oculta la venta de alcohol */
 export interface LeySeca { activa: boolean; motivo: string; desde: string; hasta: string }
+/** Veda electoral: mientras esté activa solo se publican noticias de salud y
+ *  protección civil, no hay encuestas y no se exportan datos de vecinos.
+ *  Las reglas de Firestore lo hacen cumplir; solo un administrador la cambia. */
+export interface Veda { activa: boolean; motivo: string; desde: string; hasta: string }
+/** Categorías de noticia que la ley permite difundir en veda (art. 41 constitucional) */
+export const CATEGORIAS_EN_VEDA = ["Salud", "Seguridad"] as const;
 
 export type Modulo = "agua" | "basura" | "reportes" | "comercio" | "noticias" | "escuelas" | "feria" | "paisanos" | "tramites";
 
@@ -37,6 +43,7 @@ export interface ConfigMunicipio {
   feria: Feria;
   catalogos: Catalogos;
   leySeca: LeySeca;
+  veda: Veda;
   /** nombres de las escuelas activas (colección escuelas/), para los avisos escolares */
   escuelas: string[];
   /** null mientras no exista config/estadisticas: el panel no inventa números */
@@ -50,6 +57,7 @@ const VACIA: ConfigMunicipio = {
   feria: { nombre: "Feria", inicio: "", fin: "" },
   catalogos: { escenarios: [], escuelas: [], templos: [], dependencias: [] },
   leySeca: { activa: false, motivo: "", desde: "", hasta: "" },
+  veda: { activa: false, motivo: "", desde: "", hasta: "" },
   escuelas: [], vecinosPorColonia: null, faltantes: [],
 };
 
@@ -63,6 +71,11 @@ export const zonas = () => [...new Set(actual.colonias.map((c) => c.zona || "Sin
 export const coloniasDeZona = (z: string) => actual.colonias.filter((c) => (c.zona || "Sin zona") === z);
 /** Un módulo apagado no se muestra (regla 5). Si el municipio no lo declara, se asume encendido. */
 export const moduloActivo = (m: Modulo) => actual.modulos[m] !== false;
+/** ¿Hay veda electoral? La decide `activa` (lo mismo que revisan las reglas); las fechas son de referencia. */
+export const enVeda = () => actual.veda.activa === true;
+/** ¿Esta categoría de noticia se puede publicar ahora? */
+export const categoriaPermitida = (categoria: string) =>
+  !enVeda() || (CATEGORIAS_EN_VEDA as readonly string[]).includes(categoria);
 
 /** Vecinos con la app en una colonia (o en todo el municipio). null = no se sabe todavía. */
 export function alcanceDe(colonia: string | null): number | null {
@@ -79,7 +92,7 @@ export function textoAlcance(colonia: string | null): string {
   return n === null ? quien : `${n.toLocaleString("es-MX")} vecino${n === 1 ? "" : "s"} (${quien})`;
 }
 
-const DOCS = ["colonias", "emergencias", "feria", "catalogos", "estadisticas", "leySeca"] as const;
+const DOCS = ["colonias", "emergencias", "feria", "catalogos", "estadisticas", "leySeca", "veda"] as const;
 
 export async function cargarConfig(): Promise<ConfigMunicipio> {
   if (!firebaseListo || !db) return actual;
@@ -89,7 +102,7 @@ export async function cargarConfig(): Promise<ConfigMunicipio> {
     ...DOCS.map((d) => getDoc(documento("config", d))),
   ]);
   const m = raiz.data() ?? {};
-  const [col, eme, fer, cat, est, ley] = partes.map((p) => p.data());
+  const [col, eme, fer, cat, est, ley, ved] = partes.map((p) => p.data());
   actual = {
     nombre: m.nombre ?? municipioId(),
     estado: m.estado ?? "",
@@ -100,15 +113,16 @@ export async function cargarConfig(): Promise<ConfigMunicipio> {
     catalogos: { ...VACIA.catalogos, ...(cat ?? {}) } as Catalogos,
     escuelas: escuelas ? escuelas.docs.map((d) => d.get("nombre") as string).sort() : (cat?.escuelas ?? []),
     leySeca: { ...VACIA.leySeca, ...(ley ?? {}) } as LeySeca,
+    veda: { ...VACIA.veda, ...(ved ?? {}) } as Veda,
     vecinosPorColonia: est?.vecinosPorColonia ?? null,
-    faltantes: DOCS.filter((d, i) => d !== "estadisticas" && d !== "leySeca" && !partes[i].exists()),
+    faltantes: DOCS.filter((d, i) => d !== "estadisticas" && d !== "leySeca" && d !== "veda" && !partes[i].exists()),
   };
   return actual;
 }
 
 /** Guarda una parte de la configuración (solo funcionarios; lo valida la regla) */
-export async function guardarConfig<K extends "colonias" | "emergencias" | "feria" | "catalogos" | "leySeca">(
-  parte: K, valor: K extends "colonias" ? Colonia[] : K extends "emergencias" ? Emergencia[] : K extends "feria" ? Feria : K extends "leySeca" ? LeySeca : Catalogos,
+export async function guardarConfig<K extends "colonias" | "emergencias" | "feria" | "catalogos" | "leySeca" | "veda">(
+  parte: K, valor: K extends "colonias" ? Colonia[] : K extends "emergencias" ? Emergencia[] : K extends "feria" ? Feria : K extends "leySeca" | "veda" ? LeySeca : Catalogos,
 ) {
   const datos = parte === "colonias" || parte === "emergencias" ? { lista: valor } : valor;
   if (firebaseListo && db) await setDoc(documento("config", parte), { ...datos, actualizadoEn: serverTimestamp() });
