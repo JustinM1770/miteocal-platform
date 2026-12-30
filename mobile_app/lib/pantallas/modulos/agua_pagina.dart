@@ -126,9 +126,6 @@ class _EstadoActual extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = estado;
-    final horario = colonia != null && colonia!.horarioAgua.isNotEmpty
-        ? colonia!.horarioAgua
-        : e?.horario ?? '';
     final (titulo, insignia, punto, detalle) = switch (e) {
       null => (
         'Sin publicar',
@@ -151,10 +148,10 @@ class _EstadoActual extends StatelessWidget {
         e.mensaje,
       ),
       _ => (
-        horario,
+        'Hay agua',
         'Servicio activo',
         const Color(0xFF4ADE80),
-        e.mensaje.isNotEmpty ? e.mensaje : 'Horario de servicio de hoy.',
+        e.mensaje.isNotEmpty ? e.mensaje : 'El servicio está funcionando.',
       ),
     };
 

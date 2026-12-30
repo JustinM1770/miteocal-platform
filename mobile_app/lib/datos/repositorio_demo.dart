@@ -18,6 +18,7 @@ import 'modelos/perfil.dart';
 import 'modelos/propuesta.dart';
 import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
+import 'modelos/sin_agua.dart';
 import 'modelos/tramite.dart';
 import 'repositorio.dart';
 import 'catalogo_tiendas.dart';
@@ -318,6 +319,42 @@ class RepositorioDemo implements Repositorio {
 
   @override
   Future<LeySeca> leySeca() => _tras(LeySeca.ninguna);
+
+  @override
+  Future<Veda> veda() => _tras(Veda.ninguna);
+
+  /// Avisos «No tengo agua» de esta sesión (demo: en memoria).
+  final avisosSinAgua = <AvisoSinAgua>[];
+
+  @override
+  Future<AvisoSinAgua> avisarSinAgua(String coloniaId) async {
+    await Future.delayed(latencia);
+    final ahora = DateTime.now();
+    if (avisosSinAgua.any(
+      (a) => ahora.difference(a.creadoEn) < const Duration(minutes: 30),
+    )) {
+      throw const AvisoSinAguaReciente();
+    }
+    final a = AvisoSinAgua(
+      id: 'agua-${ahora.millisecondsSinceEpoch}',
+      coloniaId: coloniaId,
+      creadoEn: ahora,
+    );
+    avisosSinAgua.add(a);
+    return a;
+  }
+
+  @override
+  Future<void> yaRegresoElAgua(AvisoSinAgua aviso) async {
+    await Future.delayed(latencia);
+    avisosSinAgua.removeWhere((a) => a.id == aviso.id);
+  }
+
+  /// Demo: otros 4 vecinos simulados de la colonia, más los propios.
+  @override
+  Stream<int> vecinosSinAgua(String coloniaId) => Stream.value(
+    4 + avisosSinAgua.where((a) => a.coloniaId == coloniaId).length,
+  );
 
   @override
   Future<List<Encuesta>> encuestas() => _tras([

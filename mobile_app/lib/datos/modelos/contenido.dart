@@ -222,6 +222,29 @@ class Comercio {
   }
 }
 
+/// Veda electoral (config/veda, solo la activa un administrador del panel).
+/// Mientras dura, la ley suspende la propaganda de gobierno: la app solo
+/// muestra noticias de salud y protección civil, y ninguna encuesta.
+class Veda {
+  const Veda({this.activa = false, this.motivo = ''});
+  final bool activa;
+  final String motivo;
+
+  static const ninguna = Veda();
+
+  /// Las mismas que deja publicar el panel en veda (CATEGORIAS_EN_VEDA).
+  static const categoriasPermitidas = {'Salud', 'Seguridad'};
+
+  /// Decide `activa`, igual que las reglas de Firestore; las fechas del
+  /// panel son de referencia.
+  factory Veda.desdeMapa(Map<String, dynamic>? m) => m == null
+      ? ninguna
+      : Veda(activa: m['activa'] == true, motivo: _texto(m, 'motivo'));
+
+  bool permiteNoticia(String categoria) =>
+      !activa || categoriasPermitidas.contains(categoria);
+}
+
 /// Ley seca del municipio (config/leySeca, la activa el panel).
 class LeySeca {
   const LeySeca({this.activa = false, this.motivo = '', this.hasta = ''});

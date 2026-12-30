@@ -17,8 +17,9 @@ import 'modelos/pedido.dart';
 
 const _base = 'https://qboard.mx';
 
-/// Negocios de qboard que aparecen en la app. Curva Cafeteria es el que ya
-/// tiene Mercado Pago conectado.
+/// Tienda de prueba de qboard para el modo demo (Curva Cafeteria tiene
+/// Mercado Pago conectado). En un municipio real solo salen los comercios
+/// que da de alta el panel.
 const negociosQboard = ['curva-cafeteria'];
 
 /// El slug de una tienda de qboard a partir de lo que guarda el panel en
@@ -33,7 +34,9 @@ String? slugQboard(Object? tienda) {
   final partes = u.pathSegments.where((p) => p.isNotEmpty).toList();
   if (partes.isEmpty) return null;
   // qboard.mx/menu/<slug> o qboard.mx/<slug>
-  final slug = partes.first == 'menu' && partes.length > 1 ? partes[1] : partes.first;
+  final slug = partes.first == 'menu' && partes.length > 1
+      ? partes[1]
+      : partes.first;
   return RegExp(r'^[a-z0-9-]+$').hasMatch(slug) ? slug : null;
 }
 
@@ -46,7 +49,9 @@ Future<List<Tienda>> tiendasQboard({
 }) async {
   final c = cliente ?? http.Client();
   try {
-    final lista = {...(slugs == null || slugs.isEmpty ? negociosQboard : slugs)};
+    final lista = {
+      ...(slugs == null || slugs.isEmpty ? negociosQboard : slugs),
+    };
     final r = await Future.wait(lista.map((s) => _una(c, s)));
     return [for (final t in r) ?t];
   } finally {
@@ -311,7 +316,10 @@ Future<PedidoCreado> crearPedidoQboard({
 /// Identificador nuevo para un intento de compra (32 hex, al azar).
 String referenciaNueva() {
   final r = Random.secure();
-  return List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  return List.generate(
+    16,
+    (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
 }
 
 // ─── Seguimiento ─────────────────────────────────────────────────────────

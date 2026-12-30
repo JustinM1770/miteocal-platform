@@ -38,15 +38,14 @@ class HeroAgua extends StatelessWidget {
         ? (Colores.marcaAzul, 'Servicio activo')
         : (Colores.marcaRojo, 'Sin servicio');
 
-    final horario = c != null && c.horarioAgua.isNotEmpty
-        ? c.horarioAgua
-        : e?.horario ?? '';
     final titulo = e == null
         ? 'Sin publicar hoy'
         : e.sinDato
         ? 'Sin información del pozo'
         : e.activo
-        ? (horario.isEmpty ? 'Hay agua' : horario)
+        // En Teocaltiche los pozos no tienen horario: lo que importa es si
+        // hay agua ahora
+        ? 'Hay agua'
         : e.horaEstimada != null
         ? 'Vuelve hoy\n~${e.horaEstimada}'
         : 'Sin servicio';
@@ -117,8 +116,6 @@ class HeroAgua extends StatelessWidget {
                   child: Text(
                     e?.actualizadoEn != null
                         ? 'Actualizado ${haceTiempo(e!.actualizadoEn!)}'
-                        : horario.isNotEmpty
-                        ? 'Horario $horario'
                         : '',
                     style: Tipografia.leyenda.copyWith(
                       color: Colores.textoInverso.withValues(alpha: 0.7),

@@ -13,6 +13,7 @@ import 'modelos/perfil.dart';
 import 'modelos/propuesta.dart';
 import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
+import 'modelos/sin_agua.dart';
 import 'modelos/tramite.dart';
 
 /// Cual municipio atiende este build. Es el unico valor de arranque que la
@@ -40,6 +41,13 @@ class EsperaParaReportar implements Exception {
 /// Iniciar un trámite (documentos y cita) necesita señal en ese momento.
 class SinSenalParaTramite implements Exception {
   const SinSenalParaTramite();
+}
+
+/// La foto de un documento corregido no se pudo subir (sin señal suficiente
+/// o sin almacenamiento). No se manda la corrección a medias: la oficina la
+/// vería como «recibida» sin el documento.
+class DocumentoSinSubir implements Exception {
+  const DocumentoSinSubir();
 }
 
 /// Votar en un certamen pide el número verificado por SMS (las reglas lo
@@ -147,6 +155,21 @@ abstract class Repositorio {
 
   /// Si el municipio tiene ley seca activa (no se vende alcohol).
   Future<LeySeca> leySeca();
+
+  /// Veda electoral del municipio. Con ella activa, [noticias] solo trae
+  /// salud y protección civil y [encuestas] viene vacía.
+  Future<Veda> veda();
+
+  /// «No tengo agua» en [coloniaId]. Lanza [AvisoSinAguaReciente] si ya
+  /// avisó hace menos de 30 minutos.
+  Future<AvisoSinAgua> avisarSinAgua(String coloniaId);
+
+  /// «Ya regresó el agua» sobre el aviso propio.
+  Future<void> yaRegresoElAgua(AvisoSinAgua aviso);
+
+  /// Vecinos de [coloniaId] que avisaron en la última hora y aún no marcan
+  /// que regresó (incluye al propio).
+  Stream<int> vecinosSinAgua(String coloniaId);
   Future<List<Vacante>> vacantes();
   Future<List<Clasificado>> clasificados();
 

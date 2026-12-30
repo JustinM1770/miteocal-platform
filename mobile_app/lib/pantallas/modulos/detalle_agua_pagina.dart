@@ -58,12 +58,12 @@ class _DetalleAguaPaginaState extends State<DetalleAguaPagina> {
                   children: [
                     Expanded(
                       child: _Dato(
-                        'Horario',
-                        c?.horarioAgua.isNotEmpty == true
-                            ? c!.horarioAgua
-                            : (e?.horario.isNotEmpty == true
-                                  ? e!.horario
-                                  : '—'),
+                        'Servicio',
+                        e == null || e.sinDato
+                            ? 'Sin dato'
+                            : e.activo
+                            ? 'Hay agua'
+                            : 'Sin servicio',
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -138,9 +138,7 @@ class _DetalleAguaPaginaState extends State<DetalleAguaPagina> {
                           decoration: BoxDecoration(
                             border: i == 0
                                 ? null
-                                : Border(
-                                    top: BorderSide(color: Colores.borde),
-                                  ),
+                                : Border(top: BorderSide(color: Colores.borde)),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,

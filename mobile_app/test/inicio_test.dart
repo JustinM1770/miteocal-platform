@@ -72,7 +72,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('06:00 - 12:00'), findsOneWidget);
+    // Los pozos no tienen horario: la tarjeta dice si hay agua, no horas
+    expect(find.text('Hay agua'), findsOneWidget);
+    expect(find.text('06:00 - 12:00'), findsNothing);
     expect(find.text('Servicio activo'), findsOneWidget);
   });
 
@@ -143,7 +145,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('06:00 - 12:00'), findsNothing);
+    expect(find.text('Hay agua'), findsNothing);
     expect(find.text('Teocaltiche'), findsOneWidget);
   });
 }

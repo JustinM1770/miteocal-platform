@@ -9,7 +9,7 @@ import '../nucleo/tema/tema.dart';
 import '../nucleo/widgets/bento.dart';
 import '../nucleo/widgets/comunes.dart';
 
-/// Elegir colonia: de ella dependen los avisos, el horario del agua y la ruta
+/// Elegir colonia: de ella dependen los avisos, el estado del agua y la ruta
 /// del camión que ve el vecino.
 class ElegirColoniaPagina extends StatefulWidget {
   const ElegirColoniaPagina({super.key});
@@ -134,9 +134,7 @@ class _ElegirColoniaPaginaState extends State<ElegirColoniaPagina> {
                           decoration: BoxDecoration(
                             border: i == 0
                                 ? null
-                                : Border(
-                                    top: BorderSide(color: Colores.borde),
-                                  ),
+                                : Border(top: BorderSide(color: Colores.borde)),
                           ),
                           child: Row(
                             children: [

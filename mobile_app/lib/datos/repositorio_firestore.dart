@@ -26,6 +26,7 @@ import 'modelos/perfil.dart';
 import 'modelos/propuesta.dart';
 import 'modelos/regalo.dart';
 import 'modelos/reporte.dart';
+import 'modelos/sin_agua.dart';
 import 'modelos/tramite.dart';
 import 'repositorio.dart';
 import 'qboard.dart';
@@ -373,15 +374,142 @@ class RepositorioFirestore implements Repositorio {
 
   @override
   Stream<List<Noticia>> noticias({int max = 10}) {
-    return _raiz
-        .collection('noticias')
-        .orderBy('publicadaEn', descending: true)
-        .limit(max)
-        .snapshots()
-        .map(
-          (q) => q.docs.map((d) => Noticia.desdeMapa(d.id, d.data())).toList(),
-        );
+    // Las programadas ya tienen su copia aquí con fecha futura: no salen
+    // antes de su hora. La veda se escucha en vivo para que al activarla
+    // desaparezcan de inmediato las noticias que ya no se permiten.
+    late final StreamController<List<Noticia>> salida;
+    StreamSubscription<Object?>? subNoticias, subVeda;
+    List<Noticia>? todas;
+    var veda = _veda ?? Veda.ninguna;
+    // Sin una lectura de la veda no se muestra nada: así no se asoma una
+    // noticia que la veda oculta mientras llega config/veda.
+    var vedaLista = _veda != null;
+    void emitir() {
+      if (todas == null || !vedaLista) return;
+      final ahora = DateTime.now();
+      salida.add([
+        for (final n in todas!)
+          if (!n.publicadaEn.isAfter(ahora) && veda.permiteNoticia(n.categoria))
+            n,
+      ]);
+    }
+
+    salida = StreamController<List<Noticia>>(
+      onListen: () {
+        subVeda = _raiz
+            .collection('config')
+            .doc('veda')
+            .snapshots()
+            .listen(
+              (d) {
+                veda = Veda.desdeMapa(d.data());
+                vedaLista = true;
+                _veda = veda;
+                _vedaLeida = DateTime.now();
+                emitir();
+              },
+              // Sin poder leerla, se queda la última conocida
+              onError: (_) {
+                vedaLista = true;
+                emitir();
+              },
+            );
+        subNoticias = _raiz
+            .collection('noticias')
+            .where('publicadaEn', isLessThanOrEqualTo: Timestamp.now())
+            .orderBy('publicadaEn', descending: true)
+            .limit(max)
+            .snapshots()
+            .listen((q) {
+              todas = [
+                for (final d in q.docs) Noticia.desdeMapa(d.id, d.data()),
+              ];
+              emitir();
+            }, onError: salida.addError);
+      },
+      onCancel: () async {
+        await subNoticias?.cancel();
+        await subVeda?.cancel();
+      },
+    );
+    return salida.stream;
   }
+
+  Veda? _veda;
+  DateTime _vedaLeida = DateTime(2000);
+
+  /// La veda cambia pocas veces al año: se relee cada 5 minutos. Si no se
+  /// puede leer, se queda con la última conocida.
+  Future<Veda> _vedaVigente() async {
+    if (_veda != null &&
+        DateTime.now().difference(_vedaLeida) < const Duration(minutes: 5)) {
+      return _veda!;
+    }
+    try {
+      final d = await _raiz
+          .collection('config')
+          .doc('veda')
+          .get()
+          .timeout(const Duration(seconds: 5));
+      _veda = Veda.desdeMapa(d.data());
+      _vedaLeida = DateTime.now();
+    } catch (_) {
+      // Sin red: la última conocida (o ninguna)
+    }
+    return _veda ?? Veda.ninguna;
+  }
+
+  @override
+  Future<Veda> veda() => _vedaVigente();
+
+  @override
+  Future<AvisoSinAgua> avisarSinAgua(String coloniaId) async {
+    if (_sinSenal) throw const SinSenalParaTramite();
+    final uid = await _uidDeSesion();
+    final ref = _raiz.collection('sinAgua').doc();
+    final lote = _bd.batch()
+      ..set(_raiz.collection('limites').doc('${uid}_agua'), {
+        'ultimo': FieldValue.serverTimestamp(),
+      })
+      ..set(ref, {
+        'uid': uid,
+        'colonia': coloniaId,
+        'creadoEn': FieldValue.serverTimestamp(),
+        'regresoEn': null,
+      });
+    try {
+      await lote.commit().timeout(const Duration(seconds: 15));
+    } on FirebaseException catch (e) {
+      // La única regla que puede frenar a un vecino con sesión es el límite
+      if (e.code == 'permission-denied') throw const AvisoSinAguaReciente();
+      rethrow;
+    }
+    return AvisoSinAgua(
+      id: ref.id,
+      coloniaId: coloniaId,
+      creadoEn: DateTime.now(),
+    );
+  }
+
+  @override
+  Future<void> yaRegresoElAgua(AvisoSinAgua aviso) => _raiz
+      .collection('sinAgua')
+      .doc(aviso.id)
+      .update({'regresoEn': FieldValue.serverTimestamp()})
+      .timeout(const Duration(seconds: 15));
+
+  @override
+  Stream<int> vecinosSinAgua(String coloniaId) => _raiz
+      .collection('sinAgua')
+      .where('colonia', isEqualTo: coloniaId)
+      .where(
+        'creadoEn',
+        isGreaterThanOrEqualTo: Timestamp.fromDate(
+          DateTime.now().subtract(const Duration(hours: 1)),
+        ),
+      )
+      .snapshots()
+      .map((q) => q.docs.where((d) => d.data()['regresoEn'] == null).length);
 
   /// Escribe con la forma que lee el panel (normalizarReporte en
   /// panel_nodex/lib/datos.ts). Las reglas exigen `uid` == usuario con sesion
@@ -873,16 +1001,17 @@ class RepositorioFirestore implements Repositorio {
   ) async {
     if (_sinSenal) throw const SinSenalParaTramite();
     final uid = await _uidDeSesion();
-    final documentos = [
-      for (final (i, d) in s.documentos.indexed)
-        if (fotos[i] case final foto?)
-          DocumentoSolicitud(
-            nombre: d.nombre,
-            url: await _subirDocumento(uid, s.id, i, foto),
-          )
-        else
-          d,
-    ];
+    final documentos = <DocumentoSolicitud>[];
+    for (final (i, d) in s.documentos.indexed) {
+      final foto = fotos[i];
+      if (foto == null) {
+        documentos.add(d);
+        continue;
+      }
+      final url = await _subirDocumento(uid, s.id, i, foto);
+      if (url == null && !_sesionDePrueba) throw const DocumentoSinSubir();
+      documentos.add(DocumentoSolicitud(nombre: d.nombre, url: url));
+    }
     await _raiz
         .collection('solicitudes')
         .doc(s.id)
@@ -930,6 +1059,8 @@ class RepositorioFirestore implements Repositorio {
 
   @override
   Future<List<Encuesta>> encuestas() async {
+    // En veda no hay encuestas (las reglas tampoco dejan votar)
+    if ((await _vedaVigente()).activa) return const [];
     final q = await _raiz
         .collection('encuestas')
         .where('activa', isEqualTo: true)
@@ -1143,9 +1274,14 @@ class RepositorioFirestore implements Repositorio {
   /// viven en el modo demo y aquí se confundirían con negocios reales.
   /// Cuáles son de este municipio lo dice el panel: los comercios con
   /// tienda en qboard (comercios/{id}.qboard.tienda).
+  /// Sin comercios dados de alta no hay tiendas: la de prueba (Curva) solo
+  /// sale en el modo demo, no en un municipio real.
   @override
-  Future<List<Tienda>> tiendasEnLinea() async =>
-      tiendasQboard(slugs: await _slugsQboard());
+  Future<List<Tienda>> tiendasEnLinea() async {
+    final slugs = await _slugsQboard();
+    if (slugs.isEmpty) return const [];
+    return tiendasQboard(slugs: slugs);
+  }
 
   /// Solo los regalos que cargó el municipio. Sin catálogo la tarjeta de
   /// Familia se oculta y la tienda dice que aún no hay negocios.

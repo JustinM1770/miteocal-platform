@@ -27,6 +27,7 @@ import 'elegir_colonia_pagina.dart';
 import 'inicio/widgets/banner_alerta.dart';
 import 'inicio/widgets/hero_agua.dart';
 import 'inicio/widgets/tarjeta_encuesta.dart';
+import 'inicio/widgets/tarjeta_sin_agua.dart';
 import 'inicio/widgets/tarjetas_hoy.dart';
 import 'familia/tarjeta_familia.dart';
 import 'perfil/avatar.dart';
@@ -182,6 +183,7 @@ class _InicioPaginaState extends State<InicioPagina> {
           nombre,
           s.hasError ? 'No disponible' : estado,
           () => abrir(m),
+          color: _colorDe(m),
         );
         bool listo(AsyncSnapshot<Object?> s) =>
             s.connectionState == ConnectionState.done;
@@ -192,8 +194,9 @@ class _InicioPaginaState extends State<InicioPagina> {
               LucideIcons.truck,
               'Basura',
               _ruta,
+              // No es «todo en orden»: falta que el municipio cargue la ruta
               _ruta.data == null
-                  ? 'Sin ruta asignada'
+                  ? 'Ruta pendiente'
                   : _ruta.data!.minutos != null
                   ? 'Hoy pasa el camión'
                   : _proximoDia(_ruta.data!.dias),
@@ -202,15 +205,15 @@ class _InicioPaginaState extends State<InicioPagina> {
             linea(
               Modulo.agua,
               LucideIcons.calendar,
-              'Cortes de agua',
+              'Agua',
               _cortes,
-              'Nada programado',
+              'Sin cortes',
             ),
           if (activo(Modulo.cierres) && listo(_cierres) && cierres.isEmpty)
             linea(
               Modulo.cierres,
               LucideIcons.trafficCone,
-              'Cierres y obras',
+              'Cierres',
               _cierres,
               'Ninguno',
             ),
@@ -363,12 +366,27 @@ class _InicioPaginaState extends State<InicioPagina> {
                           !s.hasData) {
                         return const ShimmerHeroAgua();
                       }
-                      return HeroAgua(
-                        estado: s.data,
-                        color: primary,
-                        colonia: colonia,
-                        alDetalle: () =>
-                            _abrir(Modulo.agua, municipio, colonia),
+                      final e = s.data;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          HeroAgua(
+                            estado: e,
+                            color: primary,
+                            colonia: colonia,
+                            alDetalle: () =>
+                                _abrir(Modulo.agua, municipio, colonia),
+                          ),
+                          // Sin colonia no se sabe de qué pozo es el aviso
+                          if (colonia != null)
+                            TarjetaSinAgua(
+                              key: ValueKey('sin-agua-${colonia.id}'),
+                              coloniaId: colonia.id,
+                              coloniaNombre: colonia.nombre,
+                              municipioYaSabe:
+                                  e != null && !e.activo && !e.sinDato,
+                            ),
+                        ],
                       );
                     },
                   ),

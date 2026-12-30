@@ -136,7 +136,7 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
                       _Servicio(
                         icono: LucideIcons.droplet,
                         titulo: 'Agua potable',
-                        detalle: 'Estado, horario y cortes',
+                        detalle: 'Si hay agua y cortes programados',
                         alTocar: () {
                           final perfil = context.read<Sesion>().perfil;
                           abrirModulo(

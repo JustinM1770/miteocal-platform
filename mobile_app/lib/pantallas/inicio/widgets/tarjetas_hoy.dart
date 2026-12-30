@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../datos/simulador_camion.dart';
-import '../../../nucleo/animacion/movimiento.dart';
 import '../../../nucleo/tema/tema.dart';
 import '../../../nucleo/widgets/bento.dart';
 
@@ -140,57 +139,105 @@ class _Cabeza extends StatelessWidget {
   );
 }
 
-/// Un servicio sin nada que avisar: una línea, sin robar atención.
+/// Un servicio sin nada que avisar: una tarjeta chica, sin robar atención.
 class Tranquilo {
-  const Tranquilo(this.icono, this.nombre, this.estado, this.alTocar);
+  const Tranquilo(
+    this.icono,
+    this.nombre,
+    this.estado,
+    this.alTocar, {
+    this.color,
+  });
   final IconData icono;
   final String nombre;
   final String estado;
   final VoidCallback alTocar;
+
+  /// Color del módulo (el mismo de «Tu municipio»).
+  final Color? color;
 }
 
+/// Mosaico de dos columnas con el mismo lenguaje que las tarjetas de
+/// módulo: ícono con su color, nombre y estado.
 class SinNovedad extends StatelessWidget {
   const SinNovedad(this.servicios, {super.key});
   final List<Tranquilo> servicios;
 
+  static const _separacion = 10.0;
+
   @override
-  Widget build(BuildContext context) => Bento(
-    relleno: const EdgeInsets.symmetric(vertical: 6),
-    child: Column(
-      children: [
-        for (final s in servicios)
-          Semantics(
-            button: true,
-            child: Presionable(
-              alTocar: s.alTocar,
-              radio: 20,
-              child: Container(
-                color: Colors.transparent,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Row(
-                  children: [
-                    Burbuja(s.icono, tam: 32, color: Colores.textoSecundario),
-                    const SizedBox(width: 12),
-                    Text(s.nombre, style: Tipografia.cuerpoNormal),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        s.estado,
-                        style: Tipografia.leyenda,
-                        textAlign: TextAlign.end,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
+  Widget build(BuildContext context) {
+    final filas = <Widget>[];
+    for (var i = 0; i < servicios.length; i += 2) {
+      if (i > 0) filas.add(const SizedBox(height: _separacion));
+      filas.add(
+        SizedBox(
+          height: 104,
+          child: Row(
+            children: [
+              Expanded(child: _TarjetaTranquila(servicios[i])),
+              const SizedBox(width: _separacion),
+              Expanded(
+                child: i + 1 < servicios.length
+                    ? _TarjetaTranquila(servicios[i + 1])
+                    : const SizedBox.shrink(),
               ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(children: filas);
+  }
+}
+
+class _TarjetaTranquila extends StatelessWidget {
+  const _TarjetaTranquila(this.s);
+  final Tranquilo s;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '${s.nombre}: ${s.estado}',
+      child: Material(
+        color: Colores.fondoTarjeta,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Medidas.radioTarjeta),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Medidas.radioTarjeta),
+          onTap: s.alTocar,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                s.color == null
+                    ? Burbuja(s.icono, tam: 34, color: Colores.textoSecundario)
+                    : Burbuja.tinte(s.icono, s.color!, tam: 34),
+                const Spacer(),
+                Text(
+                  s.nombre,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Tipografia.cuerpo.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  s.estado,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Tipografia.micro,
+                ),
+              ],
             ),
           ),
-      ],
-    ),
-  );
+        ),
+      ),
+    );
+  }
 }

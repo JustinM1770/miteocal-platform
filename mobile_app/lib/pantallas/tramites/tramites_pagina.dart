@@ -776,6 +776,17 @@ class _SolicitudPaginaState extends State<SolicitudPagina> {
           const SnackBar(content: Text('Listo, la revisan de nuevo.')),
         );
       }
+    } on DocumentoSinSubir {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No se pudo subir la foto. Inténtalo con mejor señal o lleva '
+              'el documento en papel a la oficina.',
+            ),
+          ),
+        );
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
