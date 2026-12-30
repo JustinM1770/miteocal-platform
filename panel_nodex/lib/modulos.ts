@@ -110,6 +110,22 @@ export const MODULOS: Modulo[] = [
     resumen: (d) => unir(d.categoria, d.lugar, fechaCorta(d.fecha)),
   },
   {
+    slug: "alertas", tipo: "alerta", canal: "publico", nombre: "Protección Civil", pantalla: "01 · Inicio (banner rojo)",
+    descripcion: "Alertas de riesgo: lluvias, incendios, calor, sismos. Salen arriba en Inicio y como notificación prioritaria.",
+    campos: [
+      { clave: "categoria", etiqueta: "Riesgo", tipo: "seg", opciones: ["Lluvias e inundación", "Incendio", "Calor extremo", "Sismo", "Otro"], colores: ["azul", "rojo", "naranja", "morado", "gris"] },
+      { clave: "nivel", etiqueta: "Nivel", tipo: "seg", opciones: ["Aviso", "Alerta", "Emergencia"], colores: ["naranja", "rojo", "rojo"] },
+      { clave: "titulo", etiqueta: "Titular", tipo: "texto", placeholder: "Crecida del río Teocaltiche" },
+      { clave: "mensaje", etiqueta: "Qué está pasando", tipo: "area", placeholder: "El nivel del río subió 1.5 m en la última hora." },
+      { clave: "recomendacion", etiqueta: "Qué hacer", tipo: "area", placeholder: "No cruces el vado de la calle Hidalgo. Refugio temporal en el DIF." },
+      { clave: "telefono", etiqueta: "Teléfono de Protección Civil", tipo: "tel", opcional: true },
+      COLONIA_OPC,
+    ],
+    caducaHoras: 24, notificarPorDefecto: true, accion: "Publicar alerta",
+    tituloDe: (v) => v.titulo || unir(v.nivel, v.categoria),
+    resumen: (d) => unir(d.nivel, d.categoria),
+  },
+  {
     slug: "escuelas", tipo: "escuela", canal: "publico", nombre: "Escuelas", pantalla: "16 · Escuelas",
     descripcion: "Suspensiones y avisos. Solo los reciben los papás que siguen esa escuela.",
     campos: [

@@ -44,7 +44,7 @@ export default function Personal() {
           </div>
         </div>
       )}
-      {error && <div className="banner" role="alert" style={{ background: "var(--danger-soft)" }}><span style={{ color: "var(--danger)", fontWeight: 600 }}>{error}</span><button className="btn ghost" style={{ padding: "6px 10px" }} type="button" onClick={() => setError(null)}>Cerrar</button></div>}
+      {error && <div className="banner" role="alert" style={{ background: "var(--danger-soft)" }}><span style={{ color: "var(--danger-t)", fontWeight: 600 }}>{error}</span><button className="btn ghost" style={{ padding: "6px 10px" }} type="button" onClick={() => setError(null)}>Cerrar</button></div>}
 
       <div className="row">
         <div className="card grow col" style={{ gap: 0, paddingBottom: 8 }}>
@@ -158,7 +158,7 @@ function Alta({ onListo }: { onListo: () => Promise<void> }) {
               <option value="">Sin área</option>
               {cfg().catalogos.dependencias.map((d) => <option key={d}>{d}</option>)}
             </select></div>
-          {error && <span style={{ color: "var(--danger)", fontSize: 13 }}>{error}</span>}
+          {error && <span style={{ color: "var(--danger-t)", fontSize: 13 }}>{error}</span>}
           <button className="btn primary" type="button" disabled={!correoValido(correo) || estado === "enviando"}
             onClick={async () => {
               setEstado("enviando"); setError(null);
@@ -170,7 +170,7 @@ function Alta({ onListo }: { onListo: () => Promise<void> }) {
           </button>
           <details>
             <summary className="muted" style={{ fontSize: 12, cursor: "pointer" }}>Sin Cloud Functions: comando para el backend</summary>
-            <pre style={{ background: "var(--ink)", color: "#e6e9ef", padding: 10, borderRadius: 8, fontSize: 11, whiteSpace: "pre-wrap", wordBreak: "break-all", margin: "8px 0 0" }}>{comando}</pre>
+            <pre style={{ background: "var(--solid)", color: "#e6e9ef", padding: 10, borderRadius: 8, fontSize: 11, whiteSpace: "pre-wrap", wordBreak: "break-all", margin: "8px 0 0" }}>{comando}</pre>
           </details>
         </>
       )}

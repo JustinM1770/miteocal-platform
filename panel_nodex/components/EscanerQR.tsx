@@ -46,7 +46,7 @@ export default function EscanerQR({ onLeido, onCerrar }: { onLeido: (texto: stri
   return (
     <Modal titulo="Escanear pase" onCerrar={onCerrar} ancho={460}>
       <div className="col" style={{ gap: 12 }}>
-        {error ? <span style={{ color: "var(--danger)" }}>{error}</span> : (
+        {error ? <span style={{ color: "var(--danger-t)" }}>{error}</span> : (
           <div style={{ position: "relative", borderRadius: 12, overflow: "hidden", background: "#000" }}>
             <video ref={video} muted playsInline style={{ width: "100%", display: "block" }} />
             <div style={{ position: "absolute", inset: "18%", border: "3px solid rgba(255,255,255,0.85)", borderRadius: 16 }} aria-hidden />

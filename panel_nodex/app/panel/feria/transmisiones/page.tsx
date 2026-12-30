@@ -58,7 +58,7 @@ export default function Transmisiones() {
           const ev = eventos.find((e) => e.id === t.eventoId);
           return (
             <div key={t.id} className="card row" style={{ alignItems: "center", gap: 16, borderColor: t.estado === "en_vivo" ? "var(--danger)" : undefined }}>
-              <div style={{ width: 120, height: 68, flex: "0 0 120px", borderRadius: 10, background: "var(--ink)", display: "grid", placeItems: "center", color: "#fff", fontSize: 20 }}>▶</div>
+              <div style={{ width: 120, height: 68, flex: "0 0 120px", borderRadius: 10, background: "var(--solid)", display: "grid", placeItems: "center", color: "#fff", fontSize: 20 }}>▶</div>
               <div className="col grow" style={{ gap: 4 }}>
                 <span className={`pill ${ESTADO[t.estado].pill}`} style={{ alignSelf: "flex-start" }}>{ESTADO[t.estado].t}</span>
                 <strong>{t.titulo}</strong>
@@ -79,7 +79,7 @@ export default function Transmisiones() {
                   onClick={async () => { await cambiarTransmision(t, "en_vivo", sesion!.nombre); await cargar(); }}>Iniciar</button>
               )}
               {t.estado === "en_vivo" && (
-                <button className="btn ghost" type="button" style={{ color: "var(--danger)" }}
+                <button className="btn ghost" type="button" style={{ color: "var(--danger-t)" }}
                   onClick={async () => { await cambiarTransmision(t, "terminada", sesion!.nombre); await cargar(); }}>Terminar</button>
               )}
             </div>
@@ -93,7 +93,7 @@ export default function Transmisiones() {
           <div className="phone-head"><span className="back">‹</span><div><strong>Paisanos</strong><span>Hijos Ausentes</span></div></div>
           {enVivo ? (
             <div className="acard" style={{ padding: 0, overflow: "hidden" }}>
-              <div style={{ height: 150, background: "var(--ink)", position: "relative", display: "grid", placeItems: "center" }}>
+              <div style={{ height: 150, background: "var(--solid)", position: "relative", display: "grid", placeItems: "center" }}>
                 <span className="pill" style={{ position: "absolute", top: 10, left: 10, background: "var(--danger)", color: "#fff" }}>● EN VIVO</span>
                 <span style={{ width: 44, height: 44, borderRadius: "50%", background: "#fff", display: "grid", placeItems: "center" }}>▶</span>
               </div>
@@ -154,7 +154,7 @@ function NuevaTransmision({ eventos, onCerrar, onGuardar }: {
           <input className="input" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Quema del Castillo" /></div>
         <div className="field"><label className="section-label">ENLACE DE YOUTUBE O FACEBOOK LIVE</label>
           <input className={`input${url && !urlValida ? " error" : ""}`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://youtube.com/live/…" />
-          {url && !urlValida && <span style={{ color: "var(--danger)", fontSize: 12 }}>Usa un enlace https de YouTube o Facebook.</span>}</div>
+          {url && !urlValida && <span style={{ color: "var(--danger-t)", fontSize: 12 }}>Usa un enlace https de YouTube o Facebook.</span>}</div>
         <div className="field"><label className="section-label">INICIA</label>
           <input className="input" type="datetime-local" value={inicio} onChange={(e) => setInicio(e.target.value)} /></div>
         <div className="row" style={{ justifyContent: "flex-end", gap: 10 }}>

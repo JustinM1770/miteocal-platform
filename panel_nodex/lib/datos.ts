@@ -2,7 +2,8 @@ import {
   getDocs, query, where, orderBy, limit, serverTimestamp, Timestamp, doc, writeBatch,
   arrayUnion, GeoPoint, getCountFromServer, collection, addDoc, getDoc,
 } from "firebase/firestore";
-import { coleccion, db, documento, firebaseListo, municipioId } from "./firebase";
+import { coleccion, cuentaDePrueba, db, documento, firebaseListo, municipioId } from "./firebase";
+import { conectarEspejo, espejoDisponible, MUNICIPIO_ESPEJO } from "./espejo-demo";
 import { alcanceDe } from "./config";
 import { diaLocal, f } from "./almacen";
 import { deJSON } from "./mapas";
@@ -35,7 +36,7 @@ export {
 export type Estado = "activo" | "sin_servicio" | "sin_dato";
 export type Canal = "publico" | "interno";
 export type Tipo =
-  | "agua" | "corte" | "incidente" | "basura" | "cierre" | "escuela"
+  | "agua" | "corte" | "incidente" | "basura" | "cierre" | "escuela" | "alerta"
   | "noticia" | "parroquia" | "esquela"
   | "vacante" | "clasificado" | "paisanos"
   | "aviso_interno" | "dependencia";
@@ -186,6 +187,17 @@ export async function publicacionesDeTipo(tipo: Tipo, n = 20, colonia?: string):
   return snap.docs.map((d) => ({ ...d.data(), id: d.id } as Publicacion));
 }
 
+/** Todo lo publicado (público o interno) en un rango de fechas, para el informe mensual */
+export async function publicacionesEntre(desde: Date, hasta: Date, max = 1000): Promise<Publicacion[]> {
+  if (!firebaseListo || !db) {
+    return demo.pubs.filter((p) => +f(p.creadoEn) >= +desde && +f(p.creadoEn) < +hasta).sort(porFecha);
+  }
+  const snap = await getDocs(query(coleccion("publicaciones"),
+    where("creadoEn", ">=", Timestamp.fromDate(desde)), where("creadoEn", "<", Timestamp.fromDate(hasta)),
+    orderBy("creadoEn", "desc"), limit(max)));
+  return snap.docs.map((d) => ({ ...d.data(), id: d.id } as Publicacion));
+}
+
 /** Lo que la app está mostrando hoy en la tarjeta de agua: municipios/{id}/agua/{hoy} */
 export async function aguaDeHoy(): Promise<(Partial<DetalleAgua> & { estado?: string; colonias?: Record<string, { estado: string }> }) | null> {
   if (!firebaseListo || !db) return { horario: "6:00 – 14:00 hrs", presion: 1.8, calidad: "Potable", cobertura: "Parcial" };
@@ -232,6 +244,52 @@ export interface OpcionesPublicar {
   colonias?: string[];
 }
 
+/** Lo que la cuenta de prueba manda al teléfono: los cuatro servicios y la comunidad */
+const TIPOS_ESPEJO = new Set<Tipo>([
+  "agua", "corte", "incidente", "basura", "cierre", "escuela", "alerta",
+  "noticia", "parroquia", "esquela", "vacante", "clasificado", "paisanos",
+]);
+
+/** Copia una publicación de la cuenta de prueba al Firebase real (lib/espejo-demo.ts) */
+async function espejar(p: Omit<Publicacion, "municipioId" | "creadoEn">, opciones: OpcionesPublicar) {
+  if (!espejoDisponible) { console.warn("Cuenta de prueba sin espejo: falta NEXT_PUBLIC_DEMO_CLAVE"); return; }
+  try {
+    const { db: bd, uid } = await conectarEspejo();
+    const raiz = doc(bd, "municipios", MUNICIPIO_ESPEJO);
+    const lote = writeBatch(bd);
+    const ref = doc(collection(raiz, "publicaciones"));
+    const ahora = serverTimestamp();
+    // `demo: true`: la app se lo muestra a todos, sin importar su colonia
+    lote.set(ref, {
+      ...p, autorUid: uid, municipioId: MUNICIPIO_ESPEJO, creadoEn: ahora,
+      publicarEn: Timestamp.fromDate(f(p.publicarEn)), caducaEn: p.caducaEn ? Timestamp.fromDate(f(p.caducaEn)) : null,
+      datos: { ...(p.datos ?? {}), demo: true },
+    });
+    const fechaAgua = diaLocal(f(p.publicarEn));
+    if (p.tipo === "agua" && p.estado) {
+      const estado = { estado: ESTADO_APP[p.estado], mensaje: p.mensaje, horaEstimada: p.horaEstimada, actualizadoEn: ahora, publicacionId: ref.id };
+      lote.set(doc(raiz, "agua", fechaAgua), p.colonia ? { colonias: { [p.colonia]: estado } } : { ...estado, ...(opciones.agua ?? {}) }, { merge: true });
+    }
+    if (p.tipo === "noticia") {
+      lote.set(doc(raiz, "noticias", ref.id), {
+        titulo: p.titulo, cuerpo: p.mensaje, categoria: p.datos?.categoria ?? "", publicadaEn: Timestamp.fromDate(f(p.publicarEn)),
+        fuente: p.datos?.fuente ?? "", imagen: p.datos?.imagen ?? "", colonia: p.colonia, publicacionId: ref.id,
+      });
+    }
+    if (p.tipo === "cierre") {
+      lote.set(doc(raiz, "obras", ref.id), {
+        titulo: p.titulo, calle: p.datos?.lugar ?? "", tipo: p.datos?.categoria ?? "", descripcion: p.mensaje,
+        inicio: p.datos?.fecha ?? "", fin: p.datos?.hasta ?? "", rutaAlterna: p.datos?.ruta ?? "", geo: [],
+        colonia: p.colonia, publicadaEn: Timestamp.fromDate(f(p.publicarEn)), publicacionId: ref.id,
+      });
+    }
+    await lote.commit();
+  } catch (e) {
+    console.error("No se pudo mandar el aviso de la cuenta de prueba al Firebase real", e);
+    throw new Error("El aviso se guardó en la cuenta de prueba, pero no llegó a la app. Revisa la conexión.");
+  }
+}
+
 /**
  * Publica en una sola escritura atómica: historial + espejo para la app +
  * bitácora + notificación en cola. Si algo falla, no se guarda nada.
@@ -249,6 +307,8 @@ export async function publicar(p: Omit<Publicacion, "municipioId" | "creadoEn">,
     demo.pubs.unshift({ ...p, id, creadoEn: new Date() } as Publicacion);
     demo.audit.unshift({ accion, detalle, canal: p.canal, autorNombre: p.autorNombre, creadoEn: new Date() });
     if (p.notificar) demo.audit.unshift({ accion: "Encoló notificación", detalle: aQuien, canal: p.canal, autorNombre: p.autorNombre, creadoEn: new Date() });
+    // Cuenta de prueba: lo público también va al Firebase real para que llegue a la app
+    if (cuentaDePrueba && p.canal === "publico" && TIPOS_ESPEJO.has(p.tipo)) await espejar(p, opciones);
     return id;
   }
 
@@ -371,6 +431,8 @@ export interface Reporte {
   clasificacionFinal?: ClasificacionFinalReporte;
   historial: EventoReporte[];
   creadoEn: Timestamp | Date;
+  /** Cuenta de prueba: reporte real que llegó de la app (vive en Firebase) */
+  real?: boolean;
 }
 
 function esTipoReporte(valor: unknown): valor is TipoReporte {
@@ -487,15 +549,49 @@ function historialDemo(): Reporte[] {
 }
 const demoReportes: Reporte[] = firebaseListo ? [] : semillaReportes();
 
+/* Cuenta de prueba: los reportes que mandan los vecinos desde la app sí son
+   reales. Se leen con la cuenta espejo y se muestran junto a los de ejemplo,
+   así en la presentación se ve llegar el reporte que alguien acaba de hacer. */
+async function reportesReales(max: number): Promise<Reporte[]> {
+  if (!cuentaDePrueba || !espejoDisponible) return [];
+  try {
+    const { db: espejo } = await conectarEspejo();
+    const snap = await getDocs(query(
+      collection(espejo, "municipios", MUNICIPIO_ESPEJO, "reportes"),
+      orderBy("creadoEn", "desc"), limit(max),
+    ));
+    return snap.docs.map((d) => ({ ...normalizarReporte(d.id, d.data()), real: true }));
+  } catch (e) {
+    console.warn("No se pudieron leer los reportes reales de la app", e);
+    return [];
+  }
+}
+
 export async function listarReportes(max = 300): Promise<Reporte[]> {
-  if (!firebaseListo || !db) return [...demoReportes].sort(porFecha);
+  if (!firebaseListo || !db) return [...(await reportesReales(max)), ...demoReportes].sort(porFecha);
   const snap = await getDocs(query(coleccion("reportes"), orderBy("creadoEn", "desc"), limit(max)));
   return snap.docs.map((d) => normalizarReporte(d.id, d.data()));
 }
 
+/** Reportes que mandó un vecino desde la app (para su ficha en el CRM) */
+export async function reportesDe(uid: string, colonia: string): Promise<Reporte[]> {
+  if (!firebaseListo || !db) {
+    // Demo: los reportes de ejemplo no traen dueño; se le asignan unos de su
+    // colonia de forma estable para que cada ficha se vea igual al recargar
+    const h = [...uid].reduce((s, c) => s + c.charCodeAt(0), 0);
+    const deSuColonia = demoReportes.filter((r) => r.colonia === colonia);
+    return deSuColonia.slice(h % 5, (h % 5) + (h % 4)).sort(porFecha);
+  }
+  const snap = await getDocs(query(coleccion("reportes"), where("uid", "==", uid), limit(30)));
+  return snap.docs.map((d) => normalizarReporte(d.id, d.data())).sort(porFecha);
+}
+
 /** Cuenta en el servidor los reportes sin resolver */
 export async function reportesPorAtender(): Promise<number> {
-  if (!firebaseListo || !db) return demoReportes.filter((r) => r.estado !== "resuelto").length;
+  if (!firebaseListo || !db) {
+    const todos = [...(await reportesReales(300)), ...demoReportes];
+    return todos.filter((r) => r.estado !== "resuelto").length;
+  }
   const snap = await getCountFromServer(query(coleccion("reportes"), where("estado", "in", ["recibido", "en_proceso"])));
   return snap.data().count;
 }
@@ -504,6 +600,16 @@ export async function cambiarEstadoReporte(r: Reporte, estado: EstadoReporte, re
   const detalle = `${r.folio} · ${ETIQUETA_REPORTE[r.tipo]} · ${ETIQUETA_ESTADO_REPORTE[estado]}`;
   const evento: EventoReporte = { estado, mensaje: respuesta, autor: autorNombre, fecha: firebaseListo ? Timestamp.now() : new Date() };
   if (!firebaseListo || !db) {
+    if (r.real && r.id) {
+      // Reporte real de la app: el vecino tiene que ver la respuesta
+      const { db: espejo } = await conectarEspejo();
+      const lote = writeBatch(espejo);
+      lote.update(doc(espejo, "municipios", MUNICIPIO_ESPEJO, "reportes", r.id), {
+        estado, respuesta: respuesta || null,
+        historial: arrayUnion({ ...evento, fecha: Timestamp.now() }), actualizadoEn: serverTimestamp(),
+      });
+      await lote.commit();
+    }
     const d = demoReportes.find((x) => x.id === r.id);
     if (d) { d.estado = estado; d.respuesta = respuesta || null; d.historial = [...d.historial, evento]; }
     demo.audit.unshift({ accion: "Atendió reporte", detalle, canal: "publico", autorNombre, creadoEn: new Date() });

@@ -128,7 +128,7 @@ function Editor({ escuela, onCerrar, onGuardar }: { escuela: Escuela; onCerrar: 
           <div className="row" style={{ gap: 10 }}>
             <div className="field grow"><label className="section-label">CLAVE CCT · OPCIONAL</label>
               <input className={`input${!cctValida(x.cct) ? " error" : ""}`} value={x.cct} onChange={(e) => poner({ cct: e.target.value.toUpperCase() })} placeholder="14DES0020L" />
-              {!cctValida(x.cct) && <span style={{ color: "var(--danger)", fontSize: 11 }}>Formato: 2 números, 3 letras, 4 números y 1 letra.</span>}</div>
+              {!cctValida(x.cct) && <span style={{ color: "var(--danger-t)", fontSize: 11 }}>Formato: 2 números, 3 letras, 4 números y 1 letra.</span>}</div>
             <div className="field" style={{ width: 120 }}><label className="section-label">ALUMNOS</label><input className="input" type="number" min={0} value={x.alumnos} onChange={(e) => poner({ alumnos: Math.max(0, +e.target.value) })} /></div>
           </div>
           <div className="row" style={{ gap: 10 }}>

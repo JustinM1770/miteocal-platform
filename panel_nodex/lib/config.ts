@@ -70,7 +70,17 @@ export const colonias = () => actual.colonias;
 export const zonas = () => [...new Set(actual.colonias.map((c) => c.zona || "Sin zona"))];
 export const coloniasDeZona = (z: string) => actual.colonias.filter((c) => (c.zona || "Sin zona") === z);
 /** Un módulo apagado no se muestra (regla 5). Si el municipio no lo declara, se asume encendido. */
-export const moduloActivo = (m: Modulo) => actual.modulos[m] !== false;
+/* Entrega del Hackathon Jalisco 2026 (Reto Ciudades Inteligentes): el panel
+   muestra solo lo del pitch —agua, basura, cierres viales, avisos escolares y
+   reportes—. Comercio, Feria, Trámites y Comunidad siguen en el código; se vuelven a
+   encender quitándolos de aquí. */
+// Comunidad (noticias, parroquia, esquelas, paisanos) también se apaga: el canal
+// de avisos de la app ya cubre los cuatro servicios con colonia y vigencia.
+// Después del hackathon se reactivaron Feria, Comercio, Trámites y Comunidad;
+// solo Escuelas va forzado encendido.
+const ENTREGA: Partial<Record<Modulo, boolean>> = { escuelas: true };
+
+export const moduloActivo = (m: Modulo) => ENTREGA[m] ?? actual.modulos[m] !== false;
 /** ¿Hay veda electoral? La decide `activa` (lo mismo que revisan las reglas); las fechas son de referencia. */
 export const enVeda = () => actual.veda.activa === true;
 /** ¿Esta categoría de noticia se puede publicar ahora? */

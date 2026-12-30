@@ -17,10 +17,15 @@ const mod = (slug: string, nombre?: string, modulo?: Modulo): Pagina => {
 };
 
 export const SECCIONES: Seccion[] = [
-  { nombre: "Escritorio", paginas: [{ href: "/panel", nombre: "Escritorio" }] },
+  { nombre: "Escritorio", paginas: [{ href: "/panel", nombre: "Escritorio" }, { href: "/panel/informe", nombre: "Informe mensual" }] },
+  { nombre: "Centro de mando", paginas: [{ href: "/panel/centro", nombre: "Centro de mando", modulo: "reportes" }] },
+  { nombre: "Rutas", paginas: [
+    { href: "/panel/basura", nombre: "Basura", modulo: "basura" },
+    { href: "/panel/transporte", nombre: "Transporte público" },
+  ] },
   { nombre: "Servicios", paginas: [
     { href: "/panel/agua", nombre: "Agua", modulo: "agua" }, mod("cortes", "Cortes", "agua"), mod("incidente", "Incidente", "agua"),
-    { href: "/panel/basura", nombre: "Basura", modulo: "basura" }, mod("cierres", "Cierres y obras"),
+    mod("cierres", "Cierres y obras"), mod("alertas", "Protección Civil"),
     { href: "/panel/planteles", nombre: "Escuelas", modulo: "escuelas" }, mod("escuelas", "Avisos escolares", "escuelas"),
     { href: "/panel/directorio", nombre: "Emergencias" },
   ] },
@@ -49,8 +54,10 @@ export const SECCIONES: Seccion[] = [
   { nombre: "Vecinos", paginas: [
     { href: "/panel/reportes", nombre: "Reportes", modulo: "reportes" },
     { href: "/panel/reportes/zonas", nombre: "Zonas críticas", modulo: "reportes" },
+    { href: "/panel/propuestas", nombre: "Por publicar", modulo: "comercio" },
+    { href: "/panel/encuestas", nombre: "Encuestas" },
     { href: "/panel/crm", nombre: "CRM", admin: true },
-    { href: "/panel/pagos", nombre: "Pagos en línea" },
+    { href: "/panel/pagos", nombre: "Pagos en línea", modulo: "tramites" },
   ] },
   { nombre: "Interno", interno: true, paginas: [mod("avisos-internos", "Avisos"), mod("dependencias", "Dependencias")] },
   { nombre: "Administración", paginas: [
@@ -62,10 +69,14 @@ export const SECCIONES: Seccion[] = [
   ] },
 ];
 
+/* Entrega del hackathon: páginas fuera del menú (el código sigue). Vecinos
+   queda solo con Reportes y Zonas críticas. Ver también ENTREGA en config.ts. */
+const OCULTAS_ENTREGA = new Set<string>([]);
+
 /** Secciones con solo las páginas que esta persona y este municipio pueden ver */
 export function seccionesVisibles(esAdmin: boolean, activo: (m: Modulo) => boolean): Seccion[] {
   return SECCIONES
-    .map((s) => ({ ...s, paginas: s.paginas.filter((p) => (!p.admin || esAdmin) && (!p.modulo || activo(p.modulo))) }))
+    .map((s) => ({ ...s, paginas: s.paginas.filter((p) => !OCULTAS_ENTREGA.has(p.href) && (!p.admin || esAdmin) && (!p.modulo || activo(p.modulo))) }))
     .filter((s) => s.paginas.length > 0);
 }
 

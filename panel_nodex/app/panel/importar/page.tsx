@@ -113,7 +113,7 @@ export default function Importar() {
             <span className="muted" style={{ fontSize: 12 }}>{modo === "agregar" ? "Las que ya existen (mismo nombre) se actualizan; las nuevas se agregan; no se borra ninguna." : "La lista actual se sustituye por la del archivo."}</span></div>
         )}
 
-        {analisis?.errorGeneral && <div className="banner" style={{ background: "var(--danger-soft)" }}><strong style={{ color: "var(--danger)" }}>{analisis.errorGeneral}</strong></div>}
+        {analisis?.errorGeneral && <div className="banner" style={{ background: "var(--danger-soft)" }}><strong style={{ color: "var(--danger-t)" }}>{analisis.errorGeneral}</strong></div>}
         {analisis && !analisis.errorGeneral && (
           <>
             <div className="row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
@@ -129,7 +129,7 @@ export default function Importar() {
                     <tr key={f.numero} style={f.errores.length ? { background: "var(--danger-soft)" } : undefined}>
                       <td className="muted">{f.numero}</td>
                       {esquema.campos.map((c) => <td key={c.clave} style={{ fontSize: 12 }}>{f.datos[c.clave] === true ? "Sí" : f.datos[c.clave] === false ? "No" : String(f.datos[c.clave] ?? "")}</td>)}
-                      <td style={{ color: "var(--danger)", fontSize: 12 }}>{f.errores.join(" · ")}</td>
+                      <td style={{ color: "var(--danger-t)", fontSize: 12 }}>{f.errores.join(" · ")}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -139,7 +139,7 @@ export default function Importar() {
         )}
 
         {resultado && <div className="banner" style={{ background: "var(--ok-soft)" }}><strong>✓ {resultado}</strong></div>}
-        {error && <div className="banner" style={{ background: "var(--danger-soft)" }}><strong style={{ color: "var(--danger)" }}>{error}</strong></div>}
+        {error && <div className="banner" style={{ background: "var(--danger-soft)" }}><strong style={{ color: "var(--danger-t)" }}>{error}</strong></div>}
 
         <div className="row" style={{ justifyContent: "flex-end", alignItems: "center", gap: 10 }}>
           {conErrores.length > 0 && <span className="muted" style={{ fontSize: 12 }}>Corrige los renglones en rojo y vuelve a cargar el archivo.</span>}

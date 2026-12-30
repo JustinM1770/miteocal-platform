@@ -63,7 +63,7 @@ export default function VistaApp({ mod, items }: { mod: Modulo; items: Item[] })
           <div className="acard" style={{ background: "var(--warn-soft)", borderColor: "transparent" }}>
             <span className="t" style={{ color: "var(--warn)", fontSize: 13 }}>⚠ Corte programado · {primero ? larga(primero.datos.fecha) : ""}</span>
             <span className="s">{primero?.mensaje || "El aviso aparece en la pantalla de inicio del vecino."}</span>
-            <span className="tag gris" style={{ background: "#fff" }}>🔔 Recordármelo</span>
+            <span className="tag gris" style={{ background: "var(--white)" }}>🔔 Recordármelo</span>
           </div>
         </div>
       );
@@ -194,7 +194,7 @@ export default function VistaApp({ mod, items }: { mod: Modulo; items: Item[] })
           <span className="h">Avisos parroquiales</span>
           {l.map((i, n) => (
             <div key={i.id ?? n} className="acard flat" style={{ flexDirection: "row", alignItems: "center", gap: 10, ...borde(i) }}>
-              <span className="icon-sq" style={{ background: "#fff" }}>✝</span>
+              <span className="icon-sq" style={{ background: "var(--white)" }}>✝</span>
               <div className="col" style={{ gap: 2 }}>
                 <span className="t" style={{ fontSize: 13 }}>{i.titulo || "Aviso"}{i.datos.hora ? ` · ${i.datos.hora} hrs` : ""}</span>
                 <span className="s">{i.datos.templo || "Templo"}</span>
