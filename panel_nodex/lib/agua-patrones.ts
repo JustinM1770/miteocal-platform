@@ -73,7 +73,8 @@ export function calcularPatrones(eventos: Evento[], ahora = new Date()): PatronP
       const { frase, veces } = describir(semanas, conDatos);
       return { pozo, semanas, semanasConDatos: conDatos, frase, veces };
     })
-    .sort((a, b) => a.pozo.localeCompare(b.pozo, "es"));
+    // Primero los que tienen patrón; luego por nombre
+    .sort((a, b) => Number(!!b.frase) - Number(!!a.frase) || a.pozo.localeCompare(b.pozo, "es"));
 }
 
 /** «Los fines de semana en la tarde suele faltar agua», o null */
